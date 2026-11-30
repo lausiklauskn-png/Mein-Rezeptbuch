@@ -14,6 +14,19 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde R · 01.12.2026 · Kern 0.36.0, PWA 0.22.0 (Gegenstück zu Mixarium vor59: Ablage, Testfeld mit zwei Knöpfen)
+
+- **Übernommen aus Mixarium (Runde 9 und vor53–vor59, am Tab S6 bestätigt):** `neu/spracherkennung.mjs` nach Mixariums Fassung,
+  angepasst an die Bauart des Rezeptbuchs (Zeilen `zeile`, Knöpfe `knopf klein`/`akz`, `rund rot`, `L` durchgereicht, `art: 'kueche'`,
+  Farbe `#c2562b`, Schlüssel `mrzsrweiter9m`): Testfeld mit zwei Knöpfen Google/Whisper (je bis „Fertig“, Google über `diktiere` wie das
+  Diktat), Ergebnis-Karten mit Kernen, Ablage „KI-Modelle“ (nur APK), Mikrofon-Erlaubnis vorab, Weitermachen nach Neustart, Sinn-Suche aus
+  `KI-Modelle/Bedeutungsmodelle`. `denkt()` am Suchfeld (Anker `#suchfeld`, Mikrofon `.mik[data-feld]`). Android: `ModellAblagePlugin.java.vorlage`
+  wortgleich, `nachbessern.mjs` byte-gleich mit Mixarium.
+- **Neu, auch für das Mixarium:** vor „Ablage wählen“ steht der Satz „Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen
+  denselben.“ (nur solange keine Ablage gewählt ist; Übersetzungen in allen sechs Tabellen). Bitte wortgleich übernehmen.
+- **Nicht übernommen:** `meldeLeise` – `melde()` zeichnet hier nur die Meldezeile, nicht die Seite.
+- Proben: `tests/smoke_neu_modellablage.mjs` 53 grün (echtes Whisper Klein aus gestelltem Ordner), Gegenprobe von Hand 3 Fälle je rot.
+
 ## Runde Q · 30.11.2026 · Kern 0.35.0, PWA 0.21.0 (Spracherkennung auf dem Gerät mit Whisper)
 
 - **Neu im Kern:** `oberflaeche/spracherkennung.mjs`. Stufen Klein/Mittel/Groß (Whisper base/small/large-v3-turbo, int8) mit festem
@@ -29,11 +42,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Android:** `paket/android/nachbessern.mjs` setzt RECORD_AUDIO und MODIFY_AUDIO_SETTINGS. Ohne sie gibt es in der APK kein Mikrofon.
 - **Ins Mixarium:** Kern 0.35.0 per Pin, `neu/spracherkennung.mjs` mit `art: 'bar'`, Einhängen wie im Rezeptbuch, dieselbe Android-Zeile.
   Die Gruppe braucht `min-width:0` (sonst läuft die Seite am Handy quer, gemessen 56 px).
-
-## Runde P · 28.11.2026 · PWA 0.20.1 (nach dem Foto-Scan gleich ein KI-Bild anbieten)
-
-- **App, nicht Kern:** Klaus 28.11.: das Foto war nur zum Lesen da – nach dem Speichern eines gescannten Rezepts bietet die Meldung
-  „KI-Bild erzeugen“ an; ohne OpenAI-Schlüssel steht dort „Schlüssel eintragen“, das Schlüsselfenster öffnet sich, und nach dem
-  Speichern geht es gleich zum KI-Bild (Rückfrage mit Kosten). Markiert über `s.form.ausScan`. Probe `smoke_neu_scan` (3 neue Zeilen).
-- **Im Mixarium gleich nachgezogen** (`Z.fenster.ausScan`, `bildErzeugen` macht nach dem Schlüssel weiter; dort ohne Kostenfrage wie bisher).
-

@@ -1,17 +1,26 @@
 // Mein Rezeptbuch · Spracherkennung fürs Mikrofon: Google (Browser) oder auf dem Gerät (Whisper), mit Stufen und Testfeld (Klaus 30.11.2026).
-// Die Rechnungen und das Laden stehen im Kern (oberflaeche/spracherkennung.mjs); hier stehen Gruppe, Testfeld und die Wahl fürs Diktat.
+// Die Rechnungen und das Laden stehen im Kern (oberflaeche/spracherkennung.mjs, oberflaeche/modellablage.mjs); hier stehen Gruppe,
+// Testfeld, gemeinsame Ablage (APK) und die Wahl fürs Diktat. Seit Kern 0.36.0 (01.12.2026) wie Mein Mixarium vor59, das am Tab S6
+// bestätigt ist: Testfeld mit zwei Knöpfen Google/Whisper, Ablage „KI-Modelle“, Mikrofon-Erlaubnis vorab, „Modell arbeitet“-Punkte.
 // Entscheidungen: ab Werk Google; „Auf dem Gerät“ erst wählbar, wenn eine Stufe geladen ist; im Testfeld nur gemessene Werte;
-// Paschtu von Haus aus Google; Erklärungen hinter dem „i“.
+// Paschtu von Haus aus Google; Erklärungen hinter dem „i“. Probesätze aus der Küche (art: 'kueche').
 import { STUFEN_FOLGE, STUFEN, stufenName, ladeGroesse, mb, speicherUrteil, urteilText, wegFuer, GOOGLE_VORZUG, probesatz, trefferquote,
-  stufeDa, belegt, stufeLaden, stufeLoeschen, erkenne, aufnehmen, geraetErkennung, freigebenImHintergrund, geladeneStufe } from '../kern/oberflaeche/spracherkennung.mjs';
-import { SPRECH_SPRACHEN, sprechName, sprachCode, diktatMoeglich, fehlerText } from '../kern/oberflaeche/diktat.mjs';
+  stufeDa, belegt, stufeLaden, stufeLoeschen, erkenne, rechenStand, aufnehmen, geraetErkennung, freigebenImHintergrund, geladeneStufe, freigeben, ABLAGE } from '../kern/oberflaeche/spracherkennung.mjs';
+import { nativAndroid, paket, holen, umziehen, vorhanden, entfernen, eintragen, andereApps, geladenVon, hfUrl, paketGroesse, mikroErlaubnis,
+  WHISPER_ORDNER, BEDEUTUNG_ORDNER } from '../kern/oberflaeche/modellablage.mjs';
+import { SPRECH_SPRACHEN, sprechName, sprachCode, diktatMoeglich, fehlerText, diktiere } from '../kern/oberflaeche/diktat.mjs';
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
 
 const MODELL = { klein: 'Whisper base', mittel: 'Whisper small', gross: 'Whisper large-v3-turbo' };
 
-/** app: { L, spr, esc, ic, A, E(), sichern, zeichne, melde, frageP, frag, W, art ('kueche'|'bar') } */
+/** app: { L, spr, esc, ic, A, E(), sichern, zeichne, melde, frageP, frag, W, art ('kueche'|'bar'),
+ *  denkt(anker, text) – drehende Punkte mit laufender Zeit an einem Feld (Klaus 01.12.2026), name (Name der App für LIESMICH.txt) } */
+export const WEITER_SCHLUESSEL = 'mrzsrweiter9m';   /* „Weiter nach der Mikrofon-Erlaubnis“ (eigener Schlüssel dieses Buches, Muttis hat mrz…9) */
 export function spracherkennung(app) {
-  const { L, spr, esc, ic, A, sichern, zeichne, melde, frageP, frag, W, art = 'kueche' } = app;
+  const { L, spr, esc, ic, A, sichern, zeichne, melde, frageP, frag, W, art = 'kueche', name: APP = 'Mein Rezeptbuch' } = app;
+  const denkt = app.denkt || (() => {});
+  const nativ = nativAndroid();                      /* nur in der APK: Ordnerwahl und gemeinsame Ablage */
+  const ab = { gewaehlt: false, ort: '', von: {} };
   const Ez = () => { const E = app.E(); if (!E.erkennung || typeof E.erkennung !== 'object') E.erkennung = { weg: 'google', stufe: 'mittel', jeSprache: {} }; if (!E.erkennung.jeSprache) E.erkennung.jeSprache = {}; return E.erkennung; };
   const da = { klein: false, mittel: false, gross: false }, platz = {};
   let laedt = null;                                  /* { stufe, anteil } */
@@ -22,6 +31,10 @@ export function spracherkennung(app) {
 
   /** Stand aus dem Speicher lesen (beim Start und nach Laden/Löschen). */
   async function stand() {
+    if (nativ) { try { const s = await nativ.stand(); ab.gewaehlt = !!s.gewaehlt; ab.ort = s.ort || ''; } catch { ab.gewaehlt = false; } }
+    ABLAGE.basis = ab.gewaehlt ? nativ.url(WHISPER_ORDNER) + '/' : ''; ABLAGE.unter = {}; ABLAGE.groesse = {};
+    if (ab.gewaehlt) for (const x of STUFEN_FOLGE) { const p = paket(x);
+      try { if ((await vorhanden(nativ, p)) === 'ja') { ABLAGE.unter[x] = p.unter; ABLAGE.groesse[x] = paketGroesse(p); ab.von[x] = await geladenVon(nativ, p); } } catch { /* Ordner nicht lesbar */ } }
     for (const x of STUFEN_FOLGE) { da[x] = await stufeDa(x); platz[x] = da[x] ? await belegt(x) : 0; }
     const e = Ez(); if (e.weg === 'geraet' && !da[e.stufe]) { const ers = STUFEN_FOLGE.find((x) => da[x]); if (ers) e.stufe = ers; else e.weg = 'google'; }
   }
@@ -30,24 +43,28 @@ export function spracherkennung(app) {
   /** Für den Mikrofon-Knopf: gibt es überhaupt einen Weg? */
   const moeglich = () => diktatMoeglich() || bereit();
   /** Wahl fürs Diktat in Sprache `sprache`: { Erkennung } für „auf dem Gerät“, sonst {} (Google des Browsers). */
-  function diktatWahl(sprache) {
+  function diktatWahl(sprache, ziel) {
     const e = Ez();
     if (wegFuer(sprache, e, da[e.stufe]) !== 'geraet') return {};
-    return { Erkennung: geraetErkennung({ stufe: e.stufe, beiArbeit: (an) => { if (an) melde(L('Erkenne auf dem Gerät …', 'Recognising on the device …')); } }) };
+    const phase = { laedt: L('Modell lädt …', 'Model is loading …'), erkennt: L('Modell erkennt …', 'Model is recognising …') };
+    return { Erkennung: geraetErkennung({ stufe: e.stufe, beiPhase: (p) => denkt(ziel, phase[p] || '') }) };
   }
+  /** Vor dem Mikrofon: Erlaubnis über die APK holen, ohne dass die App dabei verloren geht (Brief: „geht nach der Erlaubnis kurz zu“). */
+  const mikro = (wo) => mikroErlaubnis({ wo, schluessel: WEITER_SCHLUESSEL, vorher: freigeben });
 
   /* ---------- Gruppe in den Einstellungen ---------- */
   function stufeZeile(x) {
     const e = Ez(), u = speicherUrteil(x, gb()), n = stufenName(x, spr()), jetzt = e.weg === 'geraet' && e.stufe === x;
     const marke = x === 'mittel' ? ` <em class="sr-marke">· ${L('empfohlen', 'recommended')}</em>` : u === 'knapp' || u === 'zu-wenig' ? ` <em class="sr-marke warn">· ${u === 'knapp' ? L('knapp', 'tight') : L('zu wenig Speicher', 'too little memory')}</em>` : '';
     const unter = laedt && laedt.stufe === x ? fuelle(L('wird geladen: {0} %', 'loading: {0} %'), Math.round(laedt.anteil * 100))
+      : da[x] && ABLAGE.unter[x] ? (ab.von[x] ? fuelle(L('vorhanden (von {0} geladen) · {1} MB', 'available (loaded by {0}) · {1} MB'), ab.von[x], mb(platz[x])) : fuelle(L('vorhanden · {0} MB', 'available · {0} MB'), mb(platz[x])))
       : da[x] ? fuelle(L('geladen · belegt {0} MB', 'loaded · uses {0} MB'), mb(platz[x])) : fuelle(L('{0} · Download {1} MB', '{0} · download {1} MB'), MODELL[x], mb(ladeGroesse(x)));
     const knoepfe = laedt && laedt.stufe === x ? '' : da[x]
       ? (jetzt ? `<span class="sr-an">${ic('haken')}${L('in Gebrauch', 'in use')}</span>` : `<button class="knopf klein" data-a="sr-nehmen" data-st="${x}">${L('Nehmen', 'Use')}</button>`) + `<button class="rund rot" data-a="sr-loeschen" data-st="${x}" aria-label="${esc(fuelle(L('{0} löschen', 'Delete {0}'), n))}" title="${esc(fuelle(L('{0} löschen', 'Delete {0}'), n))}">${ic('muell')}</button>`
       : `<button class="knopf klein ${x === 'mittel' ? 'akz' : ''}" data-a="sr-laden" data-st="${x}" ${laedt ? 'disabled' : ''}>${L('Herunterladen', 'Download')}</button>`;
     return `<div class="zeile sr-stufe" data-st="${x}">${ic('mikro')}<span>${esc(n)}${marke}<small>${esc(unter)}</small></span><span class="sr-knoepfe">${knoepfe}</span></div>`;
   }
-  function thema(zeile) {
+  function thema(zeile, farbe = '#c2562b') {
     const e = Ez(), sp = sprachCode(spr()), k = sp.split('-')[0], weg = wegFuer(sp, e, da[e.stufe]);
     const wahl = `<div class="sr-wahl" role="radiogroup" aria-label="${L('Spracherkennung', 'Speech recognition')}">
       <button class="chip" role="radio" aria-checked="${e.weg !== 'geraet'}" data-a="sr-weg" data-weg="google">Google</button>
@@ -55,11 +72,14 @@ export function spracherkennung(app) {
       ${irgendeine() ? '' : `<small>${L('„Auf dem Gerät“ wird wählbar, sobald eine Stufe geladen ist.', '“On the device” becomes available once a level is loaded.')}</small>`}</div>`;
     const spZeile = e.weg === 'geraet' ? zeile('sr-sprache', 'welt', fuelle(L('Für {0}', 'For {0}'), sprechName(sp)), weg === 'geraet' ? L('auf dem Gerät', 'on the device') : 'Google' + (GOOGLE_VORZUG.has(k) && !e.jeSprache[k] ? ' · ' + L('Whisper erkennt diese Sprache schwach', 'Whisper recognises this language poorly') : '')) : '';
     const geraet = `<div class="zeile sr-info">${ic('schild')}<span>${L('Dieses Gerät', 'This device')}<small>${esc(urteilText(speicherUrteil(e.stufe, gb()), gb(), spr()))}</small></span></div>`;
-    const test = zeile('sr-test', 'mikro', L('Testfeld', 'Test field'), L('Einmal sprechen, alle geladenen Stufen und Google nebeneinander', 'Speak once, all loaded levels and Google side by side'), `aria-expanded="${T.offen}"`);
+    const ablage = !nativ ? '' : `<div class="zeile sr-ablage">${ic('ordner')}<span>${L('Ablage', 'Storage place')}<small>${ab.gewaehlt ? esc(fuelle(L('„{0}“ auf {1}', '“{0}” on {1}'), WHISPER_ORDNER, ab.ort || '?')) : L('Speicher dieser App', 'This app’s storage')}</small></span><span class="sr-knoepfe"><button class="knopf klein" data-a="sr-ablage" ${laedt ? 'disabled' : ''}>${ab.gewaehlt ? L('Ändern', 'Change') : L('Ablage wählen', 'Choose place')}</button></span></div>`
+      + (ab.gewaehlt ? '' : `<p class="sr-hin">${L('Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.', 'Create a folder “KI-Modelle” and choose it. All apps choose the same one.')}</p>`)
+      + (ab.gewaehlt ? `<p class="sr-hin">${esc(fuelle(L('Das Modell liegt in „{0}“ auf {1} und bleibt beim Deinstallieren erhalten. Löschen über den Mülleimer oder die Datei-App.', 'The model is in “{0}” on {1} and stays when the app is uninstalled. Delete it with the bin or the Files app.'), WHISPER_ORDNER, ab.ort || '?'))}</p>` : '');
+    const test = zeile('sr-test', 'mikro', L('Testfeld', 'Test field'), L('Denselben Satz zweimal sprechen: einmal für Google, einmal für Whisper', 'Say the same sentence twice: once for Google, once for Whisper'), `aria-expanded="${T.offen}"`);
     const hilfe = L('Welche Erkennung schreibt, was du ins Mikrofon sprichst. Google: Der Ton geht zur Erkennung an Google, das braucht Netz. Auf dem Gerät: Ein Whisper-Modell rechnet in diesem Gerät, ohne Netz. Es wird einmal geladen und bleibt im Speicher dieser App. In den Arbeitsspeicher kommt es nur, wenn du sprichst; ist die App im Hintergrund, wird es freigegeben. Whisper rechnet nach dem Sprechen, das dauert je nach Gerät einige Sekunden. Ruhe geht nicht an das Modell, weil Whisper sonst Sätze erfindet.',
       'Which recognition writes what you say into the microphone. Google: the audio goes to Google for recognition and needs a network. On the device: a Whisper model computes on this device, without a network. It is loaded once and stays in this app’s storage. It only goes into memory while you speak and is released when the app is in the background. Whisper computes after you speak; depending on the device this takes a few seconds. Silence is not sent to the model, because Whisper would otherwise invent sentences.');
-    return ['spracherkennung', 'mikro', '#c2562b', L('Spracherkennung', 'Speech recognition'), hilfe,
-      wahl + STUFEN_FOLGE.map(stufeZeile).join('') + spZeile + geraet + test + (T.offen ? testfeld() : ''), iFrag];
+    return ['spracherkennung', 'mikro', farbe, L('Spracherkennung', 'Speech recognition'), hilfe,
+      wahl + STUFEN_FOLGE.map(stufeZeile).join('') + ablage + spZeile + geraet + test + (T.offen ? testfeld() : ''), iFrag];
   }
 
   /* ---------- Testfeld ---------- */
@@ -69,48 +89,103 @@ export function spracherkennung(app) {
     const sp = tSprache(), z = (weg, name) => { const r = T.zeilen.find((x) => x.weg === weg) || {};
       const q = r.text != null && r.quote != null ? Math.round(r.quote * 100) + ' %' : '—';
       return `<tr data-weg="${weg}"><th scope="row">${esc(name)}</th><td class="sr-text" dir="auto">${r.text != null ? esc(r.text || '—') : `<span class="sr-leer">${esc(r.hinweis || (weg === 'google' ? (diktatMoeglich() ? L('noch nicht gesprochen', 'not spoken yet') : L('gibt es hier nicht', 'not available here')) : L('noch nicht gesprochen', 'not spoken yet')))}</span>`}</td>
-        <td>${r.ms != null ? (r.ms / 1000).toFixed(1).replace('.', spr() === 'en' ? '.' : ',') + ' s' : '—'}</td><td>${q}</td><td>${weg === 'google' ? '—' : platz[weg] ? mb(platz[weg]) + ' MB' : '—'}</td>
-        <td>${r.text ? `<button class="knopf klein" data-a="sr-test-nehmen" data-weg="${weg}">${weg === 'google' ? L('Google nehmen', 'Use Google') : L('Diese Stufe nehmen', 'Use this level')}</button>` : ''}</td></tr>`; };
+        <td class="sr-zahl" data-l="${esc(L('Dauer', 'Time'))}">${r.ms != null ? (r.ms / 1000).toFixed(1).replace('.', spr() === 'en' ? '.' : ',') + ' s' : '—'}</td><td class="sr-zahl" data-l="${esc(L('Trefferquote', 'Match rate'))}">${q}</td>${r.kerne ? `<td class="sr-zahl" data-l="${esc(L('Kerne', 'Cores'))}">${r.kerne}${r.kerne === 1 ? ' · ' + esc(L('mehr lässt das Gerät nicht zu', 'the device allows no more')) : ''}${r.hinten ? '' : ' · ' + esc(L('im Vordergrund', 'in the foreground'))}</td>` : ''}<td class="sr-zahl" data-l="${esc(L('Platz', 'Storage'))}">${weg === 'google' ? '—' : platz[weg] ? mb(platz[weg]) + ' MB' : '—'}</td>
+        <td class="sr-nehmen">${r.text ? `<button class="knopf klein" data-a="sr-test-nehmen" data-weg="${weg}">${weg === 'google' ? L('Google nehmen', 'Use Google') : L('Diese Stufe nehmen', 'Use this level')}</button>` : ''}</td></tr>`; };
     const geladen = STUFEN_FOLGE.filter((x) => da[x]);
     return `<div class="sr-test" id="sr-test">
       <div class="sr-kopf"><label class="sr-spr">${ic('welt')}<select id="sr-test-sprache" aria-label="${L('Sprache des Satzes', 'Language of the sentence')}">${SPRECH_SPRACHEN.map(([c, n]) => `<option value="${c}" ${c === sp ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
         <span class="laeden"><button class="chip" aria-pressed="${T.eigen == null}" data-a="sr-satz" data-w="bsp">${L('Beispiel', 'Example')}</button><button class="chip" data-a="sr-satz" data-w="anders">${L('Anderer Satz', 'Other sentence')}</button><button class="chip" aria-pressed="${T.eigen != null}" data-a="sr-satz" data-w="eigen">${L('Eigener Satz', 'Own sentence')}</button></span></div>
       ${T.eigen != null ? `<textarea id="sr-eigen" class="feld" rows="2" dir="auto" aria-label="${L('Eigener Satz', 'Own sentence')}">${esc(T.eigen)}</textarea>` : `<p class="sr-satz" dir="auto">„${esc(tSatz())}“</p>`}
-      <div class="sr-los"><button class="knopf akz gross" data-a="sr-test-los" ${T.laeuft ? 'disabled' : ''}>${ic('mikro')}${T.laeuft === 'hoert' ? L('Hört zu … zum Beenden still sein', 'Listening … stop by being quiet') : T.laeuft ? L('Erkennt …', 'Recognising …') : L('Einmal sprechen', 'Speak once')}</button>${T.laeuft === 'hoert' ? `<button class="knopf" data-a="sr-test-stopp">${L('Fertig', 'Done')}</button>` : ''}</div>
+      <p class="sr-hin">${L('Tippe auf „Google“ und sprich den Satz, dann auf „Fertig“. Danach dasselbe mit „Whisper“. Es hört erst auf, wenn du „Fertig“ tippst.', 'Tap “Google” and speak the sentence, then “Done”. Then the same with “Whisper”. It only stops when you tap “Done”.')}</p>
+      <div class="sr-los">${T.laeuft ? `<button class="knopf akz gross" disabled>${ic('mikro')}${T.laeuft === 'google' ? L('Google hört zu …', 'Google is listening …') : T.laeuft === 'hoert' ? L('Whisper hört zu …', 'Whisper is listening …') : L('Erkennt …', 'Recognising …')}</button>${T.laeuft === 'hoert' || T.laeuft === 'google' ? `<button class="knopf" data-a="sr-test-stopp">${L('Fertig', 'Done')}</button>` : ''}`
+        : `<button class="knopf akz" data-a="sr-test-los" data-weg="google" ${diktatMoeglich() ? '' : 'disabled'}>${ic('mikro')}Google</button><button class="knopf akz" data-a="sr-test-los" data-weg="geraet" ${geladen.length ? '' : 'disabled'}>${ic('mikro')}Whisper</button>`}</div>
       <div class="sr-tab"><table><thead><tr><th>${L('Erkennung', 'Recognition')}</th><th>${L('erkannter Text', 'recognised text')}</th><th>${L('Dauer', 'Time')}</th><th>${L('Trefferquote', 'Match rate')}</th><th>${L('Platz', 'Storage')}</th><th></th></tr></thead>
-        <tbody>${z('google', 'Google')}${geladen.map((x) => z(x, stufenName(x, spr()))).join('')}</tbody></table></div>
+        <tbody>${Ez().weg === 'geraet' ? geladen.map((x) => z(x, stufenName(x, spr()))).join('') + z('google', 'Google') : z('google', 'Google') + geladen.map((x) => z(x, stufenName(x, spr()))).join('')}</tbody></table></div>
       <p class="sr-fuss">${geladen.length ? '' : L('Noch keine Stufe geladen: im Vergleich steht nur Google.', 'No level loaded yet: only Google is compared.') + ' '}${L('Nur gemessene Werte. Dauer: vom Ende des Sprechens bis zum Text. Trefferquote: Anteil der Wörter des Satzes, die richtig ankamen. Platz: was die Stufe im Speicher belegt.', 'Measured values only. Time: from the end of speaking to the text. Match rate: share of the sentence’s words that arrived correctly. Storage: what the level uses on the device.')}</p></div>`;
   }
   let aufn = null;
+  /** Google allein, über DENSELBEN Weg wie das Diktat in der Suche (kern diktiere, in ein unsichtbares Feld): am Tab S6 ging Google
+   *  in der Suche, im Testfeld mit einer eigenen Erkennung nie (Klaus 30.11.2026, 10.0.53: „Google hört zu“, aber nichts kam an).
+   *  Dauer: vom letzten Zwischenergebnis bis zum fertigen Text (ohne Zwischenergebnis „—“). */
+  let goo = null;
   function googleEinmal(sprache) {
-    const K = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition; if (typeof K !== 'function') return null;
-    let ende = 0, fertig; const z = new Promise((g) => { fertig = g; }), e = new K(); let text = '', fehler = '';
-    e.lang = sprache; e.continuous = true; e.interimResults = false;
-    e.onresult = (ev) => { text = [...ev.results].filter((r) => r.isFinal).map((r) => r[0].transcript).join(' ').trim(); };
-    e.onerror = (ev) => { fehler = ev.error || 'unbekannt'; };
-    e.onend = () => fertig({ text, fehler, ms: ende ? Date.now() - ende : null });
-    try { e.start(); } catch (f) { return { stopp() {}, z: Promise.resolve({ text: '', fehler: f.name || 'unbekannt', ms: null }) }; }
-    return { stopp: () => { ende = Date.now(); try { e.stop(); } catch { /* schon aus */ } }, z };
+    const feld = document.createElement('input'); feld.type = 'text'; feld.hidden = true; feld.setAttribute('aria-hidden', 'true'); document.body.append(feld);
+    let fertig, letzte = 0, davor = 0, fehler = '', zu = false; const z = new Promise((g) => { fertig = g; });
+    feld.addEventListener('input', () => { davor = letzte; letzte = Date.now(); });
+    const d = diktiere(feld, { sprache, dauer: true, befehle: false, gross: false, meldungen: spr(),
+      beiFehler: (satz, art) => { if (art !== 'schrift') fehler = satz; },
+      beiStand: (an) => { if (an || zu) return; zu = true;
+        /* „Fertig“ meldet den Stand sofort, das letzte Ergebnis kommt danach noch: kurz warten, solange noch Text ankommt */
+        const ende = () => { if (Date.now() - Math.max(letzte, aus) < 1200) { setTimeout(ende, 300); return; } const text = feld.value.trim(); feld.remove(); fertig({ text, fehler, ms: davor && letzte ? letzte - davor : null }); };
+        const aus = Date.now(); setTimeout(ende, 300); } });
+    return { stopp: () => d.stopp(), z };
   }
-  async function testLos() {
+  const zeile = (weg, satz, k, r) => (!r.text ? { weg, hinweis: r.hinweis } : { weg, text: r.text, ms: r.ms, quote: trefferquote(satz, r.text, k).quote });   /* ohne Text keine Zahlen: 0 % wäre keine Messung */
+  /** Nacheinander, nicht gleichzeitig (Tab S6, 30.11.: mit beiden zugleich bekam Google nie das Mikrofon). Die oben gewählte Erkennung
+   *  zuerst. JEDER Schritt startet auf einen eigenen Tipp („Jetzt für Google sprechen“): Google startet so immer direkt aus dem Finger. */
+  async function testLos(w) {
     if (T.laeuft) return;
     const f = document.getElementById('sr-eigen'); if (f) T.eigen = f.value;
-    const satz = tSatz(), sp = tSprache(), k = sp.split('-')[0];
+    const satz = tSatz(), sp = tSprache(), k = sp.split('-')[0], stufen = STUFEN_FOLGE.filter((y) => da[y]);
     if (!satz.trim()) { melde(L('Bitte zuerst einen Satz eintragen.', 'Please enter a sentence first.')); return; }
-    T.zeilen = []; T.laeuft = 'hoert'; zeichne();
-    const g = googleEinmal(sp);
-    aufn = aufnehmen({ maxSek: 30, stilleEnde: 1.6 });
+    if (w === 'google') {
+      T.laeuft = 'google'; goo = googleEinmal(sp); zeichne();   /* direkt aus dem Tipp: Google startet ohne Warten */
+      const r = await goo.z; goo = null;
+      T.zeilen = T.zeilen.filter((x) => x.weg !== 'google').concat(zeile('google', satz, k, r.text ? r : { hinweis: r.fehler || L('Google hat nichts erkannt', 'Google recognised nothing') }));
+      T.laeuft = ''; zeichne(); return;
+    }
+    if (!stufen.length) return;
+    if (!(await mikro('testfeld'))) { melde(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; }
+    T.laeuft = 'hoert'; zeichne();
+    aufn = aufnehmen({ maxSek: 60, stilleEnde: Infinity });   /* hört bis „Fertig“ (Klaus 30.11.: Luft holen darf nichts beenden) */
     let ton;
-    try { ton = await aufn.fertig; } catch (e) { T.laeuft = ''; aufn = null; g && g.stopp(); melde(fehlerText(e, spr())); zeichne(); return; }
-    aufn = null; if (g) g.stopp(); T.laeuft = 'rechnet'; zeichne();
-    if (g) { const r = await g.z; T.zeilen.push(!r.text ? { weg: 'google', hinweis: r.fehler ? fehlerText({ error: r.fehler }, spr()) : L('Google hat nichts erkannt', 'Google recognised nothing') } : { weg: 'google', text: r.text, ms: r.ms, quote: trefferquote(satz, r.text, k).quote });   /* ohne Text keine Zahlen: 0 % wäre keine Messung */ zeichne(); }
-    for (const x of STUFEN_FOLGE.filter((y) => da[y])) {
-      try { const r = await W.mit(fuelle(L('{0} erkennt …', '{0} recognising …'), stufenName(x, spr())), () => erkenne(ton.audio, { stufe: x, sprache: sp }));
-        T.zeilen.push(r.stille ? { weg: x, hinweis: L('Nur Ruhe gehört, nichts erkannt', 'Only silence heard, nothing recognised') } : { weg: x, text: r.text, ms: r.ms, quote: trefferquote(satz, r.text, k).quote });
+    try { ton = await aufn.fertig; } catch (e) { T.laeuft = ''; aufn = null; melde(fehlerText(e, spr())); zeichne(); return; }
+    aufn = null; T.laeuft = 'rechnet'; zeichne();
+    for (const x of stufen) {
+      const n = stufenName(x, spr());
+      try {
+        if (geladeneStufe() !== x) { denkt('#sr-test .sr-los', fuelle(L('{0}: Modell lädt …', '{0}: model is loading …'), n)); await stufeLaden(x); }
+        denkt('#sr-test .sr-los', fuelle(L('{0}: Modell erkennt …', '{0}: model is recognising …'), n));
+        const r = await erkenne(ton.audio, { stufe: x, sprache: sp }), rs = rechenStand();   /* gemessen: wo und mit wie vielen Kernen */
+        T.zeilen = T.zeilen.filter((y) => y.weg !== x).concat(r.stille ? { weg: x, hinweis: L('Nur Ruhe gehört, nichts erkannt', 'Only silence heard, nothing recognised') } : { ...zeile(x, satz, k, r), kerne: rs.kerne, hinten: rs.worker });
       } catch (e) { T.zeilen.push({ weg: x, hinweis: L('Fehler beim Rechnen', 'Error while computing') + ': ' + String((e && e.message) || e).slice(0, 80) }); }
-      zeichne();
+      denkt('#sr-test .sr-los', ''); zeichne();
     }
     T.laeuft = ''; zeichne();
+  }
+
+  /* ---------- Gemeinsame Ablage (APK) ---------- */
+  const cache = async () => { try { return await globalThis.caches.open('transformers-cache'); } catch { return null; } };
+  /** Ordner wählen; danach ziehen schon geladene Stufen (und das Bedeutungsmodell) um, statt neu zu laden. */
+  async function ablageWaehlen() {
+    let r; try { r = await nativ.wahl(); } catch (f) { const m = String((f && f.message) || f); if (!/abgebrochen|cancel/i.test(m)) melde(m); return; }
+    ab.gewaehlt = true; ab.ort = r.ort || '';
+    try { await eintragen(nativ, WHISPER_ORDNER, APP); await eintragen(nativ, BEDEUTUNG_ORDNER, APP); } catch (f) { melde(L('In den Ordner lässt sich nicht schreiben.', 'Cannot write to the folder.')); return; }
+    const c = await cache(); let um = 0;
+    for (const x of STUFEN_FOLGE) {
+      const p = paket(x);
+      try { const n = stufenName(x, spr());
+        const e = await W.mit(fuelle(L('{0} zieht um …', 'Moving {0} …'), n), (w) => umziehen(nativ, p, { app: APP, cache: c, fortschritt: (a, g, t) => { w.anteil(a); w.text(fuelle(L('{0} zieht um: {1} von {2} MB', 'Moving {0}: {1} of {2} MB'), n, mb(g), mb(t))); } }));
+        if (e === 'umgezogen' || e === 'vorhanden') um++;
+      } catch (f) { melde(f && f.name === 'PinFehler' ? L('Die Datei im App-Speicher stimmt nicht mit der Prüfsumme überein; sie bleibt dort.', 'The file in the app storage does not match the checksum; it stays there.') : L('Umzug hat nicht geklappt.', 'Moving failed.')); }
+    }
+    try { if ((await bedeutungUmziehen(c)) !== 'nichts') um++; } catch { /* bleibt im App-Speicher */ }
+    freigeben(); await stand(); sichern(); zeichne();
+    melde(um ? fuelle(L('Ablage gewählt. {0} Modell(e) liegen jetzt dort.', 'Place chosen. {0} model(s) are there now.'), um) : L('Ablage gewählt. Im Speicher dieser App lag kein Modell zum Umziehen; was du ab jetzt herunterlädst, kommt in den Ordner.', 'Place chosen. There was no model in this app’s storage to move; what you download from now on goes into the folder.'));
+  }
+  /* Bedeutungsmodell (Sinn-Suche, Modul 03): Modul 03 legt es ohne Ablage unter „main“ im App-Speicher ab. */
+  const bedeutungUrls = (p) => (d) => [hfUrl(p, d), `https://huggingface.co/${p.modell}/resolve/main/${d}`];
+  async function bedeutungUmziehen(c) { const p = paket('bedeutung'); return umziehen(nativ, p, { app: APP, cache: c || (await cache()), urls: bedeutungUrls(p) }); }
+  /** Vor dem Laden der Sinn-Suche: mit Ablage liegt das Bedeutungsmodell dort (übernommen, umgezogen oder dorthin geladen), und
+   *  Modul 03 liest es von dort (SBKIM_MODEL_ROOT). Ohne Ablage: nichts, Modul 03 lädt wie bisher. fortschritt(anteil, g, t). */
+  async function bedeutungBereit(fortschritt = () => {}) {
+    if (!nativ) return false;
+    await stand(); if (!ab.gewaehlt) return false;
+    const p = paket('bedeutung');
+    if ((await vorhanden(nativ, p)) !== 'ja' && (await bedeutungUmziehen()) === 'nichts')
+      await holen(nativ, p, { app: APP, fortschritt, quelle: (d) => fetch(hfUrl(p, d)) });
+    globalThis.SBKIM_MODEL_ROOT = nativ.url(BEDEUTUNG_ORDNER) + '/';
+    return true;
   }
 
   /* ---------- Aktionen ---------- */
@@ -119,10 +194,16 @@ export function spracherkennung(app) {
   A['sr-laden'] = async (b) => {
     const x = b.dataset.st; if (laedt || !STUFEN[x]) return;
     const u = speicherUrteil(x, gb());
-    const ok = await frageP(fuelle(L('{0} laden?', 'Load {0}?'), stufenName(x, spr())), `<p>${esc(fuelle(L('Lädt {0} MB von Hugging Face ({1}) in den Speicher dieser App. Das geschieht einmal; danach geht es ohne Netz.', 'Downloads {0} MB from Hugging Face ({1}) into this app’s storage. This happens once; afterwards it works without a network.'), mb(ladeGroesse(x)), MODELL[x]))}</p><p><small>${esc(urteilText(u, gb(), spr()))}${u === 'zu-wenig' ? ' · ' + esc(L('Die Erkennung kann scheitern; dann bleibt Google.', 'Recognition may fail; Google remains.')) : ''}</small></p>`, L('Herunterladen', 'Download'));
+    const ok = await frageP(fuelle(L('{0} laden?', 'Load {0}?'), stufenName(x, spr())), `<p>${esc(fuelle((ab.gewaehlt ? L('Lädt {0} MB von Hugging Face ({1}) in den gewählten Ordner, falls die Stufe dort noch fehlt. Das geschieht einmal; danach geht es ohne Netz.', 'Downloads {0} MB from Hugging Face ({1}) into the chosen folder if the level is not there yet. This happens once; afterwards it works without a network.') : L('Lädt {0} MB von Hugging Face ({1}) in den Speicher dieser App. Das geschieht einmal; danach geht es ohne Netz.', 'Downloads {0} MB from Hugging Face ({1}) into this app’s storage. This happens once; afterwards it works without a network.')), mb(ladeGroesse(x)), MODELL[x]))}</p><p><small>${esc(urteilText(u, gb(), spr()))}${u === 'zu-wenig' ? ' · ' + esc(L('Die Erkennung kann scheitern; dann bleibt Google.', 'Recognition may fail; Google remains.')) : ''}</small></p>`, L('Herunterladen', 'Download'));
     if (!ok) return;
     laedt = { stufe: x, anteil: 0 }; zeichne();
     try {
+      const fort = (w) => (a, g, t) => { w.anteil(a); w.text(fuelle(L('{0}: {1} von {2} MB', '{0}: {1} of {2} MB'), stufenName(x, spr()), mb(g), mb(t))); laedt.anteil = a; const el = document.querySelector(`.sr-stufe[data-st="${x}"] small`); if (el) el.textContent = fuelle(L('wird geladen: {0} %', 'loading: {0} %'), Math.round(a * 100)); };
+      if (ab.gewaehlt) { const p = paket(x);   /* erst nachsehen, ob die Stufe schon im gemeinsamen Ordner liegt (eine andere App) */
+        const e = await W.mit(fuelle(L('{0} wird geladen …', 'Loading {0} …'), stufenName(x, spr())), (w) => holen(nativ, p, { app: APP, fortschritt: fort(w), quelle: (d) => fetch(hfUrl(p, d)) }));
+        laedt = null; await stand(); const ez = Ez(); if (ez.weg !== 'geraet') ez.stufe = x; sichern(); zeichne();
+        melde(e === 'vorhanden' ? fuelle(L('{0} lag schon im Ordner und ist übernommen.', '{0} was already in the folder and has been taken over.'), stufenName(x, spr())) : fuelle(L('{0} ist geladen und geprüft.', '{0} is loaded and verified.'), stufenName(x, spr())));
+        return; }
       await W.mit(fuelle(L('{0} wird geladen …', 'Loading {0} …'), stufenName(x, spr())), (w) => stufeLaden(x, { fortschritt: (a, g, t) => { w.anteil(a); w.text(fuelle(L('{0}: {1} von {2} MB', '{0}: {1} of {2} MB'), stufenName(x, spr()), mb(g), mb(t))); laedt.anteil = a; const el = document.querySelector(`.sr-stufe[data-st="${x}"] small`); if (el) el.textContent = fuelle(L('wird geladen: {0} %', 'loading: {0} %'), Math.round(a * 100)); } }));
       try { await navigator.storage?.persist?.(); } catch { /* der Browser darf nein sagen */ }
       laedt = null; await stand(); const e = Ez(); if (e.weg !== 'geraet') { e.stufe = x; } sichern(); zeichne();
@@ -134,6 +215,9 @@ export function spracherkennung(app) {
   };
   A['sr-loeschen'] = async (b) => {
     const x = b.dataset.st;
+    if (ABLAGE.unter[x]) { const andere = await andereApps(nativ, WHISPER_ORDNER, APP).catch(() => []);
+      if (!(await frageP(fuelle(L('{0} löschen?', 'Delete {0}?'), stufenName(x, spr())), `<p>${esc(andere.length ? fuelle(L('Wird auch von {0} benutzt. Trotzdem löschen?', 'Also used by {0}. Delete anyway?'), andere.join(', ')) : fuelle(L('Gibt {0} MB frei. Du kannst die Stufe später wieder laden.', 'Frees {0} MB. You can load the level again later.'), mb(platz[x])))}</p>`, L('Löschen', 'Delete')))) return;
+      if (geladeneStufe() === x) freigeben(); await entfernen(nativ, paket(x), APP); await stand(); sichern(); zeichne(); return; }
     if (!(await frageP(fuelle(L('{0} löschen?', 'Delete {0}?'), stufenName(x, spr())), `<p>${esc(fuelle(L('Gibt {0} MB frei. Du kannst die Stufe später wieder laden.', 'Frees {0} MB. You can load the level again later.'), mb(platz[x])))}</p>`, L('Löschen', 'Delete')))) return;
     await stufeLoeschen(x); await stand(); sichern(); zeichne();
   };
@@ -142,12 +226,15 @@ export function spracherkennung(app) {
   A['sr-satz'] = (b) => { const f = document.getElementById('sr-eigen'); if (f) T.eigen = f.value; const w = b.dataset.w;
     if (w === 'bsp') { T.eigen = null; T.nr = 0; } else if (w === 'anders') { T.eigen = null; T.nr++; } else if (T.eigen == null) T.eigen = '';
     T.zeilen = []; zeichne(); if (w === 'eigen') document.getElementById('sr-eigen')?.focus(); };
-  A['sr-test-los'] = () => { testLos(); };
-  A['sr-test-stopp'] = () => { if (aufn) aufn.stopp(); };
+  A['sr-test-los'] = (b) => { testLos(b.dataset.weg); };
+  A['sr-test-stopp'] = () => { if (aufn) aufn.stopp(); if (goo) goo.stopp(); };
+  A['sr-ablage'] = () => { if (nativ && !laedt) ablageWaehlen(); };
   A['sr-test-nehmen'] = (b) => { const e = Ez(), w = b.dataset.weg; if (w === 'google') e.weg = 'google'; else { e.weg = 'geraet'; e.stufe = w; } sichern(); zeichne();
     melde(w === 'google' ? L('Spracherkennung: Google', 'Speech recognition: Google') : fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufenName(w, spr()))); };
   document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 'sr-test-sprache') { T.sprache = ev.target.value; T.nr = 0; T.zeilen = []; zeichne(); } });
 
   freigebenImHintergrund(document);
-  return { thema, diktatWahl, moeglich, stand, geladeneStufe };
+  /** Nach einem Neustart während der Mikrofon-Frage: Testfeld wieder öffnen. */
+  const weiter = (w) => { if (w && w.wo === 'testfeld') T.offen = true; };
+  return { thema, diktatWahl, moeglich, stand, geladeneStufe, mikro, bedeutungBereit, weiter };
 }

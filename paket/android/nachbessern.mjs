@@ -12,13 +12,17 @@
 //   5. Mikrofon (Klaus 30.11.2026, Spracherkennung): RECORD_AUDIO und MODIFY_AUDIO_SETTINGS kommen neben die INTERNET-Erlaubnis.
 //      Ohne sie bekommt die Seite in der APK kein Mikrofon, weder für Google noch für Whisper; Capacitor fragt dann beim ersten
 //      Diktat selbst nach der Erlaubnis.
+//   6. Gemeinsame Ablage der Sprachmodelle (Klaus 30.11./01.12.2026, Bauregel Sage docs/BAUREGEL_WHISPER_ABLAGE.md): das Plugin
+//      „ModellAblage“ aus paket/android/ModellAblagePlugin.java.vorlage (Ordnerwahl, Lesen unter https://localhost/_modellablage/,
+//      Schreibkanal, Mikrofon-Erlaubnis) und androidx.webkit für den Schreibkanal.
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
 //
 //   node paket/android/nachbessern.mjs --ordner paket/aus/<ausgabe>-android [--nummer 1] [--fassung X.Y.Z] [--android-sicherung aus|an]
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const arg = (n, vorgabe) => { const i = process.argv.indexOf('--' + n); return i < 0 ? vorgabe : process.argv[i + 1]; };
 const halt = (t) => { console.error('✗ ' + t); process.exit(1); };
@@ -43,7 +47,9 @@ const javaOrdner = join(ordner, 'android', 'app', 'src', 'main', 'java', ...cap.
 if (!existsSync(aktivitaet)) halt(`fehlt: ${aktivitaet}`);
 const leer = `package ${cap.appId};\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n`;
 if (readFileSync(aktivitaet, 'utf8').replace(/\r\n/g, '\n') !== leer) halt('MainActivity.java ist nicht die leere Vorlage von Capacitor – nachbessern.mjs anpassen.');
+if (!g.includes('androidx.webkit:webkit')) g = einmal(g, /^dependencies \{[ \t]*$/m, `$&\n    implementation "androidx.webkit:webkit:\${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"`, 'androidx.webkit');
 writeFileSync(gradle, g); writeFileSync(manifest, m);
+writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
 
 import android.os.Bundle;
@@ -53,6 +59,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(VollbildPlugin.class);
+        registerPlugin(ModellAblagePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
@@ -95,4 +102,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage`);
