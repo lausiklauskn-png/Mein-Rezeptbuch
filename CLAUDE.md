@@ -1822,3 +1822,21 @@ Einstellungen → **Spracherkennung**: Wahl Google oder „Auf dem Gerät“ (er
   Whisper rechnet hört niemand zu, Geräusche sind keine Stille.
 - Proben: `test/kern-spracherkennung.test.js` (8; Gegenprobe 4 Sabotagen, alle gefangen) · `tests/smoke_spracherkennung.mjs` und
   `tests/smoke_neu_spracherkennung.mjs` (echtes Whisper; brauchen `TRANSFORMERS_NPM`, `WHISPER_ABLAGE`, `AUFNAHME`, siehe Dateikopf).
+
+## 🗂 Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026, PWA 0.22.0, Kern 0.36.0)
+
+Gegenstück zu Mein Mixarium vor59 (am Tab S6 bestätigt). Bauregel: Sage `docs/BAUREGEL_WHISPER_ABLAGE.md`.
+- `neu/spracherkennung.mjs` nach Mixariums Fassung, angepasst (Zeilen `zeile`, Knöpfe `knopf klein`/`akz`, `L` durchgereicht, `art: 'kueche'`):
+  Testfeld mit zwei Knöpfen **Google** und **Whisper**, jeder hört bis „Fertig“; Google über `diktiere` wie das Diktat; Ergebnis-Karten mit Dauer,
+  Trefferquote, Kernen, Platz. **Ablage** (nur APK, Plugin „ModellAblage“): vorher der Satz „Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle
+  Apps wählen denselben.“, danach Umzug aus dem App-Speicher, Hinweis zum Deinstallieren, Mülleimer fragt bei anderen Apps.
+- `denkt(anker, text)` in `neu/app.mjs` (CSS `.denkt`): drehende Punkte mit Sekunden am Suchfeld (Diktat, Sinn-Suche) und im Testfeld.
+- Mikrofon-Erlaubnis vorab (`SR.mikro`, Schlüssel `mrzsrweiter9m`), nach einem Neustart steht das Testfeld wieder offen.
+- Sinn-Suche: mit Ablage liest Modul 03 das Bedeutungsmodell aus `KI-Modelle/Bedeutungsmodelle/` (`SR.bedeutungBereit`, `SBKIM_MODEL_ROOT`).
+- Android: `paket/android/ModellAblagePlugin.java.vorlage` wortgleich aus Mixarium @ `76326c5`, `nachbessern.mjs` byte-gleich mit Mixarium
+  (androidx.webkit, `registerPlugin(ModellAblagePlugin.class)`).
+- ⚠ **Benannte Grenze Windows:** keine Ordnerwahl; Whisper liegt im Speicher der WebView wie in der PWA, die Gruppe zeigt kein „Ablage wählen“.
+- Proben: `tests/smoke_neu_modellablage.mjs` **53 grün** (echtes Whisper Klein aus gestelltem Ordner; `TRANSFORMERS_NPM`, `WHISPER_KLEIN`),
+  Gegenprobe von Hand: Satz weg 1 ROT · `SR.weiter` weg 2 ROT · `denkt` im Diktat weg 2 ROT; `test/paket-android-mikrofon.test.js` (ohne
+  `registerPlugin` 1 ROT); `npm test` 458 grün; `smoke_neu_spracherkennung` 15 grün. ⚠ `smoke_neu` wackelt (auf main auch, 1–2 ROT),
+  `smoke_neu_sprache` bricht auf main genauso ab. ⚠ Am Tablet nicht gemessen.

@@ -18,7 +18,7 @@ import { zutatenFuerSchritt, zeitImSchritt } from '../kern/modell/kochen.mjs';
 import { GERAETE, erkenne, geraetSvg } from '../kern/oberflaeche/geraete.mjs';
 import { einkaufsliste, gruppenFolge, gruppeVerschieben, WARENGRUPPEN } from '../kern/modell/einkauf.mjs';
 import { rezeptAusText, zutatAusZeile, zutatZeile } from '../kern/import/text.mjs';
-import { diktat, diktatAus, diktatMoeglich } from '../kern/oberflaeche/diktat.mjs';
+import { diktat, diktatAus, diktatMoeglich, diktatLaeuft } from '../kern/oberflaeche/diktat.mjs';
 import { kiBild, gratisBild, KOSTEN } from '../kern/ki/bild.mjs';
 import { hinweiseEinrichten } from '../kern/oberflaeche/hinweis.mjs';
 import { installation, istApple, aktualisieren, imPaket } from '../kern/oberflaeche/app-pflege.mjs';
@@ -27,7 +27,8 @@ import { blattFenster } from '../kern/oberflaeche/blatt-fenster.mjs';
 import { wartenEinrichten, modellFortschritt, bytesMitAnteil } from '../kern/oberflaeche/warten.mjs';
 import { tresor } from '../kern/speicher/tresor.mjs';
 import { zusatz } from './zusatz.mjs';
-import { spracherkennung } from './spracherkennung.mjs';
+import { spracherkennung, WEITER_SCHLUESSEL } from './spracherkennung.mjs';
+import { weiterNachStart } from '../kern/oberflaeche/modellablage.mjs';
 import { zine } from './zine.mjs';
 import { kreativbuch } from './kreativbuch.mjs';
 import { notizbuch } from './notizbuch.mjs';
@@ -46,7 +47,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr } from '../kern/teilen/qr.mjs';
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.21.0';
+const FASSUNG = '0.22.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -212,6 +213,8 @@ const W = wartenEinrichten(document);
 function semBereit() {
   return W.mit(L('Sinn-Suche: Sprachmodell wird geladen …', 'Meaning search: loading the language model …'), async (w) => {
     const ab = modellFortschritt((a, g, t) => { w.anteil(a); if (t) w.text(fuelle(L('Sprachmodell wird geladen: {0} von {1} MB', 'Loading the language model: {0} of {1} MB'), g, t)); });
+    try { await SR.bedeutungBereit((a, g, t) => { w.anteil(a); w.text(fuelle(L('Sprachmodell wird geladen: {0} von {1} MB', 'Loading the language model: {0} of {1} MB'), Math.round(g / 1e6), Math.round(t / 1e6))); }); }
+    catch (e) { console.warn('Ablage der Sinn-Suche:', (e && e.message) || e); }   /* APK mit Ablage: Bedeutungsmodell aus KI-Modelle/Bedeutungsmodelle; ohne Ablage lädt Modul 03 wie bisher */
     try { await ladeBausteine('../sbkim/'); await window.SbkimEmbedding.init(); } finally { ab(); }
     w.anteil(null); w.text(L('Sinn-Suche wird vorbereitet …', 'Preparing meaning search …'));
     const rs = Z.rezepte.filter(istInhalt), namen = new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), sig = rs.map((r) => r.uid + '\u0001' + semPassage(r, namen.get(katVonRezept(r)) || '')).join('\u0002');   /* ändert sich ein Rezept (oder kommt eine andere Sammlung herein), wird neu gerechnet; unveränderte Rezepte behält der Kern */
@@ -224,7 +227,7 @@ function semPlanen() { clearTimeout(sem.uhr); if (!E.sinn) return; const f = s.f
   sem.uhr = setTimeout(() => semLauf(f), 350); }
 async function semLauf(f) {
   if (!E.sinn) return; if (sem.laeuft) { sem.uhr = setTimeout(() => semLauf(f), 300); return; }
-  sem.laeuft = true; semStatus(sem.korpus ? L('sucht nach Bedeutung …', 'searching by meaning …') : L('Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …', 'Preparing meaning search (the language model loads the first time) …'));
+  sem.laeuft = true; denkt('#suchfeld', sem.korpus ? L('Modell sucht …', 'Model is searching …') : L('Modell lädt …', 'Model is loading …')); semStatus(sem.korpus ? L('sucht nach Bedeutung …', 'searching by meaning …') : L('Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …', 'Preparing meaning search (the language model loads the first time) …'));
   try {
     const c = await semBereit(); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
     sem.ids = await sucheBedeutung(window.SbkimMatch, f, c); sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
@@ -233,7 +236,7 @@ async function semLauf(f) {
     sem.status = dazu ? fuelle(L('Nach Wort nichts gefunden · {0} nach Bedeutung', 'Nothing found by word · {0} by meaning'), dazu) : L('Auch nach Bedeutung nichts gefunden', 'Nothing found by meaning either');
     if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest();
   } catch (f) { console.warn('Sinn-Suche:', f?.message || f); semStatus(L('Die Sinn-Suche ist gerade nicht verfügbar. Die Wortsuche läuft weiter.', 'Meaning search is not available right now. Word search keeps working.'));
- } finally { sem.laeuft = false; }
+ } finally { sem.laeuft = false; denkt('#suchfeld', ''); }
 }
 
 /* ---------- Rezept ---------- */
@@ -1550,7 +1553,7 @@ const A = {
   'imp-text': () => { const r = rezeptAusText($('imp-text').value); if (!r) { melde(L('Bitte zuerst einen Text einfügen.', 'Please paste a text first.')); return; } diktatAus(); fensterZu();
     s.form = { ...formAus(null), name: r.name, servings: r.servings || 4, prepTime: r.prepTime ?? '', ings: r.ings.map(zutatZeile).join('\n'), steps: r.steps.map((x) => x.txt).join('\n\n') }; geh('form');
     melde(r.sicher ? fuelle(L('{0} Zutaten und {1} Schritte erkannt. Bitte prüfen.', '{0} ingredients and {1} steps found. Please check.'), r.ings.length, r.steps.length) : L('Ohne Überschriften aufgeteilt. Bitte Zutaten und Schritte prüfen.', 'Split without headings. Please check ingredients and steps.')); },
-  diktat: (e) => { const f = document.querySelector(e.dataset.feld); if (!f) return; diktat(f, spr(), (an) => { e.setAttribute('aria-pressed', String(an)); }, { beiFehler: (satz) => melde(satz), ...SR.diktatWahl(spr()) }); f.focus(); },   /* SR: Google oder Whisper auf dem Gerät (Einstellungen › Spracherkennung) */   /* Kern 0.20: schreibt an der Schreibmarke, kennt „Komma“, „Punkt“, „neue Zeile“; Fehler (kein Mikrofon, keine Erlaubnis) werden gesagt */
+  diktat: (e) => { const f = document.querySelector(e.dataset.feld); if (!f) return; (async () => { if (!diktatLaeuft() && !(await SR.mikro('diktat'))) { melde(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(f, spr(), (an) => { e.setAttribute('aria-pressed', String(an)); }, { beiFehler: (satz) => melde(satz), ...SR.diktatWahl(spr(), e.dataset.feld) }); f.focus(); })(); },   /* SR: Google oder Whisper auf dem Gerät (Einstellungen › Spracherkennung) */   /* Kern 0.20: schreibt an der Schreibmarke, kennt „Komma“, „Punkt“, „neue Zeile“; Fehler (kein Mikrofon, keine Erlaubnis) werden gesagt */
   installieren: async () => { if (INST.kannFragen()) await INST.fragen(); else melde(istApple() ? L('Teilen → „Zum Home-Bildschirm“', 'Share → “Add to Home Screen”') : L('Browser-Menü ⋮ → „App installieren“', 'Browser menu ⋮ → “Install app”')); kopfZeichnen(); if (s.ansicht === 'werkstatt') zeichne(); },
   aktualisieren: async () => {
     /* In der APK und unter Windows gibt es keinen Service Worker: eine neue Fassung ist eine neue App-Datei (Klaus 26.11.2026:
@@ -1749,7 +1752,25 @@ const A = {
 const ZU = zusatz({ L, spr, esc, ic, A, s, SK, W, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, sichern, zeichne, rezept, istInhalt, schluesselFenster, bildAusDatei, tresorAuto, sinnTreffer,
   zeichneStart: () => { if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest(); }, katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept,
   tr: () => tr, ausgabe: () => ausgabe, planTage: () => woche(s.planTag).tage, einkaufZeilen: einkaufDruckZeilen });
-const SR = spracherkennung({ L, spr, esc, ic, A, E: () => E, sichern, zeichne, melde, frageP, frag, W, art: 'kueche' });   /* Einstellungen › Spracherkennung (Klaus 30.11.2026) */
+/* Drehende Punkte mit laufender Zeit an einem Feld, solange ein Modell lädt, erkennt oder sucht (Klaus 01.12.2026, wie Mein Mixarium:
+   „damit jeder sieht, das Modell arbeitet“). anker: Feld eines Mikrofons ('#suchfeld') oder ein Selektor. Ohne Neuzeichnen: der Takt
+   hängt die Anzeige nach einem zeichne() von selbst wieder an. */
+const DENK = new Map(); let denkUhr = null;
+function denkt(anker, text) {
+  if (!anker) return;
+  if (!text) DENK.delete(anker); else DENK.set(anker, { text, seit: (DENK.get(anker) || {}).seit || Date.now() });
+  denkTakt(); if (DENK.size && !denkUhr) denkUhr = setInterval(denkTakt, 500); if (!DENK.size && denkUhr) { clearInterval(denkUhr); denkUhr = null; }
+}
+function denkTakt() {
+  document.querySelectorAll('.denkt').forEach((el) => { if (!DENK.has(el.dataset.anker)) el.remove(); });
+  for (const [anker, d] of DENK) {
+    const m = document.querySelector(`.mik[data-feld="${anker}"]`), ort = m ? (m.closest('form,label') || m.parentElement) : document.querySelector(anker); if (!ort) continue;
+    let el = [...document.querySelectorAll('.denkt')].find((x) => x.dataset.anker === anker);
+    if (!el || el.previousElementSibling !== ort) { el?.remove(); el = document.createElement('div'); el.className = 'denkt'; el.dataset.anker = anker; el.setAttribute('role', 'status'); el.innerHTML = '<i class="punkte" aria-hidden="true"><b></b><b></b><b></b></i><span></span>'; ort.after(el); }
+    el.lastChild.textContent = d.text + ' ' + Math.floor((Date.now() - d.seit) / 1000) + ' s';
+  }
+}
+const SR = spracherkennung({ L, denkt, name: 'Mein Rezeptbuch', spr, esc, ic, A, E: () => E, sichern, zeichne, melde, frageP, frag, W, art: 'kueche' });   /* Einstellungen › Spracherkennung (Klaus 30.11.2026) */
 /* Rezepte gruppiert wie in der alten App (Schritt 1 des KI-Kreativbuchs, Lieblingsrezept des Food-Zines): je Kategorie die Rezepte ohne
    Ordner, dann je Ordner seine Rezepte, der Rest unter „Sonstiges“. Jede Gruppe trägt Zeichen und Namen. */
 function rezeptGruppen() {
@@ -1877,6 +1898,8 @@ async function start() {
   lager = speicher('KuechenKern-' + ausgabe.name); tr = tresor(lager);
   { const e = ausgabe.speicher.endung; S = schluesselLager(lager, { altNamen: { anthropic: ['claudeKey' + e], openai: ['openaiImgKey' + e, 'openaiKey' + e], mistral: ['mistralKey' + e] } }); await schlLaden(); }
   SR.stand().then(() => { if (s.ansicht === 'werkstatt') zeichne(); }).catch(() => {});   /* welche Stufen liegen schon im Speicher */
+  const weiter = weiterNachStart({ schluessel: WEITER_SCHLUESSEL });   /* die App ging bei der Mikrofon-Erlaubnis zu: dort weitermachen */
+  if (weiter) { SR.weiter(weiter); if (weiter.wo === 'testfeld') { s.ansicht = 'werkstatt'; s.werkAuf.add('spracherkennung'); } setTimeout(() => melde(L('Das Mikrofon ist erlaubt. Bitte noch einmal tippen.', 'The microphone is allowed. Please tap again.')), 600); }
   const da = await lager.lies().catch(() => null);
   try { localStorage.setItem('rb-neu-da', '1'); } catch { /* ohne localStorage holt index.html die Startrezepte eben jedes Mal vorab */ }
   if (da?.zustand) { Z = { ...leererZustand(), ...da.zustand, rezepte: (da.zustand.rezepte || []).map(normalisiere) }; E = { ...E, ...(da.einstellungen || {}) }; altBilderNachtragen().catch(() => {}); }
