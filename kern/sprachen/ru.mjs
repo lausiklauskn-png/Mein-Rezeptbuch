@@ -247,4 +247,12 @@ export default {
   'vegan': 'веганский',
   'laktosefrei': 'без лактозы',
   'glutenfrei': 'без глютена',
+  "Klein": "Малый",
+  "Mittel": "Средний",
+  "Groß": "Большой",
+  "Gerätespeicher: der Browser nennt keinen Wert": "Память устройства: браузер не сообщает",
+  "Gerätespeicher laut Browser: {0} GB": "Память устройства по данным браузера: {0} ГБ",
+  "passt": "достаточно",
+  "knapp": "впритык",
+  "zu wenig": "недостаточно",
 };

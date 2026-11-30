@@ -1802,3 +1802,23 @@ ziehen, „Ecken finden“, „Ganzes Bild“, „Drehen“) und **Ergebnis** (g
   „KI-Bild erzeugen“ an; ohne OpenAI-Schlüssel „Schlüssel eintragen“ → Schlüsselfenster → danach gleich die Rückfrage zum KI-Bild.
   `smoke_neu_scan` prüft beides (ohne die Markierung 3 ROT). ⚠ `smoke_neu_scan` bricht in diesem Behälter im PDF-Teil ab, auf main genauso.
 
+
+## 🎙 Spracherkennung auf dem Gerät (Whisper) neben Google (Klaus 30.11.2026)
+
+Einstellungen → **Spracherkennung**: Wahl Google oder „Auf dem Gerät“ (erst wählbar, wenn eine Stufe geladen ist), Stufen Klein/Mittel/Groß
+(Whisper base/small/large-v3-turbo, int8, 77/249/1085 MB), Erklärung hinter dem „i“, **Testfeld** (Sprache wählbar, Probesatz,
+„Anderer Satz“, „Eigener Satz“; einmal sprechen, Google und jede geladene Stufe nebeneinander; **nur gemessene Werte**).
+- Kern `oberflaeche/spracherkennung.mjs` (0.35.0), App `neu/spracherkennung.mjs` (0.21.0), eingesteckt in `diktat.mjs` als `Erkennung`.
+  **Nicht Modul 21:** das Mikrofon der neuen App kommt aus dem Kern, Modul 21 dient nur der alten App.
+- **Pin:** feste Fassung je Stufe in der Adresse (`remotePathTemplate`), SHA-256 der beiden großen Dateien nach dem Laden; stimmt eine
+  nicht, wird die Stufe gelöscht. transformers.js 4.3.2 (gebündelt, `transformers.min.js`) von jsDelivr, Modelle von Hugging Face.
+- ⚠ **Stille geht nie ans Modell:** gemessen erfindet Whisper auf 3 s Stille „und das ist ein sehr guter Punkt.“
+- ⚠ **Die Sprache entscheidet:** Whisper bekommt die Sprache der Oberfläche. Russisch gesprochen bei deutscher Oberfläche wird
+  **ins Deutsche übersetzt** (gemessen), nicht als Fehler gemeldet. Paschtu bleibt von Haus aus bei Google (je Sprache umschaltbar).
+- ⚠ „Laden“, „Weg“, „Treffer“ sind in `neu/sprachen/*` schon anders belegt; deshalb „Herunterladen“, „Erkennung“, „Trefferquote“.
+- Android: `paket/android/nachbessern.mjs` setzt RECORD_AUDIO (Probe `test/paket-android-mikrofon.test.js`, Gegenprobe rot).
+- Gemessen (Testbrowser der Sitzung, wasm, ein Strang; russischer Satz, ~10 s): Klein 55 %/6,1 s, Mittel 85 %/16,3 s Rechenzeit.
+  ⚠ **Am Tablet nicht gemessen.** Benannte Grenzen: kein WebGPU, kein Mehrstrang (GitHub Pages ohne crossOriginIsolated), während
+  Whisper rechnet hört niemand zu, Geräusche sind keine Stille.
+- Proben: `test/kern-spracherkennung.test.js` (8; Gegenprobe 4 Sabotagen, alle gefangen) · `tests/smoke_spracherkennung.mjs` und
+  `tests/smoke_neu_spracherkennung.mjs` (echtes Whisper; brauchen `TRANSFORMERS_NPM`, `WHISPER_ABLAGE`, `AUFNAHME`, siehe Dateikopf).
