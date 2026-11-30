@@ -247,4 +247,12 @@ export default {
   'vegan': '纯素',
   'laktosefrei': '无乳糖',
   'glutenfrei': '无麸质',
+  "Klein": "小",
+  "Mittel": "中",
+  "Groß": "大",
+  "Gerätespeicher: der Browser nennt keinen Wert": "设备内存：浏览器未提供数值",
+  "Gerätespeicher laut Browser: {0} GB": "浏览器报告的设备内存：{0} GB",
+  "passt": "足够",
+  "knapp": "勉强",
+  "zu wenig": "不足",
 };

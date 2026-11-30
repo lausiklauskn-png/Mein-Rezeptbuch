@@ -360,7 +360,7 @@ try {
     await q.evaluate(() => { document.documentElement.style.fontSize = ''; }); await q.setViewportSize({ width: 390, height: 800 });
     await q.click('#leiste .fl-griff'); ok((await q.locator('#leiste [data-zu=werkstatt]').innerText()).includes('Einstellungen'), 'der Bereich heißt „Einstellungen“');
     await q.click('#leiste [data-zu=werkstatt]'); await q.waitForSelector('.themen');
-    ok(await q.locator('.themen .gruppe').count() === 7 && await q.locator('.themen .gruppe.auf').count() === 0 && await q.locator('.themen .zeile').count() === 0 && (await q.locator('.ueber h2').innerText()) === 'Einstellungen', 'Einstellungen: sieben Themen (das Buch steht seit R12 im Bereich Kreativbuch), alle eingeklappt, keine lange Liste');
+    ok(await q.locator('.themen .gruppe').count() === 8 && await q.locator('.themen .gruppe.auf').count() === 0 && await q.locator('.themen .zeile').count() === 0 && (await q.locator('.ueber h2').innerText()) === 'Einstellungen', 'Einstellungen: acht Themen (das Buch steht seit R12 im Bereich Kreativbuch; seit 0.21.0 dazu „Spracherkennung“), alle eingeklappt, keine lange Liste');
     ok(await q.locator('.themen .frag').count() === 0 && await q.locator('main p:not(.quelle)').count() === 0, 'eingeklappt steht kein Erklärtext und kein „?“ da');
     ok(await q.locator('main a[href="../impressum.html"]').count() === 1, 'Einstellungen: unten steht der Link zu Impressum und Datenschutz (Pflichtangabe, fehlte bis 0.19.12)');
     ok(await q.locator('main a[href="../"], main a[href$="index.html"]').count() === 0 && /^Mein Rezeptbuch \d+\.\d+\.\d+$/.test((await q.locator('#fassung').innerText()).trim()), 'kein Verweis auf die bisherige App; unten steht nur die Fassung');

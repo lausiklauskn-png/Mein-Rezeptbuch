@@ -14,6 +14,22 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde Q · 30.11.2026 · Kern 0.35.0, PWA 0.21.0 (Spracherkennung auf dem Gerät mit Whisper)
+
+- **Neu im Kern:** `oberflaeche/spracherkennung.mjs`. Stufen Klein/Mittel/Groß (Whisper base/small/large-v3-turbo, int8) mit festem
+  Stand und SHA-256 je großer Datei (77/249/1085 MB, aus der Dateiliste, gegen die geladenen Dateien nachgerechnet). Prüfung auf Stille
+  (gemessen: auf Stille erfindet Whisper Sätze), Umrechnung auf 16 kHz, Trefferquote, Probesätze je Sprache für `kueche` **und `bar`**
+  (das Mixarium nimmt `art: 'bar'`). `geraetErkennung()` hat die Schnittstelle der Browser-Erkennung und steckt als `Erkennung` in
+  `diktat.mjs`. Der Pin gilt auch für die kleinen Dateien, weil die Fassung in der Adresse steht (transformers.js 4.3.2 reichte
+  `revision` nicht an `config.json` weiter, gemessen). Probe `test/kern-spracherkennung.test.js`, Browser `tests/smoke_spracherkennung.mjs`.
+- **App:** `neu/spracherkennung.mjs` (Gruppe „Spracherkennung“ in den Einstellungen, Testfeld mit Sprachwahl, Wahl fürs Diktat), in
+  `app.mjs` nur eingesteckt (`SR`). Probe `tests/smoke_neu_spracherkennung.mjs` (27 grün, mit echtem Whisper).
+- ⚠ **Drei Wörter waren in den Tabellen schon anders belegt:** „Laden“ (= Geschäft), „Weg“, „Treffer“. Der Knopf heißt deshalb
+  „Herunterladen“, die Spalten „Erkennung“ und „Trefferquote“. Das gilt im Mixarium genauso.
+- **Android:** `paket/android/nachbessern.mjs` setzt RECORD_AUDIO und MODIFY_AUDIO_SETTINGS. Ohne sie gibt es in der APK kein Mikrofon.
+- **Ins Mixarium:** Kern 0.35.0 per Pin, `neu/spracherkennung.mjs` mit `art: 'bar'`, Einhängen wie im Rezeptbuch, dieselbe Android-Zeile.
+  Die Gruppe braucht `min-width:0` (sonst läuft die Seite am Handy quer, gemessen 56 px).
+
 ## Runde P · 28.11.2026 · PWA 0.20.1 (nach dem Foto-Scan gleich ein KI-Bild anbieten)
 
 - **App, nicht Kern:** Klaus 28.11.: das Foto war nur zum Lesen da – nach dem Speichern eines gescannten Rezepts bietet die Meldung
@@ -21,13 +37,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   Speichern geht es gleich zum KI-Bild (Rückfrage mit Kosten). Markiert über `s.form.ausScan`. Probe `smoke_neu_scan` (3 neue Zeilen).
 - **Im Mixarium gleich nachgezogen** (`Z.fenster.ausScan`, `bildErzeugen` macht nach dem Schlüssel weiter; dort ohne Kostenfrage wie bisher).
 
-## Runde O · 28.11.2026 · Kern 0.34.0, PWA 0.20.0 (Gerade ziehen & verbessern)
-
-- **Neu im Kern:** `oberflaeche/blatt.mjs` (Rechnung ohne DOM: `findeBlatt`, `entzerren`, `verbessern`, `drehen`, `eckenOrdnen`; nach
-  Workflow PDF `blatt.js`/`scan-bild.js`, ohne Modell, ohne A4 – das Bild behält das Seitenverhältnis des Blatts) und
-  `oberflaeche/blatt-fenster.mjs` (das Fenster mit eigenem Stil, zwei Reiter „Ecken“/„Ergebnis“, Regler Helligkeit, Kontrast,
-  Farbe ±40, Schärfe). Die Texte reicht die App übersetzt hinein (`t`). Probe `test/kern-blatt.test.js`.
-- **App:** in „Bild anpassen“ das Werkzeug `blatt-gerade` (Symbol `zuschnitt`); nach „Bild eingefügt“ bietet die Meldung „Gerade ziehen“ an.
-  Übernehmen ersetzt `img`, nimmt `imgCrop` weg, mit „Rückgängig“. Nichts geändert → kein neues Speichern.
-- ⚠ **Der Name `blatt` war in A schon vergeben** (Blättern) – der Knopf tat nichts. Wächter `test/neu-aktionen.test.js`.
-- **Ins Mixarium:** Kern nachziehen, Werkzeug in „Bild anpassen“ und nach dem Einfügen. Probe `tests/smoke_neu_blatt.mjs`.

@@ -1181,3 +1181,36 @@ img.vorschau{filter:blur(6px)}   /* Vorschaubild der Startrezepte, bis das schar
 .held .verlauf strong{font-size:clamp(16px,4.2vw,19px);line-height:1.22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .held .verlauf strong,.rezept-held h1{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
 @media(max-width:999px){.held .verlauf{padding:30px 12px 12px}}
+/* Spracherkennung (Klaus 30.11.2026): Wahl, Stufen, Testfeld – nur Farben der App (Variablen), folgt jedem Thema */
+.gruppe[data-g="spracherkennung"]{min-width:0}
+.sr-wahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px}
+.sr-wahl small{flex-basis:100%;color:var(--mut)}
+.sr-wahl .chip[disabled]{opacity:.5}
+.sr-stufe{cursor:default}
+.sr-knoepfe{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+.knopf.klein{min-height:30px;padding:4px 12px;font-size:13px}
+.sr-marke{font-style:normal;color:var(--akz)}
+.sr-marke.warn{color:#c0392b}
+:root[data-hell="dunkel"] .sr-marke.warn{color:#ff9d9d}
+.sr-an{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mut)}
+.sr-an .ic{width:16px;height:16px}
+.sr-info{cursor:default}
+.frag-i summary{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700}
+.sr-test{margin:4px 10px 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--fl2);color:var(--ink);min-width:0;display:grid;gap:10px}
+.sr-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sr-kopf .laeden{margin:0;padding:0;flex-wrap:wrap;overflow:visible}
+.sr-spr{display:inline-flex;align-items:center;gap:6px;flex:1;min-width:160px}
+.sr-spr select{min-height:32px;border-radius:9px;border:1px solid var(--line);background:var(--fl);color:var(--ink);padding:0 8px;max-width:100%}
+.sr-satz{margin:0;padding:10px 12px;border-radius:10px;background:var(--fl);border:1px solid var(--line);font-size:1.05em;line-height:1.45}
+.sr-test textarea{width:100%;box-sizing:border-box}
+.sr-los{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.sr-los .knopf.gross{flex:0 1 auto;padding:10px 20px}
+.sr-tab{overflow-x:auto}
+.sr-tab table{width:100%;border-collapse:collapse;font-size:.88em;color:var(--ink)}
+.sr-tab th,.sr-tab td{padding:7px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.sr-tab thead th{border-top:0;color:var(--mut);font-weight:600}
+.sr-tab td:nth-child(3),.sr-tab td:nth-child(4),.sr-tab td:nth-child(5){white-space:nowrap;font-variant-numeric:tabular-nums}
+.sr-text{min-width:12em}
+.sr-leer{color:var(--mut)}
+.sr-fuss{margin:0;font-size:.82em;color:var(--mut)}
+.sr-tab td:last-child .knopf{white-space:nowrap}

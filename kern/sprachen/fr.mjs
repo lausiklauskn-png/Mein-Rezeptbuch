@@ -247,4 +247,12 @@ export default {
   'vegan': 'végan',
   'laktosefrei': 'sans lactose',
   'glutenfrei': 'sans gluten',
+  "Klein": "Petit",
+  "Mittel": "Moyen",
+  "Groß": "Grand",
+  "Gerätespeicher: der Browser nennt keinen Wert": "Mémoire de l’appareil : le navigateur ne l’indique pas",
+  "Gerätespeicher laut Browser: {0} GB": "Mémoire de l’appareil selon le navigateur : {0} Go",
+  "passt": "suffisant",
+  "knapp": "juste",
+  "zu wenig": "insuffisant",
 };

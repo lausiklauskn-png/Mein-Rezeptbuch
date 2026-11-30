@@ -9,6 +9,9 @@
 //   4. Echtes Vollbild (Klaus 27.11.2026): Capacitor beendet das Vollbild der Seite sofort wieder (onCustomViewHidden). Darum bekommt die
 //      MainActivity ein kleines Plugin „AppVollbild“ (setzen {an}), das die Leisten des Systems aus- und einblendet; die Seite ruft es
 //      über kern/oberflaeche/vollbild.mjs. Die MainActivity muss genau die leere Vorlage von Capacitor sein, sonst Abbruch.
+//   5. Mikrofon (Klaus 30.11.2026, Spracherkennung): RECORD_AUDIO und MODIFY_AUDIO_SETTINGS kommen neben die INTERNET-Erlaubnis.
+//      Ohne sie bekommt die Seite in der APK kein Mikrofon, weder für Google noch für Whisper; Capacitor fragt dann beim ersten
+//      Diktat selbst nach der Erlaubnis.
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
@@ -34,6 +37,8 @@ if ((g.match(/applicationId "([^"]+)"/) || [])[1] !== cap.appId) halt(`App-Kennu
 g = einmal(g, /^([ \t]*)versionCode \d+[ \t]*$/m, `$1versionCode ${nummer}`, 'versionCode');
 g = einmal(g, /^([ \t]*)versionName "[^"]*"[ \t]*$/m, `$1versionName "${fassung}"`, 'versionName');
 m = einmal(m, /android:allowBackup="(true|false)"/, `android:allowBackup="${sicherung === 'an' ? 'true' : 'false'}"`, 'allowBackup');
+if (!m.includes('android.permission.RECORD_AUDIO')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m,
+  '$&\n$1<uses-permission android:name="android.permission.RECORD_AUDIO" />\n$1<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />', 'Mikrofon-Erlaubnis');
 const javaOrdner = join(ordner, 'android', 'app', 'src', 'main', 'java', ...cap.appId.split('.')), aktivitaet = join(javaOrdner, 'MainActivity.java');
 if (!existsSync(aktivitaet)) halt(`fehlt: ${aktivitaet}`);
 const leer = `package ${cap.appId};\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n`;
@@ -90,4 +95,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis`);
