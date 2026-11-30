@@ -85,20 +85,37 @@ export function auf16k(audio, rate) {
 /* ---------- Trefferquote ---------- */
 const OHNE_LEER = new Set(['zh', 'ja']);
 /** Wörter zum Vergleichen: klein, ohne Satzzeichen; Chinesisch Zeichen für Zeichen. */
+/** Gleiche Bedeutung, gleiche Schreibweise (Klaus 30.11.2026, Tab S6: Google schrieb „vier“, „sechs“, „ml“, der Satz hat „4“, „6“,
+ *  „Milliliter“ – das zählte als falsch). Zahlwörter werden Ziffern, Einheiten ihr volles Wort. Gilt für BEIDE Seiten gleich, kann also
+ *  nichts besser machen, als es ist. Deutsch und Englisch; andere Sprachen bleiben wörtlich. */
+const GLEICH = {
+  de: { null: '0', eins: '1', ein: '1', eine: '1', einen: '1', einem: '1', einer: '1', zwei: '2', drei: '3', vier: '4', fünf: '5', sechs: '6', sieben: '7', acht: '8',
+    neun: '9', zehn: '10', elf: '11', zwölf: '12', zwanzig: '20', dreißig: '30', vierzig: '40', fünfzig: '50', hundert: '100', zweihundert: '200', dreihundert: '300',
+    vierhundert: '400', ml: 'milliliter', millilitern: 'milliliter', cl: 'zentiliter', centiliter: 'zentiliter', zentilitern: 'zentiliter', g: 'gramm', gr: 'gramm',
+    kg: 'kilogramm', l: 'liter', el: 'esslöffel', tl: 'teelöffel', min: 'minuten', minute: 'minuten', sek: 'sekunden', sekunde: 'sekunden' },
+  en: { zero: '0', one: '1', a: '1', an: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11',
+    twelve: '12', twenty: '20', thirty: '30', forty: '40', fifty: '50', hundred: '100', ml: 'millilitres', milliliters: 'millilitres', millilitre: 'millilitres',
+    milliliter: 'millilitres', cl: 'centilitres', centiliters: 'centilitres', centilitre: 'centilitres', centiliter: 'centilitres', g: 'grams', gram: 'grams',
+    min: 'minutes', minute: 'minutes', sec: 'seconds', second: 'seconds', tbsp: 'tablespoon', tsp: 'teaspoon' },
+};
 export function woerter(t, sprache = 'de') {
   const s = String(t ?? '').normalize('NFKC').toLocaleLowerCase().replace(/[\p{P}\p{S}]+/gu, ' ').trim();
   if (!s) return [];
-  return OHNE_LEER.has(kuerzel(sprache)) ? [...s.replace(/\s+/g, '')] : s.split(/\s+/);
+  if (OHNE_LEER.has(kuerzel(sprache))) return [...s.replace(/\s+/g, '')];
+  const g = GLEICH[kuerzel(sprache)] || {};
+  return s.split(/\s+/).map((w) => (Object.hasOwn(g, w) ? g[w] : w));
 }
-/** Wie viel vom Satz ist richtig angekommen? quote = 1 − (Fehler ÷ Wörter des Satzes), nicht unter 0. Fehler = vertauschte, fehlende
- *  und zusätzliche Wörter (Levenshtein über Wörter). Zurück: { quote, fehler, woerter }. */
+/** Wie viel vom Satz ist richtig angekommen? Gezählt nach VORKOMMEN (Klaus 30.11.2026, Tab S6): jedes Wort des Satzes zählt als
+ *  getroffen, wenn es im erkannten Text vorkommt, gleich an welcher Stelle; ein Wort, das zweimal im Satz steht, muss auch zweimal
+ *  ankommen. quote = getroffen ÷ Wörter des Satzes. Zusätzliche oder zerteilte Wörter ziehen nichts ab.
+ *  ⚠ Vorher Levenshtein über Wörter: zerteilte Wörter („Im Metten saft Sirup“ statt „Limettensaftsirup“) zählten als zusätzliche
+ *  Fehler, und ein Satz mit fünf richtigen Wörtern bekam 0 %. Zurück: { quote, fehler, woerter, getroffen }. */
 export function trefferquote(soll, ist, sprache = 'de') {
   const a = woerter(soll, sprache), b = woerter(ist, sprache);
-  if (!a.length) return { quote: b.length ? 0 : 1, fehler: b.length, woerter: 0 };
-  let vor = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) { const jetzt = [i]; for (let j = 1; j <= b.length; j++) jetzt[j] = Math.min(vor[j] + 1, jetzt[j - 1] + 1, vor[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); vor = jetzt; }
-  const fehler = vor[b.length];
-  return { quote: Math.max(0, 1 - fehler / a.length), fehler, woerter: a.length };
+  if (!a.length) return { quote: b.length ? 0 : 1, fehler: b.length, woerter: 0, getroffen: 0 };
+  const vorrat = new Map(); for (const w of b) vorrat.set(w, (vorrat.get(w) || 0) + 1);
+  let getroffen = 0; for (const w of a) { const n = vorrat.get(w) || 0; if (n > 0) { getroffen++; vorrat.set(w, n - 1); } }
+  return { quote: getroffen / a.length, fehler: a.length - getroffen, woerter: a.length, getroffen };
 }
 
 /* ---------- Probesätze fürs Testfeld ---------- */
@@ -158,6 +175,13 @@ let geladen = { stufe: null, asr: null, ladung: null };
 /** Woher die Modelle kommen. Ab Werk Hugging Face; eine Probe (oder später ein Spiegel) setzt einen anderen Ort mit gleichem Aufbau
  *  (<host><modell>/resolve/<revision>/<datei>). Der Pin gilt unabhängig vom Ort. */
 export const QUELLE = { host: 'https://huggingface.co/' };
+/** Gemeinsame Ablage (Bauregel Sage docs/BAUREGEL_WHISPER_ABLAGE.md, gebaut 01.12.2026 im Mixarium): liegt eine Stufe geprüft im
+ *  gewählten Ordner, setzt die App `ABLAGE.unter[stufe]` (Name des Unterordners) und `ABLAGE.groesse[stufe]`. `ABLAGE.basis` ist die
+ *  Adresse, unter der die App den Ordner der WebView zeigt (Android: https://localhost/_modellablage/Whisper-Sprachmodelle/).
+ *  Dann lädt die Stufe von dort, OHNE Zwischenspeicher des Browsers (sonst läge das Modell doppelt), und die Prüfsumme hat die
+ *  Ablage schon beim Übernehmen gerechnet (oberflaeche/modellablage.mjs). */
+export const ABLAGE = { basis: '', unter: {}, groesse: {} };
+const imOrdner = (stufe) => !!(ABLAGE.basis && ABLAGE.unter[stufe]);
 const dateiUrl = (stufe, datei) => `${QUELLE.host}${STUFEN[stufe].modell}/resolve/${STUFEN[stufe].revision}/${datei}`;
 
 /** transformers.js holen (einmal). `url` ist für Proben austauschbar. */
@@ -169,11 +193,13 @@ async function ablage(cs = globalThis.caches) { if (!cs || typeof cs.open !== 'f
 /** Liegen die beiden großen Dateien der Stufe im Speicher? (Prüft nicht die Prüfsumme; das tut pruefePin nach dem Laden.) */
 export async function stufeDa(stufe, cs) {
   if (!STUFEN[stufe]) return false;
+  if (imOrdner(stufe)) return true;
   try { const c = await ablage(cs); for (const d of Object.keys(STUFEN[stufe].dateien)) if (!(await c.match(dateiUrl(stufe, d)))) return false; return true; } catch { return false; }
 }
 /** Gemessen: so viele Byte belegen die Dateien der Stufe im Speicher (alle, auch die kleinen). 0, wenn nichts da ist. */
 export async function belegt(stufe, cs) {
   if (!STUFEN[stufe]) return 0;
+  if (imOrdner(stufe)) return ABLAGE.groesse[stufe] || 0;
   try { const c = await ablage(cs), teil = `/${STUFEN[stufe].modell}/resolve/${STUFEN[stufe].revision}/`; let s = 0;
     for (const r of await c.keys()) if (r.url.includes(teil)) { const a = await c.match(r); const l = Number(a && a.headers.get('content-length')); s += Number.isFinite(l) && l > 0 ? l : (await a.blob()).size; }
     return s; } catch { return 0; }
@@ -196,29 +222,78 @@ export async function stufeLoeschen(stufe, cs) {
   const c = await ablage(cs), teil = `/${STUFEN[stufe].modell}/`;
   for (const r of await c.keys()) if (r.url.includes(teil)) await c.delete(r);
 }
-/** Gibt das Modell im Arbeitsspeicher frei (die Dateien bleiben). */
+/* ---------- Rechnen im Hintergrund (Klaus 30.11.2026, Tab S6: „der Zähler bleibt bei 9 Sekunden stehen“) ----------
+   Whisper rechnete im Ablauf der Seite: solange es rechnete (60–77 s mit Mittel), konnte die Seite nichts zeichnen. Jetzt rechnet es in
+   einem eigenen Arbeiter (Web Worker); die Seite bleibt bedienbar, die Anzeige läuft. Ist die Seite „cross-origin isolated“ (in der APK
+   über die Kopfzeilen des Plugins ModellAblage), rechnet onnxruntime auf mehreren Kernen (bis 4). Angefragt werden immer 4: ob es geht,
+   entscheidet onnxruntime selbst (geteilter Speicher + Wasm-Threads) und fällt sonst auf 1 zurück (Tab S6, 30.11.: mit der eigenen
+   Sperre „nur wenn isoliert“ stand dort 1, ohne dass onnxruntime je gefragt wurde). Geht der Arbeiter nicht (alte WebView,
+   Node), rechnet es wie bisher im Ablauf der Seite. Was wirklich gilt, sagt `rechenStand()` – gemessen, nicht angenommen. */
+const ARBEITER = `let m=null,asr=null,stufe='';
+self.onmessage=async(e)=>{const d=e.data;try{
+if(d.art==='laden'){if(!m){m=await import(d.url);m.env.allowLocalModels=false;}
+m.env.useBrowserCache=d.cache;m.env.remoteHost=d.host;m.env.remotePathTemplate=d.vorlage;
+const w=m.env.backends&&m.env.backends.onnx&&m.env.backends.onnx.wasm;const iso=!!self.crossOriginIsolated;
+if(w)w.numThreads=Math.max(1,Math.min(4,(self.navigator&&navigator.hardwareConcurrency)||1));
+if(asr&&stufe!==d.stufe){try{await asr.dispose();}catch(_){}asr=null;}
+if(!asr)asr=await m.pipeline('automatic-speech-recognition',d.modell,{revision:d.revision,device:'wasm',dtype:{encoder_model:'int8',decoder_model_merged:'int8'},
+progress_callback:(p)=>{if(p&&p.file&&Number.isFinite(p.loaded))self.postMessage({art:'stand',file:p.file,loaded:p.loaded});}});
+stufe=d.stufe;self.postMessage({art:'ok',id:d.id,kerne:(w&&w.numThreads)||1,isoliert:iso,geteilt:typeof SharedArrayBuffer!=='undefined'});}
+else if(d.art==='erkennen'){const r=await asr(d.audio,{language:d.sprache,task:'transcribe',chunk_length_s:30,stride_length_s:5});self.postMessage({art:'ok',id:d.id,text:String((r&&r.text)||'').trim()});}
+}catch(f){self.postMessage({art:'fehler',id:d.id,text:String((f&&f.message)||f)});}};`;
+let arbeiterAus = false, stand = { worker: false, kerne: 1, isoliert: false };
+/** Wie zuletzt gerechnet wurde: { worker, kerne, isoliert }. */
+export const rechenStand = () => ({ ...stand });
+function arbeiterAsr(stufe, url, ordner, fortschrittDatei) {
+  const W = globalThis.Worker, U = globalThis.URL, B = globalThis.Blob;
+  if (arbeiterAus || typeof W !== 'function' || !U || typeof U.createObjectURL !== 'function' || typeof B !== 'function') return null;
+  const S = STUFEN[stufe], adr = U.createObjectURL(new B([ARBEITER], { type: 'text/javascript' }));
+  const w = new W(adr, { type: 'module' }); let n = 0; const offen = new Map();
+  w.onmessage = (e) => { const d = e.data || {}; if (d.art === 'stand') { try { fortschrittDatei(d.file, d.loaded); } catch { /* Anzeige */ } return; }
+    const o = offen.get(d.id); if (!o) return; offen.delete(d.id); if (d.art === 'fehler') o[1](new Error(d.text)); else o[0](d); };
+  w.onerror = (e) => { for (const [, o] of offen) o[1](new Error((e && e.message) || 'Arbeiter')); offen.clear(); };
+  const frag = (d, tr) => new Promise((gut, schlecht) => { const id = ++n; offen.set(id, [gut, schlecht]); w.postMessage({ ...d, id }, tr || []); });
+  const asr = (audio, o = {}) => { const a = Float32Array.from(audio); return frag({ art: 'erkennen', audio: a, sprache: o.language }, [a.buffer]).then((d) => ({ text: d.text })); };
+  asr.dispose = async () => { try { w.terminate(); } catch { /* schon weg */ } try { U.revokeObjectURL(adr); } catch { /* egal */ } };
+  asr.laden = () => frag({ art: 'laden', url: new U(url || TRANSFORMERS_URL, globalThis.location && globalThis.location.href).href, stufe, modell: S.modell, revision: S.revision,
+    cache: !ordner, host: ordner ? ABLAGE.basis : QUELLE.host, vorlage: ordner ? encodeURIComponent(ABLAGE.unter[stufe]) + '/' : '{model}/resolve/' + S.revision + '/' })
+    .then((d) => { stand = { worker: true, kerne: d.kerne || 1, isoliert: !!d.isoliert, geteilt: !!d.geteilt }; return asr; });
+  return asr;
+}
+/** Gibt das Modell im Arbeitsspeicher frei (die Dateien bleiben). Im Arbeiter: der Arbeiter wird beendet, der Speicher ist sofort frei. */
 export function freigeben() {
   const a = geladen.asr; geladen = { stufe: null, asr: null, ladung: null };
-  if (a && typeof a.dispose === 'function') a.dispose().catch?.(() => {});
+  if (a && typeof a.dispose === 'function') Promise.resolve(a.dispose()).catch(() => {});
 }
 export const geladeneStufe = () => geladen.stufe;
 /** Lädt die Stufe in den Arbeitsspeicher (beim ersten Mal auch übers Netz) und prüft danach den Pin.
- *  fortschritt(anteil 0…1, geladenByte, gesamtByte) meldet den Stand der großen Dateien. */
-export async function stufeLaden(stufe, { fortschritt = () => {}, url, cs, geraet = 'wasm' } = {}) {
+ *  fortschritt(anteil 0…1, geladenByte, gesamtByte) meldet den Stand der großen Dateien. arbeiter:false rechnet im Ablauf der Seite. */
+export async function stufeLaden(stufe, { fortschritt = () => {}, url, cs, geraet = 'wasm', arbeiter = true } = {}) {
   if (!STUFEN[stufe]) throw new Error('Unbekannte Stufe: ' + stufe);
   if (geladen.stufe === stufe && geladen.asr) return geladen.asr;
   if (geladen.stufe === stufe && geladen.ladung) return geladen.ladung;
   freigeben();
-  const S = STUFEN[stufe], gesamt = ladeGroesse(stufe), stand = {};
+  const S = STUFEN[stufe], gesamt = ladeGroesse(stufe), standDatei = {};
+  const fortschrittDatei = (file, loaded) => { if (!S.dateien[file]) return; standDatei[file] = loaded;
+    const g = Object.values(standDatei).reduce((a, b) => a + b, 0); try { fortschritt(Math.min(1, g / gesamt), g, gesamt); } catch { /* Anzeige darf nicht stören */ } };
+  const ordner = imOrdner(stufe);
   const ladung = (async () => {
-    const m = await bibliothek(url);
-    /* Die feste Fassung steht in der Adresse selbst: transformers.js 4.3.2 gibt `revision` nicht an jede Datei weiter (gemessen:
-       config.json kam von „main“). So gilt sie für alle Dateien der Stufe, auch die kleinen. */
-    m.env.remoteHost = QUELLE.host; m.env.remotePathTemplate = '{model}/resolve/' + S.revision + '/';
-    const asr = await m.pipeline('automatic-speech-recognition', S.modell, { revision: S.revision, device: geraet, dtype: { encoder_model: 'int8', decoder_model_merged: 'int8' },
-      progress_callback: (p) => { if (!p || !p.file || !S.dateien[p.file] || !Number.isFinite(p.loaded)) return; stand[p.file] = p.loaded;
-        const g = Object.values(stand).reduce((a, b) => a + b, 0); try { fortschritt(Math.min(1, g / gesamt), g, gesamt); } catch { /* Anzeige darf nicht stören */ } } });
-    await pruefePin(stufe, cs);
+    let asr = null;
+    const aw = arbeiter ? arbeiterAsr(stufe, url, ordner, fortschrittDatei) : null;
+    if (aw) { try { asr = await aw.laden(); } catch (f) { await aw.dispose(); arbeiterAus = true; console.warn('Whisper im Arbeiter ging nicht, rechne im Ablauf der Seite:', (f && f.message) || f); } }
+    if (!asr) {
+      const m = await bibliothek(url);
+      /* Die feste Fassung steht in der Adresse selbst: transformers.js 4.3.2 gibt `revision` nicht an jede Datei weiter (gemessen:
+         config.json kam von „main“). So gilt sie für alle Dateien der Stufe, auch die kleinen. */
+      m.env.useBrowserCache = !ordner;
+      if (ordner) { m.env.remoteHost = ABLAGE.basis; m.env.remotePathTemplate = encodeURIComponent(ABLAGE.unter[stufe]) + '/'; }
+      else { m.env.remoteHost = QUELLE.host; m.env.remotePathTemplate = '{model}/resolve/' + S.revision + '/'; }
+      asr = await m.pipeline('automatic-speech-recognition', S.modell, { revision: S.revision, device: geraet, dtype: { encoder_model: 'int8', decoder_model_merged: 'int8' },
+        progress_callback: (p) => { if (p && p.file && Number.isFinite(p.loaded)) fortschrittDatei(p.file, p.loaded); } });
+      const w = m.env.backends && m.env.backends.onnx && m.env.backends.onnx.wasm;
+      stand = { worker: false, kerne: (w && w.numThreads) || 1, isoliert: !!globalThis.crossOriginIsolated };
+    }
+    if (!ordner) { try { await pruefePin(stufe, cs); } catch (f) { Promise.resolve(asr.dispose && asr.dispose()).catch(() => {}); throw f; } }
     return asr;
   })();
   geladen = { stufe, asr: null, ladung };
@@ -271,26 +346,30 @@ export function aufnehmen({ maxSek = 30, stilleEnde = 1.4, beiPegel = () => {}, 
 /** Eine Klasse mit der Schnittstelle der Browser-Erkennung (lang, onresult, onerror, onend, start, stop, abort), die mit Whisper
  *  auf dem Gerät erkennt. Jeder Lauf: aufnehmen bis Ruhe → Stille? → erkennen → ein fertiges Ergebnis → Ende. Das Dauer-Diktat
  *  startet danach den nächsten Lauf. Benannte Grenze: während gerechnet wird, hört niemand zu.
- *  wahl: { stufe, beiArbeit(an) – rechnet gerade, url, aufnahme } */
-export function geraetErkennung({ stufe = 'mittel', beiArbeit = () => {}, url, aufnahme = aufnehmen } = {}) {
+ *  wahl: { stufe, beiArbeit(an) – rechnet gerade, beiPhase(p) – 'hoert' | 'laedt' (Modell kommt in den Arbeitsspeicher) |
+ *  'erkennt' | '' (fertig), für die Anzeige mit laufender Zeit am Mikrofon (Klaus 01.12.2026), url, aufnahme } */
+export function geraetErkennung({ stufe = 'mittel', beiArbeit = () => {}, beiPhase = () => {}, url, aufnahme = aufnehmen } = {}) {
   return class GeraetErkennung {
     constructor() { this.lang = 'de-DE'; this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this.onresult = this.onerror = this.onend = this.onstart = null; this._aus = false; this._a = null; }
     start() {
       (async () => {
         const melde = (n, ev) => { try { if (typeof this[n] === 'function') this[n](ev); } catch { /* Rückruf */ } };
-        let arbeit = false;
+        let arbeit = false; const phase = (p) => { try { beiPhase(p); } catch { /* Anzeige */ } };
         try {
-          this._a = aufnahme({}); melde('onstart');
+          this._a = aufnahme({}); melde('onstart'); phase('hoert');
           const { audio } = await this._a.fertig;
           if (this._aus) return;
           if (istStille(audio)) { melde('onerror', { error: 'no-speech' }); return; }
           arbeit = true; try { beiArbeit(true); } catch { /* Anzeige */ }
+          if (geladen.stufe !== stufe || !geladen.asr) { phase('laedt'); await stufeLaden(stufe, { url }); }
+          if (this._aus) return;
+          phase('erkennt');
           const r = await erkenne(audio, { stufe, sprache: this.lang, url });
           if (!this._aus && r.text) { const e = [{ transcript: r.text, confidence: 1 }]; e.isFinal = true; melde('onresult', { results: [e] }); }
         } catch (f) {
           const n = f && f.name;
           melde('onerror', { error: n === 'NotAllowedError' || n === 'SecurityError' ? 'not-allowed' : n === 'NotFoundError' ? 'audio-capture' : 'geraet', message: String((f && f.message) || f) });
-        } finally { if (arbeit) try { beiArbeit(false); } catch { /* Anzeige */ } melde('onend'); }
+        } finally { if (arbeit) try { beiArbeit(false); } catch { /* Anzeige */ } phase(''); melde('onend'); }
       })();
     }
     stop() { if (this._a) this._a.stopp(); }

@@ -51,12 +51,12 @@ test('Umrechnung auf 16 kHz: Länge stimmt, ein Gleichwert bleibt, 16 kHz bleibt
   assert.equal(auf16k(null, 48000).length, 0);
 });
 
-test('Trefferquote: Satzzeichen und Groß/klein zählen nicht; Fehler = vertauscht, fehlt, zu viel; Chinesisch je Zeichen', () => {
+test('Trefferquote nach Vorkommen (Kern 0.36.0): Satzzeichen und Groß/klein zählen nicht; Zahlwörter angeglichen; Fehler = fehlt; Chinesisch je Zeichen', () => {
   const s = 'Für 4 Personen 250 Gramm Mehl.';
-  assert.deepEqual(trefferquote(s, 'für 4 personen, 250 gramm mehl'), { quote: 1, fehler: 0, woerter: 6 });
-  assert.equal(trefferquote(s, 'Für vier Personen 250 Gramm Mehl').fehler, 1);
+  assert.deepEqual(trefferquote(s, 'für 4 personen, 250 gramm mehl'), { quote: 1, fehler: 0, woerter: 6, getroffen: 6 });
+  assert.equal(trefferquote(s, 'Für vier Personen 250 Gramm Mehl').fehler, 0, 'vier = 4');
   assert.equal(trefferquote(s, 'Für 4 Personen 250 Mehl').fehler, 1);
-  assert.equal(trefferquote(s, 'Für 4 Personen 250 Gramm Mehl und Salz').fehler, 2);
+  assert.equal(trefferquote(s, 'Für 4 Personen 250 Gramm Mehl und Salz').fehler, 0, 'zusätzliche Wörter ziehen nichts ab');
   assert.equal(trefferquote(s, '').quote, 0); assert.equal(trefferquote('', '').quote, 1);
   assert.ok(trefferquote(s, 'ganz etwas anderes und noch viel mehr Wörter hier').quote === 0, 'nie unter 0');
   assert.deepEqual(woerter('用180度烤20分钟。', 'zh'), ['用', '1', '8', '0', '度', '烤', '2', '0', '分', '钟']);
