@@ -1036,4 +1036,5 @@ export default {
   "{0} lag schon im Ordner und ist übernommen.": "{0}已在文件夹中，已直接采用。",
   "Wird auch von {0} benutzt. Trotzdem löschen?": "{0}也在使用。仍要删除吗？",
   "Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.": "新建一个名为“KI-Modelle”的文件夹并选择它。所有应用都选择同一个。",
+  "Update laden und installieren": "下载并安装更新",
 };

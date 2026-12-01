@@ -15,12 +15,16 @@
 //   6. Gemeinsame Ablage der Sprachmodelle (Klaus 30.11./01.12.2026, Bauregel Sage docs/BAUREGEL_WHISPER_ABLAGE.md): das Plugin
 //      „ModellAblage“ aus paket/android/ModellAblagePlugin.java.vorlage (Ordnerwahl, Lesen unter https://localhost/_modellablage/,
 //      Schreibkanal, Mikrofon-Erlaubnis) und androidx.webkit für den Schreibkanal.
+//   7. Update-Fähnchen (Klaus 01.12.2026, Muster Private Akte): die fünf Java-Dateien aus paket/android/update/ (byte-gleich aus dem
+//      Datei-Organizer, Pin update/HERKUNFT.json, nur über update-nachziehen.mjs) unter de/familyprojekt/dateiorganizer/, Plugin „DoUpdates“,
+//      das Ziel aus paket/android/update-ziel.json als vier Meta-Daten der Anwendung, REQUEST_INSTALL_PACKAGES, die Ed25519-Bibliothek
+//      und der Cache-Ordner update/ für den FileProvider. Ohne öffentlichen Schlüssel meldet das Plugin „nicht eingerichtet“ (kein Fähnchen).
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
 //
 //   node paket/android/nachbessern.mjs --ordner paket/aus/<ausgabe>-android [--nummer 1] [--fassung X.Y.Z] [--android-sicherung aus|an]
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -47,6 +51,16 @@ const javaOrdner = join(ordner, 'android', 'app', 'src', 'main', 'java', ...cap.
 if (!existsSync(aktivitaet)) halt(`fehlt: ${aktivitaet}`);
 const leer = `package ${cap.appId};\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n`;
 if (readFileSync(aktivitaet, 'utf8').replace(/\r\n/g, '\n') !== leer) halt('MainActivity.java ist nicht die leere Vorlage von Capacitor – nachbessern.mjs anpassen.');
+const HIER = dirname(fileURLToPath(import.meta.url)), ziel = JSON.parse(readFileSync(join(HIER, 'update-ziel.json'), 'utf8'));
+if (!/^https:\/\/family-projekt\.de\/updates\/[a-z0-9-]{1,40}\/$/.test(ziel.basis || '') || !/^[a-z0-9-]{1,40}$/.test(ziel.app || '') || !/^[A-Za-z0-9-]{1,60}$/.test(ziel.datei || '') || !/^[A-Za-z0-9+/=]*$/.test(ziel.schluessel ?? '-')) halt('paket/android/update-ziel.json ist nicht brauchbar');
+if (!m.includes('android.permission.REQUEST_INSTALL_PACKAGES')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />', 'Update-Erlaubnis');
+if (!m.includes('de.familyprojekt.update.basis')) m = einmal(m, /([ \t]*)<\/application>/, ['basis', 'schluessel', 'app', 'datei'].map((k) => `$1    <meta-data android:name="de.familyprojekt.update.${k}" android:value="${ziel[k]}" />`).join('\n') + '\n$&', 'Update-Ziel');
+if (!g.includes('net.i2p.crypto:eddsa')) g = einmal(g, /^dependencies \{[ \t]*$/m, '$&\n    implementation "net.i2p.crypto:eddsa:0.3.0"', 'Ed25519');
+const pfade = join(ordner, 'android', 'app', 'src', 'main', 'res', 'xml', 'file_paths.xml');
+if (!existsSync(pfade)) halt(`fehlt: ${pfade}`);
+const pf = readFileSync(pfade, 'utf8'); if (!pf.includes('path="update/"')) writeFileSync(pfade, einmal(pf, /<\/paths>/, '    <cache-path name="update" path="update/" />\n</paths>', 'FileProvider update/'));
+const updOrdner = join(ordner, 'android', 'app', 'src', 'main', 'java', 'de', 'familyprojekt', 'dateiorganizer'); mkdirSync(updOrdner, { recursive: true });
+for (const d of Object.keys(JSON.parse(readFileSync(join(HIER, 'update', 'HERKUNFT.json'), 'utf8')).dateien)) copyFileSync(join(HIER, 'update', d), join(updOrdner, d));
 if (!g.includes('androidx.webkit:webkit')) g = einmal(g, /^dependencies \{[ \t]*$/m, `$&\n    implementation "androidx.webkit:webkit:\${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"`, 'androidx.webkit');
 writeFileSync(gradle, g); writeFileSync(manifest, m);
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
@@ -60,6 +74,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(VollbildPlugin.class);
         registerPlugin(ModellAblagePlugin.class);
+        registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
@@ -102,4 +117,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Update ${ziel.app}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);

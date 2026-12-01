@@ -13,6 +13,8 @@ function vorlage(mitInternet = true) {
   mkdirSync(java, { recursive: true }); mkdirSync(join(o, 'www'), { recursive: true });
   writeFileSync(join(app, 'build.gradle'), `android {\n    defaultConfig {\n        applicationId "${ID}"\n        versionCode 1\n        versionName "1.0"\n    }\n}\n\ndependencies {\n    implementation fileTree(include: ['*.jar'], dir: 'libs')\n}\n`);
   writeFileSync(join(app, 'src', 'main', 'AndroidManifest.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application android:allowBackup="true" android:label="x"></application>\n\n    <!-- Permissions -->\n\n${mitInternet ? '    <uses-permission android:name="android.permission.INTERNET" />\n' : ''}</manifest>\n`);
+  mkdirSync(join(app, 'src', 'main', 'res', 'xml'), { recursive: true });
+  writeFileSync(join(app, 'src', 'main', 'res', 'xml', 'file_paths.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n    <external-path name="my_images" path="." />\n    <cache-path name="my_cache_images" path="." />\n</paths>\n`);
   writeFileSync(join(java, 'MainActivity.java'), `package ${ID};\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n`);
   writeFileSync(join(o, 'www', 'paket.json'), JSON.stringify({ app: { fassung: '0.22.0' } }));
   writeFileSync(join(o, 'capacitor.config.json'), JSON.stringify({ appId: ID }));
@@ -51,4 +53,24 @@ test('Modell-Ablage (Klaus 01.12.2026): Plugin liegt mit eigener Kennung da, ist
     const g = readFileSync(join(o, 'android', 'app', 'build.gradle'), 'utf8');
     assert.equal((g.match(/androidx\.webkit:webkit/g) || []).length, 1);
   } finally { rmSync(o, { recursive: true, force: true }); }
+});
+
+test('Update-Fähnchen (Klaus 01.12.2026): Plugin DoUpdates byte-gleich, angemeldet, Ziel als Meta-Daten, Erlaubnis, Ed25519, update/', () => {
+  const o = vorlage();
+  try {
+    const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Update /);
+    const m = manifest(o), g = readFileSync(join(o, 'android', 'app', 'build.gradle'), 'utf8'), ziel = JSON.parse(readFileSync('paket/android/update-ziel.json', 'utf8'));
+    for (const k of ['basis', 'schluessel', 'app', 'datei']) assert.equal((m.match(new RegExp(`android:name="de\\.familyprojekt\\.update\\.${k}" android:value="${ziel[k].replace(/[.+/]/g, '\\$&')}"`, 'g')) || []).length, 1, k);
+    assert.ok(m.indexOf('de.familyprojekt.update.basis') < m.indexOf('</application>'), 'Meta-Daten in der Anwendung');
+    assert.equal((m.match(/REQUEST_INSTALL_PACKAGES/g) || []).length, 1);
+    assert.equal((g.match(/net\.i2p\.crypto:eddsa/g) || []).length, 1);
+    assert.equal((readFileSync(join(o, 'android', 'app', 'src', 'main', 'res', 'xml', 'file_paths.xml'), 'utf8').match(/path="update\/"/g) || []).length, 1);
+    assert.match(readFileSync(join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.'), 'MainActivity.java'), 'utf8'), /registerPlugin\(de\.familyprojekt\.dateiorganizer\.DoUpdatesPlugin\.class\)/);
+    const pin = JSON.parse(readFileSync('paket/android/update/HERKUNFT.json', 'utf8'));
+    for (const d of Object.keys(pin.dateien)) assert.equal(readFileSync(join(o, 'android', 'app', 'src', 'main', 'java', 'de', 'familyprojekt', 'dateiorganizer', d), 'utf8'), readFileSync(join('paket/android/update', d), 'utf8'), d);
+  } finally { rmSync(o, { recursive: true, force: true }); }
+});
+
+test('Update-Teil stimmt mit dem Pin aus dem Datei-Organizer überein (sonst: node paket/android/update-nachziehen.mjs --quelle …)', () => {
+  const r = spawnSync(process.execPath, ['paket/android/update-nachziehen.mjs'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
 });

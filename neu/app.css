@@ -735,6 +735,7 @@ a.knopf{text-decoration:none}
 /* Versionsnummer unter dem Namen: ein Tipp holt die neueste Fassung (Klaus 24.11.) */
 .name .ver{display:block;font-size:10.5px;font-weight:500;line-height:1.1;opacity:.7;padding:0;letter-spacing:.02em;cursor:pointer;color:inherit;background:none;text-align:left}
 .name .ver:active{opacity:1}
+.name .ver-fahne{display:inline-block;margin-top:2px;font-size:10.5px;font-weight:600;line-height:1.2;padding:1px 7px;border-radius:9px;background:#b3261e;color:#fff;cursor:pointer}
 .kopf .rund[data-a=installieren]{flex:none}
 /* Food-Zine (neu/zine.mjs): der Poster-Auftrag als eigene Ansicht (Lieblingsrezept, Bild, Format, Extras, Trend, Auftragsfeld) und darunter
    die Sammlung „Meine Food-Zine-Bilder“ (Ordnen mit langem Druck oder Maus, Tippen = groß ansehen). Am Handy (390 px) läuft nichts quer. */

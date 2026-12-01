@@ -1036,4 +1036,5 @@ export default {
   "{0} lag schon im Ordner und ist übernommen.": "{0} уже был в папке и взят оттуда.",
   "Wird auch von {0} benutzt. Trotzdem löschen?": "Используется также {0}. Всё равно удалить?",
   "Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.": "Создайте папку «KI-Modelle» и выберите её. Все приложения выбирают одну и ту же.",
+  "Update laden und installieren": "Загрузить и установить обновление",
 };

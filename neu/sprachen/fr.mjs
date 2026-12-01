@@ -1039,4 +1039,5 @@ export default {
   "{0} lag schon im Ordner und ist übernommen.": "{0} était déjà dans le dossier et a été repris.",
   "Wird auch von {0} benutzt. Trotzdem löschen?": "Aussi utilisé par {0}. Supprimer quand même ?",
   "Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.": "Créez un dossier « KI-Modelle » et choisissez-le. Toutes les apps choisissent le même.",
+  "Update laden und installieren": "Télécharger et installer la mise à jour",
 };
