@@ -31,8 +31,10 @@ Vor dem Bau Briefkasten-Regel: Mixarium `docs/ABGLEICH_REZEPTBUCH.md` lesen, dan
 4. **Gespeichert am Rezept** (Preise mit Datum); später optional eine kleine Preisliste, die beim nächsten Rezept vorschlägt.
 5. **Mixarium:** derselbe Rechner für Getränke (Kern), wenn Klaus Ja sagt.
 
-## Offene Fragen an Klaus (für die Vorschau)
+## Entschieden (Klaus 01.12.2026)
 
-- Name auf dem Knopf: „Quanto costa?“ (Italienisch) oder „¿Cuánto cuesta?“ (Spanisch) – oder nur das Rechner-Symbol mit Hinweis.
-- Soll der Kostenwert auch in Druck/Export und Wochenplan erscheinen?
-- Reste: zählt nur der verbrauchte Anteil (Vorschlag) oder die ganze Packung?
+- **Knopf:** nur das Rechner-Symbol (＋ − × ÷), kein Text; der Name „Quanto costa?“ nur im Hinweis/Vorleser.
+- **Druck und Wochenplan:** der Kostenwert erscheint dort auch, **abwählbar im Rechner-Fenster selbst** (Schalter „im Druck zeigen“,
+  „im Wochenplan zeigen“, gemerkt).
+- **Packungen:** es zählt nur der **verbrauchte Anteil** (Packungspreis ÷ Packungsmenge × benötigte Menge).
+- **Bauort:** Vorschlag ein Baustein im gemeinsamen Kern (Rezeptbuch, später Mixarium), kein eigenes Programm – Klaus' Antwort steht aus.
