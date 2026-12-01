@@ -37,4 +37,4 @@ Vor dem Bau Briefkasten-Regel: Mixarium `docs/ABGLEICH_REZEPTBUCH.md` lesen, dan
 - **Druck und Wochenplan:** der Kostenwert erscheint dort auch, **abwählbar im Rechner-Fenster selbst** (Schalter „im Druck zeigen“,
   „im Wochenplan zeigen“, gemerkt).
 - **Packungen:** es zählt nur der **verbrauchte Anteil** (Packungspreis ÷ Packungsmenge × benötigte Menge).
-- **Bauort:** Vorschlag ein Baustein im gemeinsamen Kern (Rezeptbuch, später Mixarium), kein eigenes Programm – Klaus' Antwort steht aus.
+- **Bauort (Klaus 01.12.: „als Baustein im Kern“):** Baustein im gemeinsamen Küchen-Kern (`kern/`), sichtbar im Rezeptbuch, später im Mixarium (Kern per Pin), kein eigenes Programm.
