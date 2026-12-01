@@ -1036,4 +1036,5 @@ export default {
   "{0} lag schon im Ordner und ist übernommen.": "{0} já estava na pasta e foi adotado.",
   "Wird auch von {0} benutzt. Trotzdem löschen?": "Também é usado por {0}. Apagar mesmo assim?",
   "Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.": "Crie uma pasta «KI-Modelle» e escolha-a. Todas as apps escolhem a mesma.",
+  "Update laden und installieren": "Transferir e instalar a atualização",
 };

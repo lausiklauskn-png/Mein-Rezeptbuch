@@ -22,6 +22,7 @@ import { diktat, diktatAus, diktatMoeglich, diktatLaeuft } from '../kern/oberfla
 import { kiBild, gratisBild, KOSTEN } from '../kern/ki/bild.mjs';
 import { hinweiseEinrichten } from '../kern/oberflaeche/hinweis.mjs';
 import { installation, istApple, aktualisieren, imPaket } from '../kern/oberflaeche/app-pflege.mjs';
+import { updateFahne } from '../kern/oberflaeche/update-fahne.mjs';
 import { vollbildSetzen } from '../kern/oberflaeche/vollbild.mjs';
 import { blattFenster } from '../kern/oberflaeche/blatt-fenster.mjs';
 import { wartenEinrichten, modellFortschritt, bytesMitAnteil } from '../kern/oberflaeche/warten.mjs';
@@ -47,7 +48,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr } from '../kern/teilen/qr.mjs';
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.22.0';
+const FASSUNG = '0.22.1';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -128,7 +129,9 @@ const mik = (feld) => (SR.moeglich() ? `<button type="button" class="mik" data-a
 const INST = installation(() => { if ($('kopf') && ausgabe) kopfZeichnen(); if (s.ansicht === 'werkstatt' && ausgabe) zeichne(); });
 /* Klaus 24.11.: oben ein Knopf „Installieren“, weg nach der Installation; die Versionsnummer oben holt beim Tippen die neueste Fassung. */
 const kopfInstall = () => (INST.zeigen() ? `<button class="rund" data-a="installieren" aria-label="${L('Als App installieren', 'Install as an app')}" title="${L('Als App installieren', 'Install as an app')}">${ic('laden')}</button>` : '');
-const kopfFassung = () => `<button class="ver" data-a="aktualisieren" title="${L('Tippen: App aktualisieren', 'Tap: update the app')}" aria-label="${fuelle(L('Fassung {0} – tippen zum Aktualisieren', 'Version {0} – tap to update'), FASSUNG)}">${FASSUNG}</button>`;
+const kopfFassung = () => `<button class="ver" data-a="aktualisieren" title="${L('Tippen: App aktualisieren', 'Tap: update the app')}" aria-label="${fuelle(L('Fassung {0} – tippen zum Aktualisieren', 'Version {0} – tap to update'), FASSUNG)}">${FASSUNG}</button>${UPD.text() ? `<button class="ver-fahne" data-a="update-laden" aria-label="${esc(L('Update laden und installieren', 'Download and install the update'))}">${esc(UPD.text())}</button>` : ''}`;
+/* Update-Fähnchen nur in der Android-App (Kern update-fahne, Plugin DoUpdates, Klaus 01.12.2026). */
+const UPD = updateFahne({ beiAenderung: () => kopfZeichnen(), melde: (t) => melde(t), L: L, fassung: FASSUNG });
 function kopfZeichnen() {
   const k = $('kopf');
   k.classList.toggle('zu', !!E.railZu);
@@ -1555,9 +1558,11 @@ const A = {
     melde(r.sicher ? fuelle(L('{0} Zutaten und {1} Schritte erkannt. Bitte prüfen.', '{0} ingredients and {1} steps found. Please check.'), r.ings.length, r.steps.length) : L('Ohne Überschriften aufgeteilt. Bitte Zutaten und Schritte prüfen.', 'Split without headings. Please check ingredients and steps.')); },
   diktat: (e) => { const f = document.querySelector(e.dataset.feld); if (!f) return; (async () => { if (!diktatLaeuft() && !(await SR.mikro('diktat'))) { melde(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(f, spr(), (an) => { e.setAttribute('aria-pressed', String(an)); }, { beiFehler: (satz) => melde(satz), ...SR.diktatWahl(spr(), e.dataset.feld) }); f.focus(); })(); },   /* SR: Google oder Whisper auf dem Gerät (Einstellungen › Spracherkennung) */   /* Kern 0.20: schreibt an der Schreibmarke, kennt „Komma“, „Punkt“, „neue Zeile“; Fehler (kein Mikrofon, keine Erlaubnis) werden gesagt */
   installieren: async () => { if (INST.kannFragen()) await INST.fragen(); else melde(istApple() ? L('Teilen → „Zum Home-Bildschirm“', 'Share → “Add to Home Screen”') : L('Browser-Menü ⋮ → „App installieren“', 'Browser menu ⋮ → “Install app”')); kopfZeichnen(); if (s.ansicht === 'werkstatt') zeichne(); },
+  'update-laden': () => UPD.laden(),
   aktualisieren: async () => {
     /* In der APK und unter Windows gibt es keinen Service Worker: eine neue Fassung ist eine neue App-Datei (Klaus 26.11.2026:
        „Update zeigt ‚ohne Netz‘“). Mein Rezeptbuch öffnet die Seite mit der neuesten Fassung; andere Ausgaben haben keine. */
+    if (UPD.da()) { await UPD.pruefen(true); if (UPD.text()) UPD.laden(); return; }   /* Android-App mit Update-Weg: Fähnchen statt Release-Seite */
     if (imPaket()) {
       const seite = ausgabe?.name === 'rezeptbuch' ? 'https://github.com/lausiklauskn-png/Mein-Rezeptbuch/releases/latest' : '';
       melde(seite ? L('Neue Fassungen kommen als neue App-Datei – die Seite dazu öffnet sich.', 'New versions come as a new app file – opening the page.') : L('Neue Fassungen kommen als neue App-Datei.', 'New versions come as a new app file.'));

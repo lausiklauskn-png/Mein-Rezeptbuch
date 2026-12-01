@@ -1840,3 +1840,13 @@ Gegenstück zu Mein Mixarium vor59 (am Tab S6 bestätigt). Bauregel: Sage `docs/
   Gegenprobe von Hand: Satz weg 1 ROT · `SR.weiter` weg 2 ROT · `denkt` im Diktat weg 2 ROT; `test/paket-android-mikrofon.test.js` (ohne
   `registerPlugin` 1 ROT); `npm test` 458 grün; `smoke_neu_spracherkennung` 15 grün. ⚠ `smoke_neu` wackelt (auf main auch, 1–2 ROT),
   `smoke_neu_sprache` bricht auf main genauso ab. ⚠ Am Tablet nicht gemessen.
+
+## 🚩 Update-Fähnchen in der Android-App (Klaus 01.12.2026, PWA 0.22.1, Kern 0.37.0; Brief Sage BRIEF_SITZUNG_2026-12-02_UPDATE-FAEHNCHEN-ALLE-PRO-APPS)
+
+Muster Private Akte. Kern `oberflaeche/update-fahne.mjs` (still prüfen beim Start, beim Zurückholen, alle 15 min; rotes Fähnchen „Update X.Y.Z“ unter
+der Fassung, Tipp lädt; Tipp auf die Fassung prüft laut). Android: `paket/android/update/` = DoUpdatesPlugin, UpdateFeed, Json, PluginWorker, NativeUtil
+**byte-gleich aus dem Datei-Organizer** (Pin `HERKUNFT.json`, nur `node paket/android/update-nachziehen.mjs --quelle ../Datei-Organizer`), `nachbessern.mjs`
+Schritt 7 (Meta-Daten aus `paket/android/update-ziel.json`, REQUEST_INSTALL_PACKAGES, eddsa, `update/` im FileProvider). Feed `paket/android/update-feed.mjs`,
+Job `update-server` in `veroeffentlichen.yml` (nur mit „ja“; ohne Schlüssel übersprungen). **Wartet auf Klaus:** öffentlicher Schlüssel in `update-ziel.json`,
+Server-Ordner `rezeptbuch`, Geheimnisse `UPDATE_SIGNING_KEY`/`UPDATE_UPLOAD_KEY` (Umgebung `android-production`). Bis dahin kein Fähnchen.
+Proben `test/kern-update-fahne.test.js`, `test/paket-android-mikrofon.test.js` (Gegenprobe ohne Anmeldung rot), Browser mit gestellter Brücke. ⚠ Gradle nicht gelaufen, am Gerät ungeprüft.

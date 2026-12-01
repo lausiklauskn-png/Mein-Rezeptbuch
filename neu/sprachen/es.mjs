@@ -1039,4 +1039,5 @@ export default {
   "{0} lag schon im Ordner und ist übernommen.": "{0} ya estaba en la carpeta y se ha adoptado.",
   "Wird auch von {0} benutzt. Trotzdem löschen?": "También lo usa {0}. ¿Borrar de todos modos?",
   "Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.": "Cree una carpeta «KI-Modelle» y elíjala. Todas las apps eligen la misma.",
+  "Update laden und installieren": "Descargar e instalar la actualización",
 };

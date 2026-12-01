@@ -2,7 +2,9 @@
 # Baut die Ausgabe als Android-APK (Release, mit der dauerhaften eigenen Signatur aus signing/) und als Windows-Setup (unsigniert, wie
 # bei Private Akte). Nur von Hand und nur von main.
 #   veroeffentlichen = nein  → APK und Setup liegen nur als Download am Lauf (Probe, 14 Tage).
-#   veroeffentlichen = ja    → zusätzlich GitHub-Release v<Fassung> mit APK, Setup und SHA256SUMS. Feste Links:
+#   veroeffentlichen = ja    → zusätzlich GitHub-Release v<Fassung> mit APK, Setup und SHA256SUMS, und (Update-Fähnchen, Klaus 01.12.2026)
+#                              die APK mit unterschriebenem Feed auf family-projekt.de/updates/<app>/ (Job update-server; ohne
+#                              öffentlichen Schlüssel in paket/android/update-ziel.json übersprungen). Feste Links:
 #                              https://github.com/<repo>/releases/download/v<Fassung>/<Datei>. Eine Fassung nur einmal.
 # Die Release-Fassung kommt aus paket/release-fassung.mjs (Regel dort). Der Update-Feed (Fähnchen in der App, family-projekt.de/updates/)
 # ist hier NICHT gebaut: er braucht den Update-Baustein in der App und zwei Geheimnisse (siehe docs/VEROEFFENTLICHEN.md).
@@ -223,3 +225,51 @@ jobs:
             curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/$f" | cmp - "$f"
             echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/$f"
           done
+
+  update-server:
+    if: inputs.veroeffentlichen == 'ja'
+    needs: [fassung, signieren, release]
+    runs-on: ubuntu-24.04
+    environment: android-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: android-signiert
+          path: ausgabe
+      - name: Update-Datei bauen, unterschreiben, gegen den Schlüssel in update-ziel.json prüfen, hochladen und von außen prüfen
+        env:
+          SIGNIERSCHLUESSEL: ${{ secrets.UPDATE_SIGNING_KEY }}
+          HOCHLADESCHLUESSEL: ${{ secrets.UPDATE_UPLOAD_KEY }}
+          V: ${{ needs.fassung.outputs.release }}
+          N: ${{ needs.fassung.outputs.nummer }}
+        run: |
+          set -euo pipefail
+          PUB=$(node -p "require('./paket/android/update-ziel.json').schluessel")
+          APP=$(node -p "require('./paket/android/update-ziel.json').app")
+          if [ -z "$PUB" ]; then echo "::warning::Update-Fähnchen nicht eingerichtet (kein Schlüssel in paket/android/update-ziel.json) – Update-Server übersprungen"; exit 0; fi
+          test -n "$SIGNIERSCHLUESSEL" || { echo "::error::Geheimnis UPDATE_SIGNING_KEY fehlt (Umgebung android-production)"; exit 1; }
+          test -n "$HOCHLADESCHLUESSEL" || { echo "::error::Geheimnis UPDATE_UPLOAD_KEY fehlt (Umgebung android-production)"; exit 1; }
+          mkdir -p hoch && cp "ausgabe/$DATEI-$V.apk" hoch/
+          node paket/android/update-feed.mjs "hoch/$DATEI-$V.apk" hoch/aktuell-android.json --fassung "$V" --nummer "$N"
+          umask 077; printf '%s\n' "$SIGNIERSCHLUESSEL" > "$RUNNER_TEMP/sig.pem"
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/sig.pem" -in hoch/aktuell-android.json -out "$RUNNER_TEMP/sig.bin"
+          base64 -w0 "$RUNNER_TEMP/sig.bin" > hoch/aktuell-android.json.sig; echo >> hoch/aktuell-android.json.sig
+          rm -f "$RUNNER_TEMP/sig.pem"
+          { echo '-----BEGIN PUBLIC KEY-----'; echo "$PUB"; echo '-----END PUBLIC KEY-----'; } > "$RUNNER_TEMP/pub.pem"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$RUNNER_TEMP/pub.pem" -in hoch/aktuell-android.json -sigfile "$RUNNER_TEMP/sig.bin"
+          mkdir -p ~/.ssh; printf '%s\n' "$HOCHLADESCHLUESSEL" > ~/.ssh/upload
+          echo '167.233.204.72 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhzSmN0kY2Vk2oem2u6dH8rq04A8UXVZyay2WWRjOmR' > ~/.ssh/known_hosts
+          rsync -rt --delete-after --delay-updates --include='aktuell-android.json' --include='aktuell-android.json.sig' --include="$DATEI-*.apk" --exclude='*' \
+            -e "ssh -i ~/.ssh/upload -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" hoch/ "root@167.233.204.72:$APP/"
+          rm -f ~/.ssh/upload
+          B="https://family-projekt.de/updates/$APP"
+          curl -fsS "$B/aktuell-android.json" | cmp - hoch/aktuell-android.json
+          curl -fsS "$B/aktuell-android.json.sig" | cmp - hoch/aktuell-android.json.sig
+          curl -fsS "$B/$DATEI-$V.apk" | sha256sum | grep -q "$(sha256sum "hoch/$DATEI-$V.apk" | cut -d' ' -f1)"
+          echo "Auch auf dem Update-Server: $B/$DATEI-$V.apk"
