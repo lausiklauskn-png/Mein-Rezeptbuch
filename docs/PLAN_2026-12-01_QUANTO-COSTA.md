@@ -15,6 +15,13 @@ Vor dem Bau Briefkasten-Regel: Mixarium `docs/ABGLEICH_REZEPTBUCH.md` lesen, dan
 - Fenster wieder zu → am Rezept steht **nur der Wert**, kein Knopf: z. B. „Kosten 15,00 € · 5 Portionen · 3,00 € pro Portion“.
   Ändert man die Portionen, passt sich der Wert von selbst an.
 
+## Vergleich über die Zeit (Klaus 01.12.: „wie viel hat es vorher gekostet, wie viel kostet es jetzt?“)
+
+- Jede Berechnung wird **mit Datum gemerkt** (Verlauf am Rezept), egal ob vom Bon oder ungefähr geschätzt (Marke „ungefähr“).
+- Am Rezept neben dem Wert die Veränderung: z. B. „3,00 € pro Portion · vorher 2,60 € (März) · +15 %“.
+- Im Fenster eine kleine Liste der früheren Berechnungen; Preise der Zutaten je Einkauf vergleichbar („Schinkenwürfel 1,79 € → 1,99 €“).
+- Vorgeschlagen wird beim nächsten Mal der letzte bekannte Preis; ein neuer Bon ersetzt ihn, der alte bleibt im Verlauf.
+
 ## Bausteine (Vorschlag für die Vorschau)
 
 1. **Zuordnung Einkauf → Zutat:** Markennamen und Sorten zur Zutat finden („Birkel Nudeln“ → Spaghetti/Nudeln, „Prosciutto“ → Schinken);
