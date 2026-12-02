@@ -1,7 +1,8 @@
 // Küchen-Kern · Gemeinsame Ablage der Sprachmodelle für alle Pro-Apps (Bauregel Sage docs/BAUREGEL_WHISPER_ABLAGE.md, Klaus 30.11.2026).
 // Ein Ordner, den der Mensch einmal je App wählt (Android: Ordnerwahl des Systems, z. B. SD-Karte). Darin, in allen Apps WORTGLEICH:
 //   Whisper-Sprachmodelle/  LIESMICH.txt, Klein (whisper-base)/, Mittel (whisper-small)/, Groß (whisper-large-v3-turbo)/
-//   Bedeutungsmodelle/      LIESMICH.txt, Xenova/multilingual-e5-small/   (Sinn-Suche, Modul 03)
+//   Bedeutungsmodelle/      LIESMICH.txt, Xenova/multilingual-e5-small/ (Klein, Modul 03), Xenova/multilingual-e5-base/ (Mittel),
+//                           Xenova/multilingual-e5-large/ (Groß) – je Stufe ein Unterordner, Name = Kennung bei Hugging Face
 // Inhalt je Unterordner = die Dateien genau so, wie sie unter …/resolve/<revision>/ bei Hugging Face liegen.
 //
 // Regeln (Brief 2026-12-01):
@@ -30,9 +31,24 @@ export const BEDEUTUNG = { modell: 'Xenova/multilingual-e5-small', revision: '76
   dateien: { 'onnx/model_quantized.onnx': ['f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193', 118308185] },
   klein: ['config.json', 'tokenizer.json', 'tokenizer_config.json'] };
 
-/** Ein Paket = was zusammen in einem Unterordner liegt. */
+/** Die drei Stufen der Bedeutungssuche (Brief 02.12.2026 „Bedeutungsmodell in der gemeinsamen Ablage“): Klein = BEDEUTUNG (Modul 03),
+ *  Mittel und Groß wie in den Pins von Familienakte und Private Brain Pro (`meaning-models.json`, gleicher Stand und gleiche SHA-256 in
+ *  beiden Apps, Lernlauf 40758382311). Groß geprüft wird nur die Modelldatei (über 96 % der Größe); die Apps prüfen beim Lesen alle Dateien. */
+export const BEDEUTUNG_STUFEN = {
+  klein: BEDEUTUNG,
+  mittel: { modell: 'Xenova/multilingual-e5-base', revision: '1ec9243030a27d1a115d5c340572074c125b58b2',
+    dateien: { 'onnx/model_quantized.onnx': ['df7a9a29309e3ad491e1783adf8baee710262cc06079c7cbab63c630277fac94', 278647662] },
+    klein: ['config.json', 'tokenizer.json', 'tokenizer_config.json'] },
+  gross: { modell: 'Xenova/multilingual-e5-large', revision: '00fc3aeb3dbb95842de2ac1961d33c6319acf57b',
+    dateien: { 'onnx/model_quantized.onnx': ['0a8d65db9a36f810ba5da15249f13145fcdc7890e6656f1fd38cd8b7c4db1fca', 561768762] },
+    klein: ['config.json', 'tokenizer.json', 'tokenizer_config.json'] },
+};
+export const BEDEUTUNG_FOLGE = ['klein', 'mittel', 'gross'];
+
+/** Ein Paket = was zusammen in einem Unterordner liegt. 'bedeutung' = 'bedeutung-klein' (e5-small, wie bisher). */
 export function paket(art) {
-  if (art === 'bedeutung') return { art, ordner: BEDEUTUNG_ORDNER, unter: BEDEUTUNG.modell, name: 'multilingual-e5-small', modell: BEDEUTUNG.modell, revision: BEDEUTUNG.revision, gross: BEDEUTUNG.dateien, klein: BEDEUTUNG.klein };
+  const b = art === 'bedeutung' ? 'klein' : (String(art).match(/^bedeutung-(klein|mittel|gross)$/) || [])[1];
+  if (b) { const B = BEDEUTUNG_STUFEN[b]; return { art: b === 'klein' ? 'bedeutung' : art, stufe: b, ordner: BEDEUTUNG_ORDNER, unter: B.modell, name: B.modell.slice(B.modell.indexOf('/') + 1), modell: B.modell, revision: B.revision, gross: B.dateien, klein: B.klein }; }
   const S = STUFEN[art]; if (!S) throw new Error('Unbekanntes Modell: ' + art);
   return { art, ordner: WHISPER_ORDNER, unter: STUFEN_ORDNER[art], name: STUFEN_ORDNER[art], modell: S.modell, revision: S.revision, gross: S.dateien, klein: WHISPER_KLEIN };
 }
@@ -51,9 +67,9 @@ const MB = (n) => Math.round(n / 1e6);
 /** Der Text der Notiz – in allen Apps wortgleich. stand: { apps: [Name], geladen: { Unterordner: App } } */
 export function liesmichText(ordner, stand = {}) {
   const apps = [...new Set(stand.apps || [])], geladen = stand.geladen || {};
-  const pakete = ordner === BEDEUTUNG_ORDNER ? [paket('bedeutung')] : STUFEN_FOLGE.map(paket);
+  const pakete = ordner === BEDEUTUNG_ORDNER ? BEDEUTUNG_FOLGE.map((b) => paket('bedeutung-' + b)) : STUFEN_FOLGE.map(paket);
   const was = ordner === BEDEUTUNG_ORDNER
-    ? 'Hier liegt das Bedeutungsmodell für die Sinn-Suche auf dem Gerät (Suche nach Bedeutung statt nach Wörtern).'
+    ? 'Hier liegen die Bedeutungsmodelle für die Sinn-Suche auf dem Gerät (Suche nach Bedeutung statt nach Wörtern), je Stufe ein Ordner.'
     : 'Hier liegen Sprachmodelle (Whisper) für die Spracherkennung auf dem Gerät: Sie schreiben, was du ins Mikrofon sprichst, ohne Netz.';
   return [
     `${ordner}`,
