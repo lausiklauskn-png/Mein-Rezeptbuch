@@ -137,3 +137,37 @@ test('Umzug wie am Tab S6: im App-Speicher liegen nur die großen Dateien, die k
   assert.deepEqual(A.WHISPER_KLEIN, ['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json'],
     'genau die Dateien, die transformers.js 4.3.2 wirklich ablegt (gemessen)');
 });
+
+test('Bedeutungsmodelle Klein/Mittel/Groß: je Stufe ein Ordner, Stand und Prüfsumme wie in den Pins der Apps (Brief 02.12.2026)', () => {
+  assert.equal(A.paket('bedeutung').art, 'bedeutung', 'der alte Name bleibt');
+  assert.deepEqual(A.paket('bedeutung'), { ...A.paket('bedeutung-klein'), art: 'bedeutung' });
+  assert.equal(A.paket('bedeutung').name, 'multilingual-e5-small', 'LIESMICH-Eintrag wie bisher');
+  assert.deepEqual(A.BEDEUTUNG_FOLGE.map((b) => A.paket('bedeutung-' + b).unter), ['Xenova/multilingual-e5-small', 'Xenova/multilingual-e5-base', 'Xenova/multilingual-e5-large']);
+  assert.equal(A.paket('bedeutung-gross').ordner, A.BEDEUTUNG_ORDNER);
+  assert.equal(A.paket('bedeutung-gross').gross['onnx/model_quantized.onnx'][0], '0a8d65db9a36f810ba5da15249f13145fcdc7890e6656f1fd38cd8b7c4db1fca');
+  assert.equal(Math.round(A.paketGroesse(A.paket('bedeutung-gross')) / 1e6), 562);
+  assert.throws(() => A.paket('bedeutung-riesig'));
+  const t = A.liesmichText(A.BEDEUTUNG_ORDNER, { apps: ['Familienakte'], geladen: { 'multilingual-e5-large': 'Familienakte' } });
+  assert.match(t, /multilingual-e5-small · 118 MB · nicht geladen/);
+  assert.match(t, /multilingual-e5-base · 279 MB · nicht geladen/);
+  assert.match(t, /multilingual-e5-large · 562 MB · geladen von Familienakte/);
+  assert.equal(A.liesmichText(A.BEDEUTUNG_ORDNER, A.liesmichLesen(t)), t);
+});
+
+test('Bedeutungsmodell Groß zieht in die Ablage; die zweite App findet es und lädt nichts', async () => {
+  const MOD = new Uint8Array(4000).map((_, i) => (i * 3) % 241);
+  const echt = A.paket('bedeutung-gross'), G = { ...echt, gross: { 'onnx/model_quantized.onnx': [sha(MOD), MOD.length] } };
+  const Q = { 'onnx/model_quantized.onnx': MOD, 'config.json': new TextEncoder().encode('{}'), 'tokenizer.json': new TextEncoder().encode('{}'), 'tokenizer_config.json': new TextEncoder().encode('{}') };
+  const o = ordner(); let geholt = 0; const quelle = async (d) => { geholt++; return new Response(Q[d]); };
+  assert.equal(await A.holen(o, G, { app: 'Familienakte', quelle }), 'geladen');
+  assert.ok(o.f.has('Bedeutungsmodelle/Xenova/multilingual-e5-large/onnx/model_quantized.onnx'));
+  assert.equal(A.liesmichLesen(await o.liesText('Bedeutungsmodelle/LIESMICH.txt')).geladen['multilingual-e5-large'], 'Familienakte');
+  const vorher = geholt;
+  assert.equal(await A.holen(o, G, { app: 'Private Brain Pro', quelle }), 'vorhanden');
+  assert.equal(geholt, vorher, 'kein zweiter Download');
+  assert.deepEqual(A.liesmichLesen(await o.liesText('Bedeutungsmodelle/LIESMICH.txt')).apps, ['Familienakte', 'Private Brain Pro']);
+  /* Gegenprobe: ein Byte anders → nicht benutzt, gelöscht */
+  const b = o.f.get('Bedeutungsmodelle/Xenova/multilingual-e5-large/onnx/model_quantized.onnx'); b[7] ^= 1;
+  assert.equal(await A.vorhanden(o, G), 'falsch');
+  assert.ok(!o.f.has('Bedeutungsmodelle/Xenova/multilingual-e5-large/onnx/model_quantized.onnx'));
+});

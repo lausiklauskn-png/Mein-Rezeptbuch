@@ -1850,3 +1850,11 @@ Schritt 7 (Meta-Daten aus `paket/android/update-ziel.json`, REQUEST_INSTALL_PACK
 Job `update-server` in `veroeffentlichen.yml` (nur mit „ja“; ohne Schlüssel übersprungen). **Wartet auf Klaus:** öffentlicher Schlüssel in `update-ziel.json`,
 Server-Ordner `rezeptbuch`, Geheimnisse `UPDATE_SIGNING_KEY`/`UPDATE_UPLOAD_KEY` (Umgebung `android-production`). Bis dahin kein Fähnchen.
 Proben `test/kern-update-fahne.test.js`, `test/paket-android-mikrofon.test.js` (Gegenprobe ohne Anmeldung rot), Browser mit gestellter Brücke. ⚠ Gradle nicht gelaufen, am Gerät ungeprüft.
+
+## 🧠 Bedeutungsmodelle Klein/Mittel/Groß in der gemeinsamen Ablage (Kern 0.38.0, 02.12.2026; Brief Familienakte „Bedeutungsmodell in der gemeinsamen Ablage“)
+
+`oberflaeche/modellablage.mjs`: `BEDEUTUNG_STUFEN` (klein = `BEDEUTUNG`, mittel = e5-base, gross = e5-large; Stand und SHA-256 wie in den Pins
+`meaning-models.json` von Familienakte und Private Brain Pro), `paket('bedeutung-<stufe>')` → `Bedeutungsmodelle/Xenova/multilingual-e5-<…>/`,
+`paket('bedeutung')` bleibt e5-small. LIESMICH der Bedeutungsmodelle nennt alle drei Stufen. Diese App selbst nutzt nur Klein (Modul 03).
+Probe `test/kern-modellablage.test.mjs` (2 neu; Gegenprobe ein Byte → „falsch“, gelöscht). ⚠ Eine App mit Kern ≤ 0.37 schreibt die LIESMICH
+nur mit Klein zurück („geladen von“ für Mittel/Groß fällt dabei aus dem Text, die Dateien bleiben). Mixarium-Briefkasten aus dieser Sitzung nicht erreichbar.
