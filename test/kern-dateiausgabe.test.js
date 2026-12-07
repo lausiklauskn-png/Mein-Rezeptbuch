@@ -54,3 +54,44 @@ test('Eingang: einmal abholen beim Start und bei jedem Ereignis appdateieingang;
   await hoerer.appdateieingang(); assert.equal(bekommen.length, 2, 'ohne neue Datei kein zweites Mal');
   assert.equal(await dateiEingangHolen(browser()), null);
 });
+
+// Windows-Hülle (Klaus 07.12.2026): Download mit „Speichern unter“; die Hülle meldet das Ergebnis über appdateigespeichert.
+const huelle = ({ kann = true, eingang = null } = {}) => {
+  const hoerer = {}, abrufe = [];
+  const w = browser({
+    location: { protocol: 'app:', host: 'paket' },
+    addEventListener: (n, f) => { (hoerer[n] ||= []).push(f); }, removeEventListener: (n, f) => { hoerer[n] = (hoerer[n] || []).filter((x) => x !== f); },
+    melde: (n, detail) => (hoerer[n] || []).slice().forEach((f) => f({ detail })), hoerer, abrufe,
+    fetch: async (u) => { abrufe.push(u); if (u === '/_huelle') return { ok: kann, status: kann ? 200 : 404 }; if (u === '/_eingang') { const e = eingang; eingang = null; return e ? { status: 200, json: async () => e } : { status: 204 }; } return { ok: false, status: 404 }; },
+  });
+  return w;
+};
+import { _huelleVergessen } from '../kern/oberflaeche/dateiausgabe.mjs';
+
+test('Windows-Hülle: gespeichert nur, wenn die Hülle es meldet; „Abbrechen“ ist abgebrochen', async () => {
+  _huelleVergessen(); let w = huelle();
+  let p = dateiSpeichern('s.json', '{}', 'application/json', w);
+  await new Promise((r) => setTimeout(r, 5)); assert.deepEqual(w.klicks, ['s.json'], 'der Download ist angestoßen');
+  w.melde('appdateigespeichert', { name: 's.json', art: 'gespeichert', ort: 'C:\\Nutzer\\Dokumente\\s.json' });
+  assert.deepEqual(await p, { art: 'gespeichert', ort: 'C:\\Nutzer\\Dokumente\\s.json' });
+  p = dateiSpeichern('s.json', '{}', 'application/json', w); await new Promise((r) => setTimeout(r, 5));
+  w.melde('appdateigespeichert', { name: 's.json', art: 'abgebrochen' });
+  assert.deepEqual(await p, { art: 'abgebrochen' });
+  assert.equal((w.hoerer.appdateigespeichert || []).length, 0, 'kein Hörer bleibt hängen');
+});
+
+test('Windows-Hülle ohne /_huelle (ältere Hülle): Browser-Weg, kein Warten', async () => {
+  _huelleVergessen(); const w = huelle({ kann: false });
+  assert.deepEqual(await dateiSpeichern('s.json', '{}', 'application/json', w), { art: 'heruntergeladen' });
+  assert.equal(await dateiEingangHolen(w), null);
+});
+
+test('Windows-Hülle: „Öffnen mit“ liegt einmal unter /_eingang; der Hörer holt beim Start und auf das Ereignis', async () => {
+  _huelleVergessen(); const w = huelle({ eingang: { name: 'a.json', text: '{"r":1}' } });
+  const bekommen = []; dateiEingangHoeren((e) => bekommen.push(e), w);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(bekommen, [{ name: 'a.json', text: '{"r":1}' }]);
+  w.melde('appdateieingang'); await new Promise((r) => setTimeout(r, 10));
+  assert.equal(bekommen.length, 1, 'ohne neue Datei kommt nichts doppelt');
+  _huelleVergessen(); assert.equal(await dateiEingangHolen(browser({ location: { protocol: 'https:', host: 'x' } })), null, 'im Browser fragt niemand /_eingang');
+});

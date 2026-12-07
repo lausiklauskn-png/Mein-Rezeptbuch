@@ -14,6 +14,26 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde U · 07.12.2026 · Kern 0.40.0, PWA 0.24.1 (Dateien in der Windows-Fassung)
+
+- **Klaus:** „machst du bitte die Windows-Version noch.“ Gemeint: dasselbe wie Runde T, für die Windows-Hülle.
+- **Befund:** In der Hülle öffnete ein Download „Speichern unter“, die App meldete aber sofort „gespeichert“, auch nach „Abbrechen“.
+  Eine .json ließ sich nicht mit der App öffnen. Teilen gibt es in Electron nicht (`navigator.share` fehlt); die Zeile bleibt dort verborgen.
+- **`paket/windows/haupt.cjs` und `pfad.cjs`** (bitte beide byte-gleich übernehmen):
+  - `will-download`: „Speichern unter“ beginnt im Dokumente-Ordner; nach dem Ende meldet die Hülle der Seite das Ergebnis
+    (Ereignis `appdateigespeichert`: gespeichert mit Pfad, abgebrochen oder Fehler).
+  - „Öffnen mit“: eine .json auf der Befehlszeile (beim Start und an ein schon offenes Fenster über `second-instance`) liegt einmal unter
+    `app://paket/_eingang`; das Ereignis `appdateieingang` sagt es der Seite. `app://paket/_huelle` sagt, dass die Hülle das kann.
+  - Die Seite bekommt weiterhin keine Brücke: kein preload, kein ipc.
+- **`paket/windows/builder.vorlage.json`:** `fileAssociations` für .json (der Installer meldet die App bei Windows an). Bitte übernehmen.
+- **Kern 0.40.0, `dateiausgabe.mjs`:** erkennt die Hülle (`app://paket/`), fragt `/_huelle` einmal, wartet beim Speichern auf die Meldung;
+  `dateiEingangHoeren` holt auch in der Hülle. Eine ältere Hülle ohne `/_huelle` geht den Browser-Weg. In der App ist nichts zu ändern,
+  wenn `dateiGeben` und `dateiEingangHoeren` schon eingebaut sind (Runde T).
+- Proben: `test/kern-dateiausgabe.test.js` (8), `test/paket-windows-dateien.test.js` (4), `tests/smoke_windows_datei.mjs`
+  (echte Hülle in Electron 45 unter Linux, 12 grün; braucht `ELECTRON=<pfad>`, unter `xvfb-run`).
+  Gegenprobe (Wegwerf-Kopie, echte Hülle): 5 Sabotagen, alle rot (Ergebnis nicht gemeldet, ältere Hülle, Start-Datei, zweite Datei, Kern wartet nicht).
+- ⚠ Unter Windows nicht gemessen. Der Dialog selbst ist in der Probe ersetzt. Erst ein neu gebauter Installer kennt die Dateizuordnung.
+
 ## Runde T · 07.12.2026 · Kern 0.39.0, PWA 0.24.0 (Dateien in der APK: speichern, teilen, „Öffnen mit“)
 
 - **Befund:** In der APK meldete „Sicherung gespeichert“, ohne dass eine Datei lag. Die WebView lädt nichts über `<a download>`, und
@@ -31,29 +51,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   `npm test` 476 grün.
 - ⚠ Am Gerät nicht gemessen, Gradle nicht gelaufen. Erst eine neu gebaute APK hat das Plugin; eine ältere meldet „Speichern ging nicht“, nie „gespeichert“.
   Drucken als PDF (`drucke`) ist in der APK nicht angefasst.
-
-## Runde S · 07.12.2026 · Kern 0.38.0, PWA 0.23.0 (Rezept per QR-Code teilen und empfangen)
-
-- **Befund (Klaus' Test mit der APK):** Im QR-Code stand `https://localhost/…`, weil die APK `location.origin` = `https://localhost` hat.
-  Das andere Handy öffnete damit sich selbst, und „nichts passierte“. Das trifft das Mixarium genauso (`qrFenster` dort nimmt auch die eigene Seite).
-- **Kern 0.38.0, `kern/teilen/qr.mjs`:**
-  - `teilBasis(webAdresse, {paket})`: im Browser die eigene Seite, im Paket die öffentliche https-Adresse aus `ausgabe.teilen.webAdresse`.
-  - `teilLinkIn(text)`: findet einen Teil-Link in geteiltem Text, z. B. aus WhatsApp. Bisher hat share_target ihn als Webseite importiert.
-  - `appLink(link, schema, rueckfall)`: Intent-Link für Android ohne package.
-  - `ausTeilLink` liest auch `<schema>://teilen?share=…`.
-- **Ausgabe:** `"teilen": {"webAdresse": …, "schema": …}`. Im Mixarium ist das schon eingetragen (`meinmixarium`, mixarium-voll und -store).
-- **`paket/android/nachbessern.mjs` Schritt 8:** ein intent-filter für `<schema>://teilen` (Schema aus der Ausgabe; ohne Schema kein Filter,
-  ein ungültiges bricht ab, bevor etwas geschrieben wird). **Bitte byte-gleich übernehmen**, Probe `test/paket-android-teilen.test.js`.
-- **Empfangsfenster statt Formular** (`neu/app.mjs`, `empfangen`):
-  - Das Fenster nennt Name, Zutaten und Schritte und hat die Knöpfe „Ins Buch übernehmen“, „Erst ansehen“ und „Nein, danke“.
-  - Ein Tipp daneben schließt es **nicht** (`fenster(html, true)`). In der alten App ging ein Rezept so verloren.
-  - Ein **leeres Gerät beginnt nur mit dem geteilten Rezept** (Klaus' Wunsch). Bei „Nein, danke“ folgt der gewöhnliche Start.
-  - Im Android-Browser gibt es dazu „In meiner App öffnen“. Fehlt die App, kommt Chrome mit `?keine-app` und einem Hinweis zurück.
-  - Die APK liest ihre Start-Adresse über `@capacitor/app` (`getLaunchUrl`, `appUrlOpen`).
-- Proben:
-  - `tests/smoke_neu_teilen.mjs` 18 grün; Gegenproben 4 Sabotagen, alle rot.
-  - `smoke_neu_menue` geht jetzt über „Erst ansehen“.
-  - `npm test` 470 grün.
-- ⚠ Am Gerät nicht gemessen, Gradle nicht gelaufen. Das Schema öffnet die App nur, wenn sie nach diesem Stand neu gebaut ist.
-- **Nächste Schritte für beide Apps:** Sicherung in der APK (speichern und teilen, Dateiwahl ohne MIME-Filter), Leiste „Erste Schritte“
-  mit „🎁 Rezepte holen“, Mixarium-Start mit den 13 Rezepten mit Bildern.

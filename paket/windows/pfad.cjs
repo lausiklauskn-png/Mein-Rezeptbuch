@@ -39,4 +39,18 @@ function kopf(datei) {
   return { 'content-type': ART[path.extname(datei).toLowerCase()] || 'application/octet-stream', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' };
 }
 
-module.exports = { aufloesen, kopf, ART };
+/** „Öffnen mit“ (Klaus 07.12.2026): Windows hängt den Pfad der Datei an die Befehlszeile. Gesucht wird das letzte Argument, das
+ *  eine vorhandene .json-Datei ist; Schalter („--…“) und die App selbst zählen nicht. Ohne Treffer: ''. */
+function dateiAusArgv(argv, istDatei = (d) => { try { return fs.statSync(d).isFile(); } catch { return false; } }) {
+  const l = (argv || []).slice(1).filter((a) => typeof a === 'string' && !a.startsWith('-') && /\.json$/i.test(a));
+  for (let i = l.length - 1; i >= 0; i--) if (istDatei(l[i])) return path.resolve(l[i]);
+  return '';
+}
+
+/** Die Antwort auf app://paket/_eingang: die wartende Datei einmal als JSON, sonst 204. Höchstens 50 MB. */
+const EINGANG_MAX = 50 * 1024 * 1024;
+function eingangLesen(datei) {
+  try { const st = fs.statSync(datei); if (!st.isFile() || st.size > EINGANG_MAX) return null; return { name: path.basename(datei), text: fs.readFileSync(datei, 'utf8') }; } catch { return null; }
+}
+
+module.exports = { aufloesen, kopf, ART, dateiAusArgv, eingangLesen, EINGANG_MAX };

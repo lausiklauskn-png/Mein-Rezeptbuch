@@ -1888,3 +1888,17 @@ In der APK meldete „Sicherung gespeichert“, obwohl nichts gespeichert war: d
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht gelaufen · eine ältere APK ohne Plugin meldet „Speichern ging nicht“ · eine Datei,
   die Android als `application/octet-stream` anbietet, bietet die App unter „Öffnen mit“ nicht an (dann „Sicherung einlesen“) · Drucken als PDF ist
   in der APK nicht angefasst · höchstens 50 MB über „Öffnen mit“.
+
+## 🪟 Dateien in der Windows-Fassung: „Speichern unter“ mit ehrlicher Meldung, „Öffnen mit“ (Klaus 07.12.2026, PWA 0.24.1, Kern 0.40.0)
+
+Klaus: *„machst du bitte die Windows-Version noch.“* In der Hülle öffnete ein Download „Speichern unter“, die App meldete aber sofort
+„gespeichert“ – auch nach „Abbrechen“. Eine .json ließ sich nicht mit der App öffnen.
+- `paket/windows/haupt.cjs`: `will-download` (Dialog beginnt im Dokumente-Ordner; nach dem Ende das Ereignis `appdateigespeichert` mit
+  gespeichert/Pfad, abgebrochen oder Fehler) · „Öffnen mit“ über die Befehlszeile, auch an ein offenes Fenster (`second-instance`):
+  die Datei liegt einmal unter `app://paket/_eingang`, Ereignis `appdateieingang` · `app://paket/_huelle` sagt, dass die Hülle das kann.
+  **Weiterhin keine Brücke** (kein preload, kein ipc). Reine Helfer `dateiAusArgv`, `eingangLesen` (≤ 50 MB) in `pfad.cjs`.
+- `builder.vorlage.json`: `fileAssociations` für .json. Kern `dateiausgabe.mjs`: Hüllen-Weg (`istHuelle`, `huelleKann`); eine ältere
+  Hülle ohne `/_huelle` geht den Browser-Weg. Teilen gibt es in Electron nicht; „Sicherung teilen“ bleibt dort verborgen.
+- Proben: `test/kern-dateiausgabe.test.js` (8), `test/paket-windows-dateien.test.js` (4), `tests/smoke_windows_datei.mjs` (echte Hülle,
+  Electron 45 unter Linux, `ELECTRON=<pfad> xvfb-run -a node …`, 12 grün; der Dialog ist dort durch einen eigenen will-download-Hörer ersetzt). Gegenprobe von Hand in einer Wegwerf-Kopie: 5 Sabotagen (Ergebnis nicht gemeldet, ältere Hülle ohne `/_huelle`, Start-Datei, zweite Datei, Kern wartet nicht), alle rot.
+- ⚠ **Benannte Grenzen:** unter Windows nicht gemessen · erst ein neu gebauter Installer kennt die Dateizuordnung · kein Teilen unter Windows.
