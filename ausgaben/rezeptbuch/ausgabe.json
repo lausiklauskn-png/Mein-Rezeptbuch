@@ -42,5 +42,9 @@
   "rezeptbuch-geschenk",
   "beispielbuch-mein-rezeptbuch",
   "foodzine-beispiele"
- ]
+ ],
+ "teilen": {
+  "webAdresse": "https://lausiklauskn-png.github.io/Mein-Rezeptbuch/neu/index.html",
+  "schema": "meinrezeptbuch"
+ }
 }

@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { rezeptAlsText, teilDaten, teilLink, ausTeilLink, TEIL_MAX_BYTES, qrCode, qrMatrix, qrSvg, passtInQr, qrPlan, qrVersion, qrGroesse, qrAusrichtung,
+import { rezeptAlsText, teilDaten, teilLink, ausTeilLink, teilBasis, teilLinkIn, appLink, TEIL_MAX_BYTES, qrCode, qrMatrix, qrSvg, passtInQr, qrPlan, qrVersion, qrGroesse, qrAusrichtung,
   qrFormatBits, qrVersionsBits, qrDatenworte, qrCodeworte, rsPruefworte, qrStrafe, QR_MAX_BYTES, QR_MASKEN, QR_STUFEN } from '../kern/teilen/qr.mjs';
 
 // ───────────── Tabellen der Norm (ISO/IEC 18004), bewusst in anderer Schreibweise als im Erzeuger ─────────────
@@ -404,4 +404,34 @@ test('Teilen · ein fremder Link ist fremder Inhalt: Unlesbares gibt null, zu Gr
   assert.deepEqual(Object.keys(fremd).sort(), ['cat', 'flavors', 'ings', 'name', 'servings', 'steps'], 'keine uid, kein Ordner, kein Bild, keine Herkunft aus dem Link');
   assert.equal(fremd.name, '<img src=x onerror=alert(1)>', 'der Name bleibt Text; entschärft wird er dort, wo er angezeigt wird'); assert.equal(fremd.servings, 4);
   assert.deepEqual(fremd.ings, [{ amt: '1', unit: '', name: 'Mehl' }, { amt: '', unit: '', name: '5' }]); assert.deepEqual(fremd.steps, [{ txt: 'Rühren' }, { txt: '7' }]);
+});
+
+// Klaus 07.12.2026: aus der APK geteilt, stand https://localhost/… im Code – das andere Handy öffnete sich selbst.
+test('Teilen · teilBasis: im Paket und außerhalb von http(s) die öffentliche Adresse, sonst die eigene Seite', () => {
+  const W = 'https://lausiklauskn-png.github.io/Mein-Rezeptbuch/neu/index.html';
+  const ort = (h) => { const u = new URL(h); return { protocol: u.protocol, origin: u.origin, pathname: u.pathname }; };
+  assert.equal(teilBasis(W, { ort: ort('https://localhost/index.html'), paket: true }), W, 'APK (Capacitor): nie localhost');
+  assert.equal(teilBasis(W, { ort: ort('app://-/neu/index.html') }), W, 'Windows-Hülle');
+  assert.equal(teilBasis(W, { ort: ort('file:///sdcard/rezeptbuch.html') }), W, 'aus einer Datei');
+  assert.equal(teilBasis(W, { ort: ort('https://lausiklauskn-png.github.io/Mein-Rezeptbuch/neu/muttis.html?x=1') }), 'https://lausiklauskn-png.github.io/Mein-Rezeptbuch/neu/muttis.html', 'im Browser: die eigene Seite, ohne ?…');
+  assert.equal(teilBasis(W + '#alt', { paket: true }), W, 'ohne #…');
+  assert.equal(teilBasis('', { paket: true }), '', 'ohne öffentliche Adresse: lieber kein Code');
+  assert.equal(teilBasis('http://unsicher.example/', { paket: true }), '', 'nur https');
+});
+
+test('Teilen · teilLinkIn findet den Link in geteiltem Text, appLink baut den Weg in die App, ausTeilLink liest beide', async () => {
+  const link = await teilLink(REZEPT, 'https://kueche.example/app/index.html'), soll = await ausTeilLink(link);
+  assert.ok(soll && soll.name === REZEPT.name);
+  assert.equal(teilLinkIn('Schau mal: ' + link + ' lecker!'), link, 'mitten im Text');
+  assert.equal(teilLinkIn('https://kueche.example/rezept/5'), '', 'eine gewöhnliche Adresse ist kein Teil-Link');
+  assert.equal(teilLinkIn(''), '');
+  const a = appLink(link, 'meinrezeptbuch', link + '?keine-app');
+  assert.match(a, /^intent:\/\/teilen\?share=[^#]+#Intent;scheme=meinrezeptbuch;S\.browser_fallback_url=[^;]+;end$/);
+  assert.ok(!/package=/.test(a), 'ohne Paketnamen: kein Umweg über den Play Store');
+  const app = 'meinrezeptbuch://teilen?share=' + a.match(/share=([^#]+)/)[1];   /* so kommt die Adresse in der App an */
+  assert.deepEqual(await ausTeilLink(app), soll, 'die App liest ihre eigene Adresse');
+  assert.equal(teilLinkIn('x ' + app + ' y'), app);
+  assert.equal(appLink('https://kueche.example/', 'meinrezeptbuch'), '', 'ohne Last kein App-Link');
+  assert.equal(appLink(link, 'Kein Schema!'), '');
+  assert.equal(await ausTeilLink('meinrezeptbuch://anders?share=' + a.match(/share=([^#]+)/)[1]), null, 'nur der Weg „teilen“');
 });

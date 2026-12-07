@@ -64,6 +64,27 @@ export async function teilLink(rezept, basis) {
   return (basis ?? (ort ? ort.origin + ort.pathname : '')) + MARKE + last;
 }
 
+/** Die Adresse, die vor '#share=' in den Link kommt (Klaus 07.12.2026: in der APK stand `https://localhost/…` im Code, und das
+ *  andere Handy öffnete sich selbst). Läuft die App im Paket (APK, Windows) oder nicht unter http(s), gilt die öffentliche Adresse
+ *  der Ausgabe; sonst die Seite, auf der sie läuft (so bleibt muttis.html muttis.html und eine Probe ihr eigener Server).
+ *  Ohne öffentliche Adresse gibt es '' zurück: dann lieber kein Code als einer, der ins Leere führt. */
+export function teilBasis(webAdresse, { ort = globalThis.location, paket = false } = {}) {
+  const oeffentlich = (() => { try { const u = new URL(String(webAdresse || '')); return u.protocol === 'https:' ? u.origin + u.pathname : ''; } catch { return ''; } })();
+  if (paket || !ort || !/^https?:$/.test(ort.protocol || '')) return oeffentlich;
+  return ort.origin + ort.pathname;
+}
+
+const LINK_IM_TEXT = /(?:https?:\/\/[^\s<>"'#]*)?#share=[A-Za-z0-9+/=_%-]+|[a-z][a-z0-9+.-]*:\/\/teilen\/?\?(?:[^\s<>"'#]*&)?share=[A-Za-z0-9+/=_%-]+/i;
+/** Findet einen Teil-Link in beliebigem Text (über „Teilen“ geschickt, aus WhatsApp kopiert, Start-Adresse der App). '' wenn keiner da ist. */
+export function teilLinkIn(text) { const m = String(text ?? '').match(LINK_IM_TEXT); return m ? m[0] : ''; }
+
+/** Ein Link, der unter Android die installierte App öffnet (eigenes Schema, im Paket angemeldet: <schema>://teilen?share=…).
+ *  Ist die App nicht da, geht Chrome auf `rueckfall`. Ohne Paketnamen: so fragt Chrome nie im Play Store nach. */
+export function appLink(link, schema, rueckfall = '') {
+  const i = String(link || '').indexOf(MARKE); if (i < 0 || !/^[a-z][a-z0-9+.-]*$/.test(schema || '')) return '';
+  return `intent://teilen?share=${encodeURIComponent(link.slice(i + MARKE.length))}#Intent;scheme=${schema};${rueckfall ? `S.browser_fallback_url=${encodeURIComponent(rueckfall)};` : ''}end`;
+}
+
 const kurz = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, n) : '');   /* nur Text und Zahlen; ein Objekt aus fremdem JSON wird nicht zu Text gemacht */
 
 /** Liest einen Teil-Link (ganze Adresse, nur '#share=…' oder nur die Last dahinter). Zurück: ein Rezept in Rohform
@@ -71,8 +92,8 @@ const kurz = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(
  *  oder null, wenn es kein lesbarer Teil-Link ist. Der Inhalt ist fremd: nur diese Felder, als Text, in der Länge
  *  begrenzt. Eine fehlende Kategorie bleibt leer (die alte App setzte „Fleisch“). */
 export async function ausTeilLink(adresse) {
-  let s = String(adresse ?? '').trim(); const i = s.indexOf(MARKE);
-  if (i >= 0) s = s.slice(i + MARKE.length); else if (/[#:?]/.test(s)) return null;
+  let s = String(adresse ?? '').trim(); const i = s.indexOf(MARKE), q = s.match(/^[a-z][a-z0-9+.-]*:\/\/teilen\/?\?(?:[^#]*&)?share=([^&#]*)/i);
+  if (i >= 0) s = s.slice(i + MARKE.length); else if (q) s = q[1]; else if (/[#:?]/.test(s)) return null;   /* q: Adresse, mit der Android die App öffnet (appLink) */
   if (!s) return null;
   try {
     if (s.includes('%')) s = decodeURIComponent(s);

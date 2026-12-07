@@ -19,6 +19,9 @@
 //      Datei-Organizer, Pin update/HERKUNFT.json, nur über update-nachziehen.mjs) unter de/familyprojekt/dateiorganizer/, Plugin „DoUpdates“,
 //      das Ziel aus paket/android/update-ziel.json als vier Meta-Daten der Anwendung, REQUEST_INSTALL_PACKAGES, die Ed25519-Bibliothek
 //      und der Cache-Ordner update/ für den FileProvider. Ohne öffentlichen Schlüssel meldet das Plugin „nicht eingerichtet“ (kein Fähnchen).
+//   8. Geteilte Rezepte (Klaus 07.12.2026): die MainActivity meldet das Schema der Ausgabe an (`teilen.schema` in
+//      www/ausgaben/<ausgabe>/ausgabe.json, z. B. meinrezeptbuch://teilen?share=…). Die Empfangsseite im Browser öffnet damit die
+//      installierte App; die App liest die Adresse über @capacitor/app (getLaunchUrl, appUrlOpen). Ohne Ausgabe-Datei (Probe) entfällt der Schritt.
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
@@ -39,6 +42,10 @@ for (const p of [gradle, manifest, join(ordner, 'www', 'paket.json'), join(ordne
 const zettel = JSON.parse(readFileSync(join(ordner, 'www', 'paket.json'), 'utf8')), cap = JSON.parse(readFileSync(join(ordner, 'capacitor.config.json'), 'utf8'));
 const fassung = String(arg('fassung', '') || zettel.app.fassung); if (arg('fassung', '') && !/^\d+\.\d+\.\d+$/.test(fassung)) halt(`--fassung muss X.Y.Z sein: ${fassung}`); if (!/^[0-9A-Za-z.+-]{1,40}$/.test(fassung)) halt(`Fassung der App ist nicht brauchbar: ${fassung}`);
 
+const ausgabeDatei = zettel.ausgabe ? join(ordner, 'www', 'ausgaben', zettel.ausgabe, 'ausgabe.json') : '';
+const schema = ausgabeDatei && existsSync(ausgabeDatei) ? JSON.parse(readFileSync(ausgabeDatei, 'utf8')).teilen?.schema || '' : '';
+if (zettel.ausgabe && !existsSync(ausgabeDatei)) halt(`fehlt: ${ausgabeDatei}`);
+if (schema && !/^[a-z][a-z0-9+.-]*$/.test(schema)) halt(`teilen.schema ist kein gültiges Schema: ${schema}`);   /* vor jeder Änderung prüfen */
 const einmal = (text, muster, neu, was) => { const n = (text.match(new RegExp(muster.source, muster.flags + 'g')) || []).length; if (n !== 1) halt(`${was}: die Stelle trifft ${n}-mal statt einmal. Die Vorlage von Capacitor hat sich geändert – nachbessern.mjs anpassen.`); return text.replace(muster, neu); };
 let g = readFileSync(gradle, 'utf8'), m = readFileSync(manifest, 'utf8');
 if ((g.match(/applicationId "([^"]+)"/) || [])[1] !== cap.appId) halt(`App-Kennung im Projekt (${(g.match(/applicationId "([^"]+)"/) || [])[1]}) ist nicht die aus capacitor.config.json (${cap.appId})`);
@@ -62,6 +69,7 @@ const pf = readFileSync(pfade, 'utf8'); if (!pf.includes('path="update/"')) writ
 const updOrdner = join(ordner, 'android', 'app', 'src', 'main', 'java', 'de', 'familyprojekt', 'dateiorganizer'); mkdirSync(updOrdner, { recursive: true });
 for (const d of Object.keys(JSON.parse(readFileSync(join(HIER, 'update', 'HERKUNFT.json'), 'utf8')).dateien)) copyFileSync(join(HIER, 'update', d), join(updOrdner, d));
 if (!g.includes('androidx.webkit:webkit')) g = einmal(g, /^dependencies \{[ \t]*$/m, `$&\n    implementation "androidx.webkit:webkit:\${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"`, 'androidx.webkit');
+if (schema && !m.includes(`android:scheme="${schema}"`)) m = einmal(m, /^([ \t]*)<\/intent-filter>[ \t]*$/m, `$&\n\n$1<intent-filter>\n$1    <action android:name="android.intent.action.VIEW" />\n$1    <category android:name="android.intent.category.DEFAULT" />\n$1    <category android:name="android.intent.category.BROWSABLE" />\n$1    <data android:scheme="${schema}" android:host="teilen" />\n$1</intent-filter>`, 'Schema für geteilte Rezepte');
 writeFileSync(gradle, g); writeFileSync(manifest, m);
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
@@ -117,4 +125,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Update ${ziel.app}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);

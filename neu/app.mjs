@@ -44,11 +44,11 @@ import { dateiPruefen, pruefHtml, kiAnweisungen } from '../kern/pruefung/datei.m
 import { webAdresse, holeSeite, ausEingefuegtem, ohneKi, fuerKi, mitKi, holeBild } from '../kern/import/web.mjs';
 import { naehrwerte, naehrwerteAnRezept, naehrwertZeilen, rechtschreibung, rechtschreibungAnwenden, uebersetze, uebersetzungAnRezept, uebersetzungPasst, uebersetzeMit, rateSprache, alsUebersetzung, alsHauptfassung, SPRACH_CODES, kostenSchaetzung, wasGehtHinaus as helferHinaus } from '../kern/ki/helfer.mjs';
 import { druckRezept, drucke, druckMenuekarte } from '../kern/ausgabe/druck.mjs';
-import { teilLink, ausTeilLink, qrSvg, passtInQr } from '../kern/teilen/qr.mjs';
+import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink } from '../kern/teilen/qr.mjs';
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.22.1';
+const FASSUNG = '0.23.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -521,13 +521,47 @@ async function kiAmRezept(art) {
 }
 async function qrFenster() {
   const r = rezept(s.uid); if (!r) return;
-  let link = ''; try { link = await teilLink(zeig(r), location.origin + location.pathname); } catch { link = ''; }
+  const basis = teilBasis(ausgabe.teilen?.webAdresse, { paket: imPaket() });   /* in der APK nie https://localhost (Klaus 07.12.2026: das andere Handy öffnete sich selbst) */
+  if (!basis) { melde(L('Für diese Ausgabe ist keine öffentliche Adresse eingetragen', 'No public address is set for this edition')); return; }
+  let link = ''; try { link = await teilLink(zeig(r), basis); } catch { link = ''; }
   if (!link || !passtInQr(link, 'L')) { melde(L('Dieses Rezept ist zu lang für einen QR-Code', 'This recipe is too long for a QR code')); return; }
   s.teil = link;
   fenster(`<h2 class="imp-kopf">${ic('qr')}<span>${esc(zeig(r).name)}</span></h2><div class="qr-bild" id="qr-bild" title="${L('Mit der Kamera eines anderen Geräts scannen: das Rezept öffnet sich dort im Rezeptbuch. Ohne Bild.', 'Scan with the camera of another device: the recipe opens there in the recipe book. Without picture.')}">${qrSvg(link, { stufe: 'L', groesse: 300, titel: zeig(r).name, sprache: spr() })}</div>
    <div class="reihe">${navigator.share ? `<button class="knopf akz gross" data-a="qr-teilen">${ic('teilen')}${L('Link teilen', 'Share link')}</button>` : ''}<button class="knopf gross" data-a="qr-kopieren">${ic('kopieren')}${L('Link kopieren', 'Copy link')}</button></div>`);
 }
 
+/* ---------- Ein geteiltes Rezept kommt an (Klaus 07.12.2026). Wie in der alten App ein eigenes Fenster mit „Übernehmen“, aber ein Tipp daneben
+   schließt es nicht mehr (dort ging das Rezept so verloren). Auf einem leeren Gerät beginnt das Buch nur mit diesem Rezept. Im Browser unter
+   Android steht zusätzlich „In meiner App öffnen“ (eigenes Schema der APK; fehlt die App, kommt Chrome mit ?keine-app hierher zurück). ---------- */
+let empfang = null;
+const empfangKat = (r) => (alleKategorien(Z.rezepte, Z.kategorien).some((c) => c.id === r.cat) ? r.cat : '');
+async function empfangen(adresse, { leer = false, keineApp = false } = {}) {
+  let r = null; try { r = await ausTeilLink(adresse); } catch { r = null; }
+  if (!r || !r.name) { melde(L('Der geteilte Link ließ sich nicht lesen', 'The shared link could not be read')); if (leer) await empfangLeerStart(); return; }
+  empfang = { r, leer }; empfangGesehen.add(adresse);
+  const i = adresse.indexOf('#share='), schema = ausgabe.teilen?.schema;
+  const app = !imPaket() && !keineApp && schema && i > 0 && /Android/i.test(navigator.userAgent) ? appLink(adresse, schema, adresse.slice(0, i).split('?')[0] + '?keine-app' + adresse.slice(i)) : '';
+  fenster(`<h2 class="imp-kopf">${ic('teilen')}<span>${L('Rezept empfangen', 'Recipe received')}</span></h2><div id="empfang"><p class="empf-name"><b>${esc(r.name)}</b></p>
+   <p class="empf-umfang">${fuelle(L('{0} Zutaten · {1} Schritte', '{0} ingredients · {1} steps'), r.ings.length, r.steps.length)}</p>
+   ${keineApp && !imPaket() ? `<p class="empf-hinweis" id="empf-keine-app">${L('Die App ist auf diesem Gerät nicht installiert. Du kannst das Rezept hier im Browser übernehmen.', 'The app is not installed on this device. You can keep the recipe here in the browser.')}</p>` : ''}
+   <div class="reihe"><button class="knopf akz gross" data-a="empf-ja">${ic('haken')}${L('Ins Buch übernehmen', 'Add to my book')}</button><button class="knopf gross" data-a="empf-ansehen">${L('Erst ansehen', 'Look first')}</button><button class="knopf" data-a="empf-nein">${L('Nein, danke', 'No, thanks')}</button></div>
+   ${app ? `<div class="reihe"><a class="knopf" id="empf-app" href="${esc(app)}">${L('In meiner App öffnen', 'Open in my app')}</a></div>` : ''}</div>`, true);
+}
+async function appStartLink() { try { const a = globalThis.Capacitor?.Plugins?.App; return a?.getLaunchUrl ? teilLinkIn((await a.getLaunchUrl())?.url) : ''; } catch { return ''; } }
+/* Läuft die APK schon, kommt ein Link über appUrlOpen; derselbe Link wird nur einmal angeboten (er kann beim Kaltstart auch hier ankommen). */
+const empfangGesehen = new Set();
+function appLinksHoeren() { try { globalThis.Capacitor?.Plugins?.App?.addListener?.('appUrlOpen', (ev) => { const t = teilLinkIn(ev?.url); if (t && !empfangGesehen.has(t)) empfangen(t); }); } catch { /* ohne Hülle nichts zu hören */ } }
+async function empfangLeerStart() { await startRezepte(); ergaenze(); sichern(); bilderNachladenPlanen(); zeichne(true); }   /* abgelehnt auf einem leeren Gerät: wie ein gewöhnlicher erster Start */
+function empfangUebernehmen() {
+  const e = empfang; empfang = null; fensterZu(); if (!e) return;
+  const jetzt = new Date().toISOString(), neu = normalisiere({ ...e.r, cat: empfangKat(e.r), id: naechsteId(), uid: neueUid(), created: jetzt, modified: jetzt });
+  einfuegen({ fassung: 11, rezepte: [neu], menu: [], ordner: [], kategorien: leereKategorien(), einkauf: null, plan: null, planPortionen: {}, notizen: null });
+}
+function empfangAnsehen() {
+  const e = empfang; empfang = null; fensterZu(); if (!e) return; const r = e.r;
+  s.form = { ...formAus(null), name: r.name, cat: empfangKat(r), servings: r.servings || 4, prepTime: r.prepTime ?? '', ings: (r.ings || []).map(zutatZeile).join('\n'), steps: (r.steps || []).map((x) => x.txt).join('\n\n'), flavors: r.flavors || [] };
+  geh('form'); melde(L('Geteiltes Rezept. Bitte prüfen und speichern.', 'Shared recipe. Please check and save.'));
+}
 
 /* ---------- Kochansicht: ein Schritt groß, Wischen oder Pfeiltasten, Bildschirm bleibt an ---------- */
 const K = { i: 0, kopf: true, wach: null, uhr: null, rest: 0 };
@@ -1184,7 +1218,7 @@ function kreativHtml() {
 }
 
 /* ---------- Fenster ---------- */
-function fenster(html) { const z = zuTun; zuTun = null; z?.(); $('fensterort').innerHTML = `<div class="schleier" data-a="fenster-zu"><div class="fenster" role="dialog" aria-modal="true">${html}</div></div>`; }
+function fenster(html, fest = false) { const z = zuTun; zuTun = null; z?.(); $('fensterort').innerHTML = `<div class="schleier"${fest ? '' : ' data-a="fenster-zu"'}><div class="fenster" role="dialog" aria-modal="true">${html}</div></div>`; }   /* fest: ein Tipp daneben schließt nicht (geteiltes Rezept, Klaus 07.12.2026) */
 function fensterZu() { document.getElementById('frag-blase')?.remove(); $('fensterort').innerHTML = ''; const z = zuTun; zuTun = null; z?.(); vollAbgleich(); }
 function frage(titel, text, ja, tun, rot = true) { jaTun = tun; fenster(`<h2>${esc(titel)}</h2><p>${esc(text)}</p><div class="reihe"><button class="knopf ${rot ? 'rot' : 'akz'}" data-a="ja">${esc(ja)}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`); }
 let jaTun = null, zuTun = null;
@@ -1666,6 +1700,9 @@ const A = {
   'sprache-wahl': async (e) => { E.sprache = sprKennt(e.dataset.s) ? e.dataset.s : null; sichern(); fensterZu(); await spracheBereit(); zeichne(); },
   drucken: () => { const r = rezept(s.uid); if (!r) return; fensterZu(); const c = alleKategorien(Z.rezepte, Z.kategorien).find((x) => x.id === katVonRezept(r)); drucke(druckRezept(inEinheit(zeig(r)), { portionen: s.portion[r.uid] || r.servings, sprache: spr(), kategorieName: c ? katName(c) : '' }), { sprache: spr() }).catch((f) => melde(f.message)); },
   qr: () => qrFenster(),
+  'empf-ja': () => empfangUebernehmen(),
+  'empf-ansehen': () => empfangAnsehen(),
+  'empf-nein': async () => { const e = empfang; empfang = null; fensterZu(); if (e?.leer) await empfangLeerStart(); },
   'qr-kopieren': () => { navigator.clipboard?.writeText(s.teil || '').then(() => melde(L('Link kopiert', 'Link copied')), () => melde(L('Kopieren ging nicht', 'Copying failed'))); },
   'qr-teilen': () => { navigator.share?.({ title: zeig(rezept(s.uid))?.name || '', url: s.teil }).catch(() => {}); },
   einheiten: () => { const f = ['', 'us', 'metrisch']; E.einheiten = f[(f.indexOf(E.einheiten || '') + 1) % f.length]; sichern(); zeichne(); if (document.getElementById('rmenue')) rezeptMenue(); },
@@ -1905,6 +1942,9 @@ async function start() {
   SR.stand().then(() => { if (s.ansicht === 'werkstatt') zeichne(); }).catch(() => {});   /* welche Stufen liegen schon im Speicher */
   const weiter = weiterNachStart({ schluessel: WEITER_SCHLUESSEL });   /* die App ging bei der Mikrofon-Erlaubnis zu: dort weitermachen */
   if (weiter) { SR.weiter(weiter); if (weiter.wo === 'testfeld') { s.ansicht = 'werkstatt'; s.werkAuf.add('spracherkennung'); } setTimeout(() => melde(L('Das Mikrofon ist erlaubt. Bitte noch einmal tippen.', 'The microphone is allowed. Please tap again.')), 600); }
+  const suche = new URLSearchParams(location.search);
+  const teilAdresse = /^#share=/.test(location.hash) ? location.href : (['url', 'text', 'title'].map((k) => teilLinkIn(suche.get(k))).find(Boolean) || await appStartLink());   /* QR-Code, „Teilen“ an die App, Start der APK über ihr Schema */
+  let leerFuerTeil = false;
   const da = await lager.lies().catch(() => null);
   try { localStorage.setItem('rb-neu-da', '1'); } catch { /* ohne localStorage holt index.html die Startrezepte eben jedes Mal vorab */ }
   if (da?.zustand) { Z = { ...leererZustand(), ...da.zustand, rezepte: (da.zustand.rezepte || []).map(normalisiere) }; E = { ...E, ...(da.einstellungen || {}) }; altBilderNachtragen().catch(() => {}); }
@@ -1912,7 +1952,8 @@ async function start() {
     E.farbe = FARBEN[ausgabe.farbe] ? ausgabe.farbe : 'braun';
     const ab = await altesLesen(), alt = ab.alt;
     if (alt && alt.rezepte.length) { Z = { rezepte: bilderAnhaengen(alt.rezepte, ab.bilder).rezepte, menu: alt.menu, ordner: alt.ordner, kategorien: alt.kategorien }; E.altBilder = true;   /* die Bilder liegen in der Datenbank der alten App, nicht im localStorage */ if (sprKennt(alt.sprache)) E.sprache = alt.sprache; /* dort eigens gewählt */ await lager.schreibe({ fassung: 1, zustand: Z, einstellungen: E }); setTimeout(() => melde(fuelle(L('{0} Rezepte übernommen', '{0} recipes taken over'), alt.rezepte.length)), 300); }
-    else if (!new URLSearchParams(location.search).has('leer')) await startRezepte();   /* …/neu/?leer beginnt ohne Startrezepte (für Proben und für alle, die leer anfangen wollen) */
+    else if (teilAdresse && !suche.has('leer')) leerFuerTeil = true;   /* Klaus 07.12.2026: kommt die App mit einem geteilten Rezept, beginnt sie nur mit diesem (ohne Startrezepte) */
+    else if (!suche.has('leer')) await startRezepte();   /* …/neu/?leer beginnt ohne Startrezepte (für Proben und für alle, die leer anfangen wollen) */
   }
   ergaenze(); E.scan = { anbieter: 'anthropic', stufe: 'schnell', ...(E.scan || {}) };
   if (!sprKennt(E.sprache)) E.sprache = null;   /* leer heißt „wie das Gerät“ */
@@ -1920,12 +1961,12 @@ async function start() {
   farbeSetzen(document.documentElement, E.farbe, E.ton, { kontrast: !!E.kontrast }); E.schrift = schriftSetzen(document.documentElement, E.schrift);
   hinweiseEinrichten(document, { aus: () => !!E.hinweiseAus });   // Hinweis-Blasen wie in der alten App (Kern), ausschaltbar
   await spracheBereit();   /* vor dem ersten Zeichnen: die Tabelle der Sprache, wenn es eine gibt; fehlt sie, geht es gleich weiter */
-  const geteilt = new URLSearchParams(location.search), geteilteAdresse = webAdresse(geteilt.get('url') || '') || webAdresse(geteilt.get('text') || '');   /* über „Teilen“ an die installierte App geschickt */
-  const geteiltesRezept = /^#share=/.test(location.hash) ? location.href : '';   /* Link aus einem QR-Code (Format der bisherigen App) */
+  const geteilteAdresse = teilAdresse ? '' : webAdresse(suche.get('url') || '') || webAdresse(suche.get('text') || '');   /* über „Teilen“ an die installierte App geschickt; ein Teil-Link ist keine Webseite */
   history.replaceState({ ansicht: 'start' }, '', location.pathname);
   zeichne(true);
   if (geteilteAdresse) { s.web = { adresse: geteilteAdresse, text: '', stand: '', seitentext: '' }; neuFenster('web'); }
-  if (geteiltesRezept) { try { const r = await ausTeilLink(geteiltesRezept); if (r && r.name) { s.form = { ...formAus(null), name: r.name, cat: alleKategorien(Z.rezepte, Z.kategorien).some((c) => c.id === r.cat) ? r.cat : '', servings: r.servings || 4, prepTime: r.prepTime ?? '', ings: (r.ings || []).map(zutatZeile).join('\n'), steps: (r.steps || []).map((x) => x.txt).join('\n\n'), flavors: r.flavors || [] }; geh('form'); melde(L('Geteiltes Rezept. Bitte prüfen.', 'Shared recipe. Please check.')); } } catch { melde(L('Der geteilte Link ließ sich nicht lesen', 'The shared link could not be read')); } }
+  if (teilAdresse) await empfangen(teilAdresse, { leer: leerFuerTeil, keineApp: suche.has('keine-app') });
+  appLinksHoeren();
   NB.beimStart();   /* heute fällige Notizen: eine Meldung beim Öffnen */
   ZI.laden(); ZI.nachziehen();   /* die Sammlung „Meine Food-Zine-Bilder“; alte Seiten am Rezept wandern einmal hinein */
   lager.dauerhaft();
