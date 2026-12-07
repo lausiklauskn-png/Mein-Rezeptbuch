@@ -324,7 +324,7 @@ export function zine(app) {
   A['zine-beispiele'] = async () => {
     const p = paket(); if (!p) return;
     try {
-      const roh = await W.mit(L('Food-Zine-Beispiele werden geladen …', 'Loading the food zine examples …'), async (w) => { const ant = await fetch('../beispiele/' + p.datei); if (!ant.ok) throw new Error(String(ant.status)); return bytesMitAnteil(ant, (a) => w.anteil(a)); });
+      const roh = await W.mit(L('Food-Zine-Beispiele werden geladen …', 'Loading the food zine examples …'), async (w) => { const ant = await fetch((app.katalog()?.basis || '../beispiele/') + p.datei); if (!ant.ok) throw new Error(String(ant.status)); return bytesMitAnteil(ant, (a) => w.anteil(a)); });
       const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', roh))].map((b) => b.toString(16).padStart(2, '0')).join('');
       if (sum !== p.sha256) { melde(L('Food-Zine-Beispiele beschädigt, nicht eingelesen', 'Food zine examples damaged, not imported')); return; }
       const u = await W.mit(L('Food-Zine-Beispiele werden abgelegt …', 'Storing the food zine examples …'), () => uebernimm(zineSaetzeBilder(JSON.parse(new TextDecoder().decode(roh)))));

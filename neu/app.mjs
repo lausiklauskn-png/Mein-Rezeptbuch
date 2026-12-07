@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.24.1';
+const FASSUNG = '0.25.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -167,8 +167,8 @@ function startRest() {
   const alle = Z.rezepte.filter(istInhalt), kats = alleKategorien(Z.rezepte, Z.kategorien).filter((c) => anzahl(Z.rezepte, c.id) > 0);
   const katVon = new Map(kats.map((c) => [c.id, c])), ordner = ordUebersicht(Z.rezepte, Z.ordner).filter((o) => o.anzahl > 0);
   if (s.kat.startsWith('ordner:') && !ordner.some((o) => 'ordner:' + o.id === s.kat)) s.kat = 'alle';   /* der Ordner ist leer oder weg */
-  let h = '';
-  if (!alle.length) return leerHtml();
+  let h = ersteHtml();
+  if (!alle.length) return h + leerHtml();
   if (s.frage.trim()) {
     const tr = finde(s.frage);
     const sinn = sinnTreffer(tr);
@@ -205,6 +205,53 @@ function leerHtml() {
 }
 let katalog = null;
 const beispielText = () => { const p = katalog?.pakete?.find((x) => x.id === ausgabe.beispiele[0]); return p ? fuelle(L('{0} Rezepte, {1} MB', '{0} recipes, {1} MB'), p.anzahl, (p.bytes / 1e6).toFixed(0)) : L('aus dem Netz', 'from the net'); };
+
+/* ---------- Erste Schritte und „Rezepte holen“ (Klaus 07.12.2026, Schritt 3.3): „Wenn die App installiert wurde, egal wie, soll oben erst
+   einmal eine Leiste entstehen. Wie möchtest du Rezepte haben? … vorgekaut mit Button … Wenn man keine Rezepte haben will, dann kann man das
+   auch wegklicken … aus den Einstellungen … für Spätentschlossene.“
+   E.erste: leer = noch offen (die Leiste steht, solange es keine eigenen Rezepte gibt) · 'weg' = weggeklickt · 'fertig' = eine Wahl getroffen ·
+   'zeigen' = aus den Einstellungen zurückgeholt (steht dann auch neben eigenen Rezepten). */
+const hatEigene = () => Z.rezepte.some((r) => istInhalt(r) && !r.beispiel);
+const ersteZeigen = () => E.erste === 'zeigen' || (!E.erste && !hatEigene());
+function ersteHtml() {
+  if (!ersteZeigen() || s.frage.trim()) return '';
+  const b = Z.rezepte.filter((r) => istInhalt(r) && r.beispiel).length, k = (a, i, t, u, mehr = '') => `<button class="erste-k" data-a="${a}" ${mehr}>${i}<span><strong>${t}</strong>${u ? `<small>${u}</small>` : ''}</span></button>`;
+  const geschenk = (katalog?.pakete || []).find((p) => p.id === ausgabe.beispiele[0]);
+  return `<section class="erste" id="erste" aria-label="${L('Erste Schritte', 'First steps')}"><div class="erste-kopf"><h2>${L('Erste Schritte', 'First steps')}<small>${L('Wie möchtest du Rezepte haben?', 'How would you like to get recipes?')}</small></h2><button class="rund" data-a="erste-weg" aria-label="${L('Ausblenden', 'Hide')}" title="${L('Ausblenden – zurückholen unter Einstellungen → Rezepte holen', 'Hide – bring back under Settings → Get recipes')}">${ic('x')}</button></div><div class="erste-reihe">`
+    + (b ? k('erste-behalten', '🎁', L('Geschenk behalten', 'Keep the gift'), fuelle(L('{0} Rezepte werden deine', '{0} recipes become yours'), b))
+      : k('erste-paket', '🎁', L('Geschenkbuch', 'Gift book'), geschenk ? fuelle(L('{0} Rezepte, {1} MB', '{0} recipes, {1} MB'), geschenk.anzahl, (geschenk.bytes / 1e6).toFixed(0)) : L('aus dem Netz', 'from the net'), `data-paket="${esc(ausgabe.beispiele[0])}"`))
+    + k('pakete', ic('paket'), L('Mehr Rezepte holen', 'Get more recipes'), L('Pakete zum Laden', 'Packages to load'))
+    + k('erste-einlesen', ic('datei'), L('Sicherung einlesen', 'Read in a backup'), L('von einem anderen Gerät', 'from another device'))
+    + (b ? k('erste-leer', ic('stift'), L('Leer anfangen', 'Start empty'), L('Beispiele entfernen', 'Remove the examples')) : k('neu', ic('plus'), L('Selbst anfangen', 'Start yourself'), L('erstes Rezept', 'first recipe')))
+    + `</div></section>`;
+}
+/* Der Katalog: in der APK und unter Windows zuerst von der öffentlichen Adresse (so kommen neue Pakete ohne neue App an), sonst der im Paket. */
+const katalogBasen = () => { const w = ausgabe.teilen?.webAdresse; let fern = ''; try { fern = imPaket() && w ? new URL('../beispiele/', w).href : ''; } catch { fern = ''; } return [...new Set([fern, '../beispiele/'].filter(Boolean))]; };
+async function katalogHolen() {
+  for (const b of katalogBasen()) { try { const a = await fetch(b + 'KATALOG.json', { cache: 'no-cache' }); if (a.ok) { const k = await a.json(); if (Array.isArray(k?.pakete)) return { ...k, basis: b }; } } catch { /* die nächste Quelle */ } }
+  return null;
+}
+const paketeFuerMich = () => (katalog?.pakete || []).filter((p) => (ausgabe.beispiele.includes(p.id) || p.fuer?.includes(ausgabe.name)) && (!p.alkohol || ausgabe.alkoholErlaubt) && (p.art === 'rezepte' || p.art === 'foodzine'));
+async function paketeFenster() {
+  fenster(`<h2 class="imp-kopf">${ic('paket')}<span>🎁 ${L('Rezepte holen', 'Get recipes')}</span></h2><p class="ftext" id="pakete-liste">${L('Pakete werden gesucht …', 'Looking for packages …')}</p>`);
+  if (!katalog) katalog = await katalogHolen();
+  const ort = $('pakete-liste'); if (!ort) return;
+  const ps = paketeFuerMich();
+  ort.outerHTML = ps.length ? `<div class="liste" id="pakete-liste">${ps.map((p) => `<button class="zeile" data-a="paket-laden" data-paket="${esc(p.id)}" title="${L('Wird erst beim Antippen geladen', 'Loads only when tapped')}">${ic(p.art === 'foodzine' ? 'zine' : 'paket')}<span>${esc(p.titel)}<small>${esc(p.art === 'foodzine' ? fuelle(L('{0} Sätze, {1} MB', '{0} sets, {1} MB'), p.anzahl, (p.bytes / 1e6).toFixed(0)) : fuelle(L('{0} Rezepte, {1} MB', '{0} recipes, {1} MB'), p.anzahl, (p.bytes / 1e6).toFixed(0)))}</small></span>${ic('laden', 'pf')}</button>`).join('')}</div>`
+    : `<p class="ftext" id="pakete-liste">${katalog ? L('Zurzeit gibt es kein Paket für dieses Buch.', 'There is no package for this book at the moment.') : L('Die Paketliste ließ sich nicht laden. Bist du online?', 'The package list could not be loaded. Are you online?')}</p>`;
+}
+async function paketLaden(id) {
+  if (!katalog) katalog = await katalogHolen();
+  const p = katalog?.pakete?.find((x) => x.id === id); if (!p) { melde(L('Paket nicht erreichbar', 'Package not reachable')); return; }
+  fensterZu();
+  if (p.art === 'foodzine') return A['zine-beispiele']();
+  try {
+    const roh = await W.mit(fuelle(L('„{0}“ wird geladen …', 'Loading “{0}” …'), p.titel), async (w) => { const ant = await fetch((katalog.basis || '../beispiele/') + p.datei); if (!ant.ok) throw new Error(String(ant.status)); return bytesMitAnteil(ant, (a) => w.anteil(a)); });
+    const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', roh))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (sum !== p.sha256) { melde(L('Paket beschädigt, nicht eingelesen', 'Package damaged, not imported')); return; }
+    einfuegen(lies(new TextDecoder().decode(roh)), true);
+  } catch { melde(L('Paket nicht geladen. Netz?', 'Package not loaded. Network?')); }
+}
 
 /* ---------- Sinn-Suche: Modul 03 und 04 der bisherigen App, erst beim Einschalten geladen ---------- */
 const sem = { ids: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '' };
@@ -1198,8 +1245,8 @@ function werkstattHtml() {
       zeile('geh', 'ordner', L('Alle Event-Ordner und Kategorien als Baum', 'All event folders and categories as a tree'), '', 'data-zu="baum"') + zeile('geh', 'karte', L('Kategorien', 'Categories'), '', 'data-zu="kategorien"') + zeile('geh', 'bild', L('Bilder', 'Pictures'), String(bilder), 'data-zu="bilder"')],
     ['aussehen', 'auge', WF.blau, L('Darstellung', 'Appearance'), '',
       zeile('sprache', 'welt', L('Sprache', 'Language'), E.sprache ? sprachName(E.sprache) : L('wie das Gerät', 'same as device')) + zeile('farbe', 'auge', L('Farbe, hell und dunkel', 'Colour, light and dark'), farbName(E.farbe) + ' · ' + Lk(TOENE[E.ton] || '', TOENE_EN[E.ton] || '')) + zeile('schrift', 'stift', L('Schriftgröße', 'Text size'), schriftWert(E.schrift) + ' %') + zeile('kontrast', 'kontrast', L('Hoher Kontrast', 'High contrast'), E.kontrast ? L('an', 'on') : L('aus', 'off'), `aria-pressed="${!!E.kontrast}"`) + zeile('einheiten', 'waage', L('Einheiten', 'Units'), einhName()) + zeile('hinweise', 'frage', L('Hinweis-Blasen', 'Tooltips'), E.hinweiseAus ? L('aus', 'off') : L('an', 'on'), `aria-pressed="${!E.hinweiseAus}"`) + (INST.zeigen() ? zeile('installieren', 'laden', L('Als App installieren', 'Install as an app')) : '')],
-    ['beispiele', 'paket', WF.petrol, L('Beispiele', 'Examples'), '',
-      zeile('beispiel', 'paket', L('Beispielbuch laden', 'Load example book'), beispielText()) + ZI.beispielZeile(zeile) + (b ? zeile('beispiele-uebernehmen', 'haken', L('Beispiele übernehmen', 'Keep the examples'), L('werden zu deinen Rezepten', 'become your recipes')) + zeile('beispiele-weg', 'muell', L('Beispiele entfernen', 'Remove examples'), String(b)) : '')],
+    ['beispiele', 'paket', WF.petrol, L('Rezepte holen', 'Get recipes'), '',
+      zeile('pakete', 'paket', '🎁 ' + L('Rezepte holen', 'Get recipes'), L('Pakete zum Laden', 'Packages to load')) + zeile('erste-zeigen', 'hilfe', L('Erste Schritte zeigen', 'Show first steps'), ersteZeigen() ? L('stehen auf dem Start', 'shown on the start screen') : '') + zeile('beispiel', 'paket', L('Beispielbuch laden', 'Load example book'), beispielText()) + ZI.beispielZeile(zeile) + (b ? zeile('beispiele-uebernehmen', 'haken', L('Beispiele übernehmen', 'Keep the examples'), L('werden zu deinen Rezepten', 'become your recipes')) + zeile('beispiele-weg', 'muell', L('Beispiele entfernen', 'Remove examples'), String(b)) : '')],
     SR.thema(zeile),
     ZU.hilfeThema(zeile, '#7d8794'),
     ['aufraeumen', 'muell', WF.koralle, L('Aufräumen', 'Clean up'), '', zeile('alles-weg', 'muell', L('Alle Rezepte löschen', 'Delete all recipes'), L('mit Rückfrage', 'asks first'))],
@@ -1397,15 +1444,7 @@ async function ersetze(eingang, text) {
   ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(); geh('start', { uid: null }, true);
   melde(fuelle(text, Z.rezepte.filter(istInhalt).length) + (h.ohneKategorie ? ' · ' + fuelle(L('{0} ohne Kategorie', '{0} without category'), h.ohneKategorie) : ''), L('Rückgängig', 'Undo'), () => { Z = vorher; sichern(); geh('start', { uid: null }, true); });
 }
-async function beispielLaden() {
-  const p = katalog?.pakete?.find((x) => x.id === ausgabe.beispiele[0]); if (!p) { melde(L('Beispielbuch nicht erreichbar', 'Example book not reachable')); return; }
-  try {
-    const roh = await W.mit(L('Beispielbuch wird geladen …', 'Loading the example book …'), async (w) => { const ant = await fetch('../beispiele/' + p.datei); if (!ant.ok) throw new Error(String(ant.status)); return bytesMitAnteil(ant, (a) => w.anteil(a)); });
-    const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', roh))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    if (sum !== p.sha256) { melde(L('Beispielbuch beschädigt, nicht eingelesen', 'Example book damaged, not imported')); return; }
-    einfuegen(lies(new TextDecoder().decode(roh)), true);
-  } catch { melde(L('Beispielbuch nicht geladen. Netz?', 'Example book not loaded. Network?')); }
-}
+function beispielLaden() { return paketLaden(ausgabe.beispiele[0]); }
 
 /* Klaus 23.11.: „Man kann doch schon ein paar kleine Beispielrezepte mit reinnehmen. Man muss ja nicht erst fragen.“
    Nur beim allerersten Start (leerer Speicher, nichts aus der bisherigen App): seit 26.11. die 44 alkoholfreien Rezepte aus Klaus’ Geschenkbuch, als Beispiele markiert
@@ -1786,6 +1825,14 @@ const A = {
   'datei-dazu': () => { const e = dateiEingang; fensterZu(); if (e) einfuegen(e); },
   'datei-ersetzen': () => { const e = dateiEingang; fensterZu(); if (!e) return; if (!e.rezepte.length) { melde(L('Keine Rezepte in der Datei, nichts ersetzt', 'No recipes in the file, nothing replaced')); return; } ersetze(e, L('Ersetzt: {0} Rezepte', 'Replaced: {0} recipes')); },
   beispiel: () => beispielLaden(),
+  pakete: () => paketeFenster(),
+  'paket-laden': (e) => paketLaden(e.dataset.paket),
+  'erste-paket': (e) => paketLaden(e.dataset.paket),
+  'erste-behalten': () => A['beispiele-uebernehmen'](),
+  'erste-einlesen': () => A.einlesen(),
+  'erste-leer': () => { A['beispiele-weg'](); const t = jaTun; if (t) jaTun = () => { E.erste = 'fertig'; t(); }; },
+  'erste-weg': () => { const vorher = E.erste; E.erste = 'weg'; sichern(); zeichne(); melde(L('Ausgeblendet · zurück unter Einstellungen', 'Hidden · bring back in Settings'), L('Rückgängig', 'Undo'), () => { E.erste = vorher; sichern(); zeichne(); }); },
+  'erste-zeigen': () => { E.erste = 'zeigen'; sichern(); s.kat = 'alle'; s.frage = ''; geh('start'); },
   /* Klaus 26.11.: gefallen die Beispiele, werden sie zu eigenen Rezepten – die Marke „Beispiel“ fällt weg, „Eigene“ und die Sicherung zeigen sie wie alle anderen. */
   'beispiele-uebernehmen': () => { const n = Z.rezepte.filter((r) => r.beispiel).length; if (!n) return; frage(L('Beispiele übernehmen?', 'Keep the examples?'), fuelle(L('{0} Beispiel-Rezepte werden zu deinen eigenen. Danach lassen sie sich nicht mehr gesammelt als Beispiele entfernen.', '{0} example recipes become your own. Afterwards they can no longer be removed together as examples.'), n), L('Übernehmen', 'Keep'), () => { const vorher = Z.rezepte; Z.rezepte = Z.rezepte.map((r) => { if (!r.beispiel) return r; const { beispiel, ...rest } = r; return rest; }); sichern(); zeichne(); melde(fuelle(L('{0} Beispiele übernommen', '{0} examples kept'), n), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); });  }, false); },
   'beispiele-weg': () => { const n = Z.rezepte.filter((r) => r.beispiel).length; frage(L('Beispiele entfernen?', 'Remove examples?'), fuelle(L('{0} Beispiel-Rezepte werden entfernt. Deine eigenen Rezepte bleiben.', '{0} example recipes will be removed. Your own recipes stay.'), n), L('Entfernen', 'Remove'), () => { tresorAuto(); const vorher = Z.rezepte; Z.rezepte = Z.rezepte.filter((r) => !r.beispiel); sichern(); zeichne(); melde(fuelle(L('−{0} Beispiele', '−{0} examples'), n), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); }); }); },
@@ -1991,7 +2038,7 @@ async function start() {
   ZU.altTresor().catch(() => {});   /* Tresor-Stände der bisherigen App, einmal */
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});   // Offline-Vorrat; ohne ihn läuft die App genauso, nur nicht ohne Netz
   bilderNachladenPlanen();
-  (globalThis.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => fetch('../beispiele/KATALOG.json').then((a) => a.json()).then((k) => { katalog = k; if (s.ansicht === 'start' || s.ansicht === 'werkstatt') zeichne(); }).catch(() => {}));   /* erst nach dem Start: der Katalog nennt nur die Größe des Beispielbuchs (PageSpeed 26.11.: er stand am Ende der Ladekette) */
+  (globalThis.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => katalogHolen().then((k) => { if (!k) return; katalog = katalog || k; if (s.ansicht === 'start' || s.ansicht === 'werkstatt') zeichne(); }).catch(() => {}));   /* erst nach dem Start: der Katalog nennt nur die Größe des Beispielbuchs (PageSpeed 26.11.: er stand am Ende der Ladekette) */
 }
 /* Bis der Bestand gelesen ist, steht der Wartesatz der Seite da (index.html, deutsch); er folgt gleich der Sprache des Geräts. */
 { const warte = document.querySelector('#main .laden'); document.documentElement.lang = spr(); if (warte) warte.textContent = L('Rezeptbuch wird geöffnet …', 'Opening the recipe book …'); }

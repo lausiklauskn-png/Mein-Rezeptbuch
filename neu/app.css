@@ -1246,3 +1246,15 @@ img.vorschau{filter:blur(6px)}   /* Vorschaubild der Startrezepte, bis das schar
 .fenster p.empf-name{color:var(--ink);font-size:18px;margin:4px 0 2px}
 .fenster p.empf-hinweis{color:var(--ink);background:var(--fl2);border-radius:10px;padding:8px 10px}
 #empfang .reihe+.reihe{margin-top:8px}
+/* Erste Schritte (Klaus 07.12.2026): eine Leiste oben auf dem Start, wegklickbar, zurück über Einstellungen → Rezepte holen */
+.erste{border:1px solid var(--line);border-radius:14px;background:var(--fl);padding:10px 12px 12px;margin:4px 0 12px;box-shadow:var(--schatten)}
+.erste-kopf{display:flex;align-items:flex-start;gap:8px}
+.erste-kopf h2{flex:1;font-size:16px;margin:0;line-height:1.25}
+.erste-kopf h2 small{display:block;font-size:13px;font-weight:400;color:var(--mut);margin-top:2px}
+.erste-reihe{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.erste-k{display:flex;align-items:center;gap:8px;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);min-height:52px;font-size:18px;cursor:pointer}
+.erste-k:first-child{border-color:var(--akz)}
+.erste-k span{display:grid;font-size:14px;line-height:1.2;min-width:0}
+.erste-k strong{font-weight:600}
+.erste-k small{font-size:12px;color:var(--mut)}
+.erste-k svg{width:20px;height:20px;flex:none}
