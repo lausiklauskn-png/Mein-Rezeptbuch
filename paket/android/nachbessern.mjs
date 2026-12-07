@@ -29,6 +29,9 @@
 //  10. Gemeinsamer Tresor-Ordner (Klaus 07.12.2026: „alles an einem Ort“): das Plugin „TresorOrdner“ aus
 //      paket/android/TresorOrdnerPlugin.java.vorlage (Ordnerwahl des Systems, dauerhafte Erlaubnis; Sicherungen und einzelne Rezepte unter
 //      <Tresor>/<App>/…). Keine Sonderrechte, keine weitere Stelle im Manifest.
+//      Dazu Bons (Klaus 07.12.2026, „Quanto costa?“): <Tresor>/Bons/ als PDF oder .txt lesen und nach Bons/erledigt/ legen (liesDaten,
+//      verschiebe), und zwei weitere intent-filter (VIEW und SEND mit application/pdf und text/plain) für „Öffnen mit“/„Teilen“ aus der
+//      App des Scanners. Ein PDF kommt über AppDatei als b64.
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
@@ -79,6 +82,9 @@ for (const d of Object.keys(JSON.parse(readFileSync(join(HIER, 'update', 'HERKUN
 if (!g.includes('androidx.webkit:webkit')) g = einmal(g, /^dependencies \{[ \t]*$/m, `$&\n    implementation "androidx.webkit:webkit:\${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"`, 'androidx.webkit');
 if (schema && !m.includes(`android:scheme="${schema}"`)) m = einmal(m, /^([ \t]*)<\/intent-filter>[ \t]*$/m, `$&\n\n$1<intent-filter>\n$1    <action android:name="android.intent.action.VIEW" />\n$1    <category android:name="android.intent.category.DEFAULT" />\n$1    <category android:name="android.intent.category.BROWSABLE" />\n$1    <data android:scheme="${schema}" android:host="teilen" />\n$1</intent-filter>`, 'Schema für geteilte Rezepte');
 if (!m.includes('android.intent.action.SEND')) m = einmal(m, /^([ \t]*)<\/activity>[ \t]*$/m, ['VIEW', 'SEND'].map((a) => `$1    <intent-filter>\n$1        <action android:name="android.intent.action.${a}" />\n$1        <category android:name="android.intent.category.DEFAULT" />\n$1        <data android:mimeType="application/json" />\n$1    </intent-filter>\n`).join('') + '$&', 'Öffnen mit / Teilen (application/json)');
+/* Bons (Klaus 07.12.2026, „Quanto costa?“): PDF und Text vom Scanner über „Öffnen mit“ und „Teilen“ (eigene Prüfung, damit ein schon
+   nachgebessertes Projekt die neuen Filter auch bekommt). */
+if (!m.includes('android:mimeType="application/pdf"')) m = einmal(m, /^([ \t]*)<\/activity>[ \t]*$/m, ['VIEW', 'SEND'].map((a) => `$1    <intent-filter>\n$1        <action android:name="android.intent.action.${a}" />\n$1        <category android:name="android.intent.category.DEFAULT" />\n$1        <data android:mimeType="application/pdf" />\n$1        <data android:mimeType="text/plain" />\n$1    </intent-filter>\n`).join('') + '$&', 'Öffnen mit / Teilen (Bons: application/pdf, text/plain)');
 writeFileSync(gradle, g); writeFileSync(manifest, m);
 writeFileSync(join(javaOrdner, 'AppDateiPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'AppDateiPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'TresorOrdnerPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'TresorOrdnerPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));

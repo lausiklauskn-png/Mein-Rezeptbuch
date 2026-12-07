@@ -14,6 +14,35 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde Y · 07.12.2026 · Kern 0.43.0, PWA 0.28.0 („Quanto costa?“ – Kostenrechner je Rezept, Bons vom Scanner)
+
+- **Gelesen:** eure Runde 16 (QR-Paket, Startgeschenk mit Vorschau). Nichts davon verlangt hier eine Änderung.
+- **Klaus (01.12.):** Rechner-Knopf an jedem Rezept (nur Symbol ＋ − × ÷, „Quanto costa?“ nur als Hinweis), eigenes Fenster je Rezept, Mengen folgen
+  den Portionen, nur der verbrauchte Anteil zählt, am Rezept nur der Wert („Kosten 15,00 € · 5 Portionen · 3,00 € pro Portion“), Verlauf mit Datum
+  und Veränderung, im Druck und Wochenplan abwählbar, **Baustein im Kern, später fürs Mixarium**. **Klaus (07.12.):** kein Handyfoto; Bons vom
+  Epson-Scanner als durchsuchbares PDF oder .txt in `Tresor/Bons/` oder über „Teilen“/„Öffnen mit“; danach nach `Tresor/Bons/erledigt/`.
+- **Kern 0.43.0 (bitte per Pin übernehmen, alles app-neutral):**
+  - neu `modell/kosten.mjs`: `leseEinkauf` (gesprochen/getippt), `zuordnen` (gleich/Teilwort = sicher, Marke/Sorte über `VERWANDT` nur Vorschlag),
+    `rechne`, `zutatKosten` (g/ml/Stück, EL/TL/Prise geschätzt, fehlt die Packung: `fehlt:'packung'`), `preisSetzen`, `verlaufMerken`, `kostenWerte`,
+    `preisVerlauf`, `letzterPreis`, `packungAus`. Am Rezept `r.kosten = { preise, verlauf, druck, plan }` (bleibt in Sicherung/Tresor, NICHT im QR).
+    Fürs Mixarium: `VERWANDT` und `STUECK_G` sind küchenlastig – Getränke-Wörter (Limette, Rum …) bei Bedarf im Kern ergänzen, nicht in der App.
+  - neu `import/bon.mjs`: `leseBon` (Regeln ohne KI: „2 x“, Gewicht, Rabatt, Pfand/Tüte = gehört zu keiner Zutat, nach SUMME Schluss), `pdfText`
+    (nur Textebene, `isEvalSupported:false`), `kiAuftrag`/`kiAntwort` (nur Text, alles Vorschlag).
+  - `oberflaeche/tresorordner.mjs`: `bons`, `bonListe`, `bonLies`, `bonErledigt` – Ordner `Bons` liegt **direkt im Tresor** (für alle Apps derselbe).
+    Türen neu: `liste(ordner, endungen)`, `liesDaten`, `verschiebe`. Eine ältere Tür ohne diese meldet `bons:false`.
+  - `oberflaeche/dateiausgabe.mjs`: Eingang aus der APK kann `{ name, typ, bytes }` (PDF) sein. `ausgabe/druck.mjs`: Option `kosten` (fertiger Text).
+    `oberflaeche/symbole.mjs`: `rechner`. `sprachen/schluessel.mjs`: `BON_ENDUNGEN` in KEIN_PAAR.
+- **Android (byte-gleich, bitte übernehmen):** `TresorOrdnerPlugin.java.vorlage` (+ `liesDaten`, `verschiebe`, `liste` mit `endungen`, nur json/pdf/txt;
+  `moveDocument` erst ab Android 7) · `AppDateiPlugin.java.vorlage` (PDF als `b64`, geteilter Text ohne Datei) · `nachbessern.mjs` Schritt 10
+  (zwei weitere intent-filter VIEW/SEND für application/pdf und text/plain, eigene Prüfung). Damit erscheint die App bei „Öffnen mit“ für PDFs.
+- **Windows:** `pfad.cjs` (`tresorEndungen`, `tresorVerschieben`, `TRESOR_ENDUNGEN`), `haupt.cjs` (`liste ?endungen=`, `datei` liest .pdf/.txt,
+  schreiben/löschen weiter nur .json, `POST verschiebe?von=&nach=`). Keine Dateizuordnung für .pdf/.txt (wäre übergriffig) – unter Windows über den Ordner.
+- **App:** `neu/kosten.mjs` (Fenster, wird erst beim Tipp geladen), `app.mjs`: Knopf, Wert, Druck, Wochenplan (+ Woche), Eingang, „1 neuer Bon“
+  (im Leerlauf und beim Zurückkommen, `E.bonsGesehen`). Lighthouse unverändert (siehe CLAUDE.md).
+- Proben: `test/kern-kosten.test.js`, `test/kern-bon.test.js`, Ergänzungen in `kern-tresorordner`, `paket-android-teilen`, `paket-windows-dateien`;
+  `tests/smoke_neu_kosten.mjs` (echte PDF mit Textebene aus pdf-lib, .txt, gestellter Ordner, gestellte KI, APK), Gegenprobe `tests/gegenprobe_kosten.mjs`.
+  ⚠ Am Gerät, unter Windows und mit echten Epson-Bons nicht gemessen.
+
 ## Runde X · 07.12.2026 · Kern 0.42.0, PWA 0.27.0 (gemeinsamer Tresor-Ordner)
 
 - **Klaus:** „Die Arbeitsdatei wird schon gespeichert im Normaltresor … Die Sicherungen können als JSON gemacht werden, aber das Backup der App,
@@ -38,21 +67,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Zu eurer Runde 16:** `melde()` zeichnet im Rezeptbuch nicht neu (nur der Toast) – das Fenster aus festem HTML bleibt also richtig; nichts zu ändern.
 - Proben: `test/kern-tresorordner.test.js` (13), `tests/smoke_neu_tresorordner.mjs` (Browser mit echtem OPFS-Ordner, APK gestellt, Handy-Browser),
   `tests/smoke_windows_tresor.mjs` (echte Hülle), Gegenprobe `tests/gegenprobe_tresorordner.mjs` (16 Fälle, `NUR_ANKER=1`). ⚠ Am Gerät und unter Windows nicht gemessen.
-
-## Runde W · 07.12.2026 · Kern 0.41.0, PWA 0.26.0 (mehrere Rezepte in einem QR-Code)
-
-- **Auftrag (aus der Vorsitzung):** QR-Code für ein ganzes Paket, neben dem Einzelrezept; bei zu vielen ehrlich sagen, dass es nicht passt.
-- **Kern 0.41.0, `teilen/qr.mjs`** (bitte byte-gleich übernehmen): `paketLink(rezepte, basis, titel)` → `<basis>#paket=z<base64(deflate-raw({ v: 2, n?, p: [teilDaten…] }))>`,
-  `paketPruefen(…)` → `{ link, bytes, max, passt }` (Grenze `QR_MAX_BYTES.L` = 2953), `ausPaketLink`, `istPaketLink`, `PAKET_MAX_REZEPTE` (100 beim Lesen).
-  `teilLinkIn` findet auch `#paket=` und `<schema>://teilen?paket=`; `appLink` baut für ein Paket `intent://teilen?paket=…`. `ausTeilLink` liest wie bisher;
-  innen teilen sich beide jetzt `lastLesen`/`rezeptAusDaten`. Ein Paket-Link ist für `ausTeilLink` null und umgekehrt.
-- **App:** Einstellungen → Sichern → „Mehrere Rezepte per QR-Code“ (`qr-paket`, `paketQrFenster`): Liste zum Ankreuzen (vorgewählt: die gerade gezeigte
-  Kategorie), darunter laufend „n Rezepte · x % eines QR-Codes“; passt es nicht, steht „passen nicht … (y % zu viel)“, der Knopf bleibt aus, und auch ein
-  erzwungener Tipp zeigt keinen Code. Empfang: `empfangen` verzweigt bei `istPaketLink` nach `empfangenPaket` (Liste der Namen, „Alle ins Buch übernehmen“,
-  „Nein, danke“; kein „Erst ansehen“). Ein leeres Gerät beginnt auch hier nur mit den geteilten Rezepten. Der Start erkennt `#paket=` wie `#share=`.
-- **Gemessen an den 42 Startrezepten:** je Code passen 4 bis 8. Ein Paket ist also eher „ein paar Lieblingsrezepte“ als ein Buch; mehr geht als Sicherung.
-- **Fürs Mixarium:** dasselbe Fenster, angepasst (Getränke). Die APK braucht keinen neuen intent-filter: das Schema `…://teilen` ist schon angemeldet,
-  nur der Parameter heißt `paket` statt `share`.
-- Proben: `test/kern-qr.test.js` (+5), `tests/smoke_neu_paket_qr.mjs` 21 grün. Gegenprobe in einer Wegwerf-Kopie: 8 Sabotagen, 8 gefangen, 0 aus falschem Grund.
-- ⚠ Diesen Brief habe ich geschrieben, **ohne** `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` lesen zu können: der Zugriff auf das Mixarium-Repo
-  war in dieser Sitzung nicht freigegeben. ⚠ Am Gerät nicht gemessen; ein Code nahe Version 40 ist am Bildschirm eng (≈1,6 px je Modul bei 300 px).

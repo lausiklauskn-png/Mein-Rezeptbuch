@@ -14,12 +14,14 @@
 //    DELETE). Der gewählte Ordner steht in tresor-ordner.json im Datenordner; die Wahl beginnt in Dokumente\Tresor (wird angelegt). Gelesen und
 //    geschrieben wird NUR darin (pfad.cjs tresorPfad: keine „..“, keine Verknüpfung nach draußen). Auch das ist keine Brücke: die Seite
 //    spricht nur mit ihrer eigenen Adresse, und nur sie kann das (fremde Seiten öffnet der Browser des Rechners).
+//    Bons (Klaus 07.12.2026, „Quanto costa?“): liste mit ?endungen=pdf,txt, datei liest auch .pdf/.txt (schreiben und löschen bleiben .json),
+//    verschiebe (POST ?von=&nach=) legt einen Bon nach Bons/erledigt – beide Pfade durch tresorPfad, gleiche Endung, Ziel nicht schon da.
 // Nicht gemessen: diese Datei ist geschrieben, aber noch nie unter Windows gelaufen (siehe docs/BAU_APK_WINDOWS.md).
 'use strict';
 const { app, BrowserWindow, Menu, dialog, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { aufloesen, kopf, dateiAusArgv, eingangLesen, tresorPfad, tresorListe, tresorSchreiben, TRESOR_MAX } = require('./pfad.cjs');
+const { aufloesen, kopf, dateiAusArgv, eingangLesen, tresorPfad, tresorListe, tresorSchreiben, tresorVerschieben, tresorEndungen, TRESOR_MAX } = require('./pfad.cjs');
 
 const SCHEMA = 'app', HOST = 'paket', START = `${SCHEMA}://${HOST}/index.html`;
 const WWW = path.join(__dirname, 'www');
@@ -53,12 +55,19 @@ async function tresorAnfrage(anfrage, u) {
     return json({ ort: path.basename(o) });
   }
   const w = tresorWurzel(); if (!w) return nein(409, 'kein Ordner gewählt');
+  if (art === 'verschiebe' && m === 'POST') {   /* Bons → Bons/erledigt (Klaus 07.12.2026, „Quanto costa?“) */
+    const von = tresorPfad(w, u.searchParams.get('von')), nach = tresorPfad(w, u.searchParams.get('nach'));
+    const grund = von && nach ? tresorVerschieben(von, nach) : 'Pfad abgelehnt';
+    return grund ? nein(grund === 'nicht da' ? 404 : 400, grund) : json({ ok: true });
+  }
   const ziel = tresorPfad(w, u.searchParams.get('pfad'));
   if (!ziel) return nein(400, 'Pfad abgelehnt');
-  if (art === 'liste' && m === 'GET') return json({ dateien: tresorListe(ziel) });
+  if (art === 'liste' && m === 'GET') return json({ dateien: tresorListe(ziel, tresorEndungen(u.searchParams.get('endungen'))) });
   if (art !== 'datei') return nein(404);
-  if (!/\.json$/i.test(ziel)) return nein(400, 'nur .json');
-  if (m === 'GET') { try { const st = fs.statSync(ziel); if (!st.isFile() || st.size > TRESOR_MAX) return nein(413); return new Response(fs.readFileSync(ziel), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } }); } catch { return nein(404); } }
+  /* lesen: .json, und die Bons als .pdf/.txt; schreiben und löschen weiter NUR .json */
+  const lesbar = /\.(json|pdf|txt)$/i.test(ziel);
+  if (!lesbar || (m !== 'GET' && !/\.json$/i.test(ziel))) return nein(400, 'nur .json');
+  if (m === 'GET') { try { const st = fs.statSync(ziel); if (!st.isFile() || st.size > TRESOR_MAX) return nein(413); const typ = /\.pdf$/i.test(ziel) ? 'application/pdf' : /\.txt$/i.test(ziel) ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8'; return new Response(fs.readFileSync(ziel), { status: 200, headers: { 'content-type': typ, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }); } catch { return nein(404); } }
   if (m === 'PUT') { try { const text = await anfrage.text(); if (Buffer.byteLength(text) > TRESOR_MAX) return nein(413); tresorSchreiben(ziel, text); return json({ ok: true }); } catch (f) { return nein(500, String(f.message || f)); } }
   if (m === 'DELETE') { try { fs.unlinkSync(ziel); return json({ geloescht: true }); } catch { return nein(404); } }
   return nein(405);
