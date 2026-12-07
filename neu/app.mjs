@@ -45,11 +45,11 @@ import { dateiPruefen, pruefHtml, kiAnweisungen } from '../kern/pruefung/datei.m
 import { webAdresse, holeSeite, ausEingefuegtem, ohneKi, fuerKi, mitKi, holeBild } from '../kern/import/web.mjs';
 import { naehrwerte, naehrwerteAnRezept, naehrwertZeilen, rechtschreibung, rechtschreibungAnwenden, uebersetze, uebersetzungAnRezept, uebersetzungPasst, uebersetzeMit, rateSprache, alsUebersetzung, alsHauptfassung, SPRACH_CODES, kostenSchaetzung, wasGehtHinaus as helferHinaus } from '../kern/ki/helfer.mjs';
 import { druckRezept, drucke, druckMenuekarte } from '../kern/ausgabe/druck.mjs';
-import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink } from '../kern/teilen/qr.mjs';
+import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink, paketPruefen, ausPaketLink, istPaketLink, PAKET_MAX_REZEPTE } from '../kern/teilen/qr.mjs';
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.25.0';
+const FASSUNG = '0.26.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -573,8 +573,41 @@ async function qrFenster() {
   if (!basis) { melde(L('Für diese Ausgabe ist keine öffentliche Adresse eingetragen', 'No public address is set for this edition')); return; }
   let link = ''; try { link = await teilLink(zeig(r), basis); } catch { link = ''; }
   if (!link || !passtInQr(link, 'L')) { melde(L('Dieses Rezept ist zu lang für einen QR-Code', 'This recipe is too long for a QR code')); return; }
-  s.teil = link;
+  s.teil = link; s.teilTitel = zeig(r).name;
   fenster(`<h2 class="imp-kopf">${ic('qr')}<span>${esc(zeig(r).name)}</span></h2><div class="qr-bild" id="qr-bild" title="${L('Mit der Kamera eines anderen Geräts scannen: das Rezept öffnet sich dort im Rezeptbuch. Ohne Bild.', 'Scan with the camera of another device: the recipe opens there in the recipe book. Without picture.')}">${qrSvg(link, { stufe: 'L', groesse: 300, titel: zeig(r).name, sprache: spr() })}</div>
+   <div class="reihe">${navigator.share ? `<button class="knopf akz gross" data-a="qr-teilen">${ic('teilen')}${L('Link teilen', 'Share link')}</button>` : ''}<button class="knopf gross" data-a="qr-kopieren">${ic('kopieren')}${L('Link kopieren', 'Copy link')}</button></div>`);
+}
+
+/* ---------- Mehrere Rezepte in einem QR-Code (Klaus 07.12.2026, „#paket=“). Ohne Bilder, wie beim einzelnen Rezept. Ein Code fasst
+   höchstens 2953 Bytes (Version 40, Stufe L); was nicht passt, wird nicht gekürzt: das Fenster sagt es und zeigt keinen Code. ---------- */
+const PQ = { wahl: new Set(), lauf: 0, stand: null };
+const pqBasis = () => teilBasis(ausgabe.teilen?.webAdresse, { paket: imPaket() });
+function paketQrFenster() {
+  if (!pqBasis()) { melde(L('Für diese Ausgabe ist keine öffentliche Adresse eingetragen', 'No public address is set for this edition')); return; }
+  const alle = Z.rezepte.filter(istInhalt), kats = alleKategorien(Z.rezepte, Z.kategorien), katVon = new Map(kats.map((c) => [c.id, c]));
+  const vorwahl = s.kat && s.kat !== 'alle' && !s.kat.startsWith('ordner:') ? alle.filter((r) => katVonRezept(r) === s.kat) : [];
+  PQ.wahl = new Set(vorwahl.map((r) => r.uid)); PQ.stand = null;
+  const reihe = kats.flatMap((c) => alle.filter((r) => katVonRezept(r) === c.id));
+  fenster(`<h2 class="imp-kopf">${ic('qr')}<span>${L('Mehrere Rezepte per QR-Code', 'Several recipes by QR code')}</span></h2>
+   <p class="ftext">${L('Ohne Bilder. Ein Code fasst je nach Länge etwa 4 bis 8 Rezepte; mehr geht als Sicherung.', 'Without pictures. Depending on length, one code holds about 4 to 8 recipes; for more, use a backup.')}</p>
+   <div class="liste pq-liste" id="pq-liste">${reihe.map((r) => `<label class="zeile pq-zeile"><input type="checkbox" class="pq-wahl" value="${esc(r.uid)}"${PQ.wahl.has(r.uid) ? ' checked' : ''}><span>${esc(zeig(r).name)}<small>${katVon.has(katVonRezept(r)) ? esc(katName(katVon.get(katVonRezept(r)))) : ''}</small></span></label>`).join('')}</div>
+   <p class="ftext pq-stand" id="pq-stand" role="status"></p>
+   <div class="reihe"><button class="knopf akz gross" data-a="pq-zeigen" id="pq-zeigen" disabled>${ic('qr')}${L('QR-Code zeigen', 'Show QR code')}</button></div>`);
+  pqPruefen();
+}
+async function pqPruefen() {
+  const lauf = ++PQ.lauf, rz = Z.rezepte.filter((r) => PQ.wahl.has(r.uid)).map(zeig), ort = $('pq-stand'), k = $('pq-zeigen'); if (!ort) return;
+  if (!rz.length) { PQ.stand = null; ort.textContent = L('Bitte Rezepte ankreuzen.', 'Please tick some recipes.'); ort.dataset.passt = ''; if (k) k.disabled = true; return; }
+  const p = rz.length > PAKET_MAX_REZEPTE ? { passt: false, bytes: 0, max: 0, link: '' } : await paketPruefen(rz, pqBasis(), { stufe: 'L' }); if (lauf !== PQ.lauf || !$('pq-stand')) return;
+  PQ.stand = p; ort.dataset.passt = p.passt ? 'ja' : 'nein'; if (k) k.disabled = !p.passt;
+  ort.textContent = p.passt ? fuelle(L('{0} Rezepte · {1} % eines QR-Codes', '{0} recipes · {1} % of a QR code'), rz.length, Math.max(1, Math.round(p.bytes / p.max * 100)))
+    : fuelle(L('{0} Rezepte passen nicht in einen QR-Code ({1} % zu viel). Bitte weniger ankreuzen oder als Sicherung teilen.', '{0} recipes do not fit into a QR code ({1} % too much). Please tick fewer or share a backup.'), rz.length, p.max ? Math.max(1, Math.round((p.bytes - p.max) / p.max * 100)) : 100);
+}
+async function pqZeigen() {
+  await pqPruefen(); const p = PQ.stand;
+  if (!p || !p.passt) { melde(L('Das passt nicht in einen QR-Code', 'This does not fit into a QR code')); return; }
+  const n = PQ.wahl.size; s.teil = p.link; s.teilTitel = fuelle(L('{0} Rezepte', '{0} recipes'), n);
+  fenster(`<h2 class="imp-kopf">${ic('qr')}<span>${esc(s.teilTitel)}</span></h2><div class="qr-bild" id="qr-bild" data-paket="${n}" title="${L('Mit der Kamera eines anderen Geräts scannen: die Rezepte öffnen sich dort im Rezeptbuch. Ohne Bilder.', 'Scan with the camera of another device: the recipes open there in the recipe book. Without pictures.')}">${qrSvg(p.link, { stufe: 'L', groesse: 300, titel: s.teilTitel, sprache: spr() })}</div>
    <div class="reihe">${navigator.share ? `<button class="knopf akz gross" data-a="qr-teilen">${ic('teilen')}${L('Link teilen', 'Share link')}</button>` : ''}<button class="knopf gross" data-a="qr-kopieren">${ic('kopieren')}${L('Link kopieren', 'Copy link')}</button></div>`);
 }
 
@@ -584,15 +617,31 @@ async function qrFenster() {
 let empfang = null;
 const empfangKat = (r) => (alleKategorien(Z.rezepte, Z.kategorien).some((c) => c.id === r.cat) ? r.cat : '');
 async function empfangen(adresse, { leer = false, keineApp = false } = {}) {
+  if (istPaketLink(adresse)) return empfangenPaket(adresse, { leer, keineApp });
   let r = null; try { r = await ausTeilLink(adresse); } catch { r = null; }
   if (!r || !r.name) { melde(L('Der geteilte Link ließ sich nicht lesen', 'The shared link could not be read')); if (leer) await empfangLeerStart(); return; }
   empfang = { r, leer }; empfangGesehen.add(adresse);
-  const i = adresse.indexOf('#share='), schema = ausgabe.teilen?.schema;
-  const app = !imPaket() && !keineApp && schema && i > 0 && /Android/i.test(navigator.userAgent) ? appLink(adresse, schema, adresse.slice(0, i).split('?')[0] + '?keine-app' + adresse.slice(i)) : '';
+  const app = empfangAppLink(adresse, '#share=', keineApp);
   fenster(`<h2 class="imp-kopf">${ic('teilen')}<span>${L('Rezept empfangen', 'Recipe received')}</span></h2><div id="empfang"><p class="empf-name"><b>${esc(r.name)}</b></p>
    <p class="empf-umfang">${fuelle(L('{0} Zutaten · {1} Schritte', '{0} ingredients · {1} steps'), r.ings.length, r.steps.length)}</p>
    ${keineApp && !imPaket() ? `<p class="empf-hinweis" id="empf-keine-app">${L('Die App ist auf diesem Gerät nicht installiert. Du kannst das Rezept hier im Browser übernehmen.', 'The app is not installed on this device. You can keep the recipe here in the browser.')}</p>` : ''}
    <div class="reihe"><button class="knopf akz gross" data-a="empf-ja">${ic('haken')}${L('Ins Buch übernehmen', 'Add to my book')}</button><button class="knopf gross" data-a="empf-ansehen">${L('Erst ansehen', 'Look first')}</button><button class="knopf" data-a="empf-nein">${L('Nein, danke', 'No, thanks')}</button></div>
+   ${app ? `<div class="reihe"><a class="knopf" id="empf-app" href="${esc(app)}">${L('In meiner App öffnen', 'Open in my app')}</a></div>` : ''}</div>`, true);
+}
+function empfangAppLink(adresse, marke, keineApp) {
+  const i = adresse.indexOf(marke), schema = ausgabe.teilen?.schema;
+  return !imPaket() && !keineApp && schema && i > 0 && /Android/i.test(navigator.userAgent) ? appLink(adresse, schema, adresse.slice(0, i).split('?')[0] + '?keine-app' + adresse.slice(i)) : '';
+}
+/* Ein ganzes Paket kommt an: dasselbe Fenster, eine Liste der Namen, „Alle übernehmen“. „Erst ansehen“ gibt es nur beim einzelnen Rezept. */
+async function empfangenPaket(adresse, { leer = false, keineApp = false } = {}) {
+  let pk = null; try { pk = await ausPaketLink(adresse); } catch { pk = null; }
+  if (!pk) { melde(L('Der geteilte Link ließ sich nicht lesen', 'The shared link could not be read')); if (leer) await empfangLeerStart(); return; }
+  empfang = { rs: pk.rezepte, leer }; empfangGesehen.add(adresse);
+  const app = empfangAppLink(adresse, '#paket=', keineApp);
+  fenster(`<h2 class="imp-kopf">${ic('teilen')}<span>${fuelle(L('{0} Rezepte empfangen', '{0} recipes received'), pk.rezepte.length)}</span></h2><div id="empfang" data-paket="${pk.rezepte.length}">
+   <ul class="empf-liste">${pk.rezepte.map((r) => `<li>${esc(r.name)}</li>`).join('')}</ul>
+   ${keineApp && !imPaket() ? `<p class="empf-hinweis" id="empf-keine-app">${L('Die App ist auf diesem Gerät nicht installiert. Du kannst die Rezepte hier im Browser übernehmen.', 'The app is not installed on this device. You can keep the recipes here in the browser.')}</p>` : ''}
+   <div class="reihe"><button class="knopf akz gross" data-a="empf-ja">${ic('haken')}${L('Alle ins Buch übernehmen', 'Add all to my book')}</button><button class="knopf" data-a="empf-nein">${L('Nein, danke', 'No, thanks')}</button></div>
    ${app ? `<div class="reihe"><a class="knopf" id="empf-app" href="${esc(app)}">${L('In meiner App öffnen', 'Open in my app')}</a></div>` : ''}</div>`, true);
 }
 async function appStartLink() { try { const a = globalThis.Capacitor?.Plugins?.App; return a?.getLaunchUrl ? teilLinkIn((await a.getLaunchUrl())?.url) : ''; } catch { return ''; } }
@@ -602,11 +651,11 @@ function appLinksHoeren() { try { globalThis.Capacitor?.Plugins?.App?.addListene
 async function empfangLeerStart() { await startRezepte(); ergaenze(); sichern(); bilderNachladenPlanen(); zeichne(true); }   /* abgelehnt auf einem leeren Gerät: wie ein gewöhnlicher erster Start */
 function empfangUebernehmen() {
   const e = empfang; empfang = null; fensterZu(); if (!e) return;
-  const jetzt = new Date().toISOString(), neu = normalisiere({ ...e.r, cat: empfangKat(e.r), id: naechsteId(), uid: neueUid(), created: jetzt, modified: jetzt });
-  einfuegen({ fassung: 11, rezepte: [neu], menu: [], ordner: [], kategorien: leereKategorien(), einkauf: null, plan: null, planPortionen: {}, notizen: null });
+  const jetzt = new Date().toISOString(), id0 = naechsteId(), neu = (e.rs || [e.r]).map((r, i) => normalisiere({ ...r, cat: empfangKat(r), id: id0 + i, uid: neueUid(), created: jetzt, modified: jetzt }));
+  einfuegen({ fassung: 11, rezepte: neu, menu: [], ordner: [], kategorien: leereKategorien(), einkauf: null, plan: null, planPortionen: {}, notizen: null });
 }
 function empfangAnsehen() {
-  const e = empfang; empfang = null; fensterZu(); if (!e) return; const r = e.r;
+  const e = empfang; if (!e?.r) return; empfang = null; fensterZu(); const r = e.r;
   s.form = { ...formAus(null), name: r.name, cat: empfangKat(r), servings: r.servings || 4, prepTime: r.prepTime ?? '', ings: (r.ings || []).map(zutatZeile).join('\n'), steps: (r.steps || []).map((x) => x.txt).join('\n\n'), flavors: r.flavors || [] };
   geh('form'); melde(L('Geteiltes Rezept. Bitte prüfen und speichern.', 'Shared recipe. Please check and save.'));
 }
@@ -1238,7 +1287,7 @@ function werkstattHtml() {
   const n = Z.rezepte.filter(istInhalt).length, b = Z.rezepte.filter((r) => r.beispiel).length, bilder = Z.rezepte.filter((r) => istInhalt(r) && r.img).length;
   const themen = [
     ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. AI keys never go into a backup.'),
-      zeile('sichern', 'laden', L('Sicherung als Datei', 'Backup as a file')) + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
+      zeile('sichern', 'laden', L('Sicherung als Datei', 'Backup as a file')) + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('qr-paket', 'qr', L('Mehrere Rezepte per QR-Code', 'Several recipes by QR code'), L('ohne Bilder, etwa 4 bis 8 je Code', 'without pictures, about 4 to 8 per code')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
     ['ki', 'funken', WF.violett, L('KI-Schlüssel', 'AI keys'), L('KI läuft nur mit deinem eigenen Schlüssel und nur, wenn du es auslöst. Anthropic (Claude) liest Fotos und Webseiten, OpenAI malt Bilder, Mistral liest Text (EU). Ein Schlüssel bleibt in diesem Gerät und kommt in keine Sicherung; die Kosten rechnet der Anbieter direkt mit dir ab.', 'AI runs only with your own key and only when you start it. Anthropic (Claude) reads photos and web pages, OpenAI draws pictures, Mistral reads text (EU). A key stays on this device and is in no backup; the provider bills you directly.'),
       `<div id="schl-liste">${Object.keys(ANBIETER).map((a) => zeile('schluessel', 'schluessel', ANBIETER[a].name, SK[a] ? L('gespeichert', 'saved') : L('noch keiner', 'none yet'), `data-anbieter="${a}"`)).join('')}</div>` + kiZeile('alle-uebersetzen', 'welt', L('Alle übersetzen', 'Translate all'), helferHinaus('uebersetzung', Z.rezepte.find(istInhalt) || { name: '–' }, spr()))],
     ['ordnung', 'karte', WF.gelb, L('Ordnung', 'Order'), '',
@@ -1761,7 +1810,9 @@ const A = {
   'empf-ansehen': () => empfangAnsehen(),
   'empf-nein': async () => { const e = empfang; empfang = null; fensterZu(); if (e?.leer) await empfangLeerStart(); },
   'qr-kopieren': () => { navigator.clipboard?.writeText(s.teil || '').then(() => melde(L('Link kopiert', 'Link copied')), () => melde(L('Kopieren ging nicht', 'Copying failed'))); },
-  'qr-teilen': () => { navigator.share?.({ title: zeig(rezept(s.uid))?.name || '', url: s.teil }).catch(() => {}); },
+  'qr-teilen': () => { navigator.share?.({ title: s.teilTitel || '', url: s.teil }).catch(() => {}); },
+  'qr-paket': () => paketQrFenster(),
+  'pq-zeigen': () => pqZeigen(),
   einheiten: () => { const f = ['', 'us', 'metrisch']; E.einheiten = f[(f.indexOf(E.einheiten || '') + 1) % f.length]; sichern(); zeichne(); if (document.getElementById('rmenue')) rezeptMenue(); },
   naehrwerte: () => kiAmRezept('naehrwerte'),
   rechtschreibung: () => kiAmRezept('rechtschreibung'),
@@ -1954,7 +2005,7 @@ const gzLos = () => { if (!gz) return; const g = gz; gz = null; clearTimeout(g.u
     sichern(); }
   zeichne(); };
 document.addEventListener('pointerup', gzLos); document.addEventListener('pointercancel', gzLos);
-document.addEventListener('change', (ev) => { const evf = ev.target.closest?.('.ev-datum, .ev-gaeste'); if (evf) { evFeld(evf); return; } const o = ev.target.closest?.('.ord-name'); if (o) { Z.ordner = ordUmbenennen(Z.ordner, o.dataset.oid, o.value); sichern(); return; } const f = ev.target.closest?.('.kat-name'); if (!f) return; katNameSetzen(f.dataset.kid, f.value);
+document.addEventListener('change', (ev) => { if (ev.target.classList?.contains('pq-wahl')) { if (ev.target.checked) PQ.wahl.add(ev.target.value); else PQ.wahl.delete(ev.target.value); pqPruefen(); return; } const evf = ev.target.closest?.('.ev-datum, .ev-gaeste'); if (evf) { evFeld(evf); return; } const o = ev.target.closest?.('.ord-name'); if (o) { Z.ordner = ordUmbenennen(Z.ordner, o.dataset.oid, o.value); sichern(); return; } const f = ev.target.closest?.('.kat-name'); if (!f) return; katNameSetzen(f.dataset.kid, f.value);
   sichern(); });
 document.addEventListener('input', (ev) => { if (ev.target.id === 'schriftregler') { E.schrift = schriftSetzen(document.documentElement, ev.target.value); $('schriftzahl').textContent = E.schrift + ' %'; sichern(); return; } if (ev.target.id === 'zs-zoom' && zs) { zs.z = +ev.target.value / 100; zsZeigen(); } });
 document.addEventListener('input', (ev) => {
@@ -2006,7 +2057,7 @@ async function start() {
   const weiter = weiterNachStart({ schluessel: WEITER_SCHLUESSEL });   /* die App ging bei der Mikrofon-Erlaubnis zu: dort weitermachen */
   if (weiter) { SR.weiter(weiter); if (weiter.wo === 'testfeld') { s.ansicht = 'werkstatt'; s.werkAuf.add('spracherkennung'); } setTimeout(() => melde(L('Das Mikrofon ist erlaubt. Bitte noch einmal tippen.', 'The microphone is allowed. Please tap again.')), 600); }
   const suche = new URLSearchParams(location.search);
-  const teilAdresse = /^#share=/.test(location.hash) ? location.href : (['url', 'text', 'title'].map((k) => teilLinkIn(suche.get(k))).find(Boolean) || await appStartLink());   /* QR-Code, „Teilen“ an die App, Start der APK über ihr Schema */
+  const teilAdresse = /^#(?:share|paket)=/.test(location.hash) ? location.href : (['url', 'text', 'title'].map((k) => teilLinkIn(suche.get(k))).find(Boolean) || await appStartLink());   /* QR-Code, „Teilen“ an die App, Start der APK über ihr Schema */
   let leerFuerTeil = false;
   const da = await lager.lies().catch(() => null);
   try { localStorage.setItem('rb-neu-da', '1'); } catch { /* ohne localStorage holt index.html die Startrezepte eben jedes Mal vorab */ }

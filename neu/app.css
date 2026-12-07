@@ -1245,6 +1245,14 @@ img.vorschau{filter:blur(6px)}   /* Vorschaubild der Startrezepte, bis das schar
 /* Geteiltes Rezept empfangen (Klaus 07.12.2026) */
 .fenster p.empf-name{color:var(--ink);font-size:18px;margin:4px 0 2px}
 .fenster p.empf-hinweis{color:var(--ink);background:var(--fl2);border-radius:10px;padding:8px 10px}
+/* Mehrere Rezepte per QR-Code (Klaus 07.12.2026) */
+.pq-liste{max-height:min(46vh,380px);overflow-y:auto;margin:8px 0}
+.pq-zeile{cursor:pointer}
+.pq-zeile input{width:22px;height:22px;flex:none;accent-color:var(--akz,currentColor)}
+.fenster p.pq-stand{color:var(--ink);font-weight:600}
+.fenster p.pq-stand[data-passt="nein"]{color:#a43030}
+:root[data-hell="dunkel"] .fenster p.pq-stand[data-passt="nein"]{color:#ff9d9d}
+.empf-liste{max-height:40vh;overflow-y:auto;margin:6px 0 10px;padding-left:20px;color:var(--ink)}
 #empfang .reihe+.reihe{margin-top:8px}
 /* Erste Schritte (Klaus 07.12.2026): eine Leiste oben auf dem Start, wegklickbar, zurück über Einstellungen → Rezepte holen */
 .erste{border:1px solid var(--line);border-radius:14px;background:var(--fl);padding:10px 12px 12px;margin:4px 0 12px;box-shadow:var(--schatten)}
