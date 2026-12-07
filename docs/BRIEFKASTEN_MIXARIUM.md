@@ -14,6 +14,32 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde S · 07.12.2026 · Kern 0.38.0, PWA 0.23.0 (Rezept per QR-Code teilen und empfangen)
+
+- **Befund (Klaus' Test mit der APK):** Im QR-Code stand `https://localhost/…`, weil die APK `location.origin` = `https://localhost` hat.
+  Das andere Handy öffnete damit sich selbst, und „nichts passierte“. Das trifft das Mixarium genauso (`qrFenster` dort nimmt auch die eigene Seite).
+- **Kern 0.38.0, `kern/teilen/qr.mjs`:**
+  - `teilBasis(webAdresse, {paket})`: im Browser die eigene Seite, im Paket die öffentliche https-Adresse aus `ausgabe.teilen.webAdresse`.
+  - `teilLinkIn(text)`: findet einen Teil-Link in geteiltem Text, z. B. aus WhatsApp. Bisher hat share_target ihn als Webseite importiert.
+  - `appLink(link, schema, rueckfall)`: Intent-Link für Android ohne package.
+  - `ausTeilLink` liest auch `<schema>://teilen?share=…`.
+- **Ausgabe:** `"teilen": {"webAdresse": …, "schema": …}`. Im Mixarium ist das schon eingetragen (`meinmixarium`, mixarium-voll und -store).
+- **`paket/android/nachbessern.mjs` Schritt 8:** ein intent-filter für `<schema>://teilen` (Schema aus der Ausgabe; ohne Schema kein Filter,
+  ein ungültiges bricht ab, bevor etwas geschrieben wird). **Bitte byte-gleich übernehmen**, Probe `test/paket-android-teilen.test.js`.
+- **Empfangsfenster statt Formular** (`neu/app.mjs`, `empfangen`):
+  - Das Fenster nennt Name, Zutaten und Schritte und hat die Knöpfe „Ins Buch übernehmen“, „Erst ansehen“ und „Nein, danke“.
+  - Ein Tipp daneben schließt es **nicht** (`fenster(html, true)`). In der alten App ging ein Rezept so verloren.
+  - Ein **leeres Gerät beginnt nur mit dem geteilten Rezept** (Klaus' Wunsch). Bei „Nein, danke“ folgt der gewöhnliche Start.
+  - Im Android-Browser gibt es dazu „In meiner App öffnen“. Fehlt die App, kommt Chrome mit `?keine-app` und einem Hinweis zurück.
+  - Die APK liest ihre Start-Adresse über `@capacitor/app` (`getLaunchUrl`, `appUrlOpen`).
+- Proben:
+  - `tests/smoke_neu_teilen.mjs` 18 grün; Gegenproben 4 Sabotagen, alle rot.
+  - `smoke_neu_menue` geht jetzt über „Erst ansehen“.
+  - `npm test` 470 grün.
+- ⚠ Am Gerät nicht gemessen, Gradle nicht gelaufen. Das Schema öffnet die App nur, wenn sie nach diesem Stand neu gebaut ist.
+- **Nächste Schritte für beide Apps:** Sicherung in der APK (speichern und teilen, Dateiwahl ohne MIME-Filter), Leiste „Erste Schritte“
+  mit „🎁 Rezepte holen“, Mixarium-Start mit den 13 Rezepten mit Bildern.
+
 ## Runde R · 01.12.2026 · Kern 0.36.0, PWA 0.22.0 (Gegenstück zu Mixarium vor59: Ablage, Testfeld mit zwei Knöpfen)
 
 - **Übernommen aus Mixarium (Runde 9 und vor53–vor59, am Tab S6 bestätigt):** `neu/spracherkennung.mjs` nach Mixariums Fassung,
@@ -26,19 +52,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   denselben.“ (nur solange keine Ablage gewählt ist; Übersetzungen in allen sechs Tabellen). Bitte wortgleich übernehmen.
 - **Nicht übernommen:** `meldeLeise` – `melde()` zeichnet hier nur die Meldezeile, nicht die Seite.
 - Proben: `tests/smoke_neu_modellablage.mjs` 53 grün (echtes Whisper Klein aus gestelltem Ordner), Gegenprobe von Hand 3 Fälle je rot.
-
-## Runde Q · 30.11.2026 · Kern 0.35.0, PWA 0.21.0 (Spracherkennung auf dem Gerät mit Whisper)
-
-- **Neu im Kern:** `oberflaeche/spracherkennung.mjs`. Stufen Klein/Mittel/Groß (Whisper base/small/large-v3-turbo, int8) mit festem
-  Stand und SHA-256 je großer Datei (77/249/1085 MB, aus der Dateiliste, gegen die geladenen Dateien nachgerechnet). Prüfung auf Stille
-  (gemessen: auf Stille erfindet Whisper Sätze), Umrechnung auf 16 kHz, Trefferquote, Probesätze je Sprache für `kueche` **und `bar`**
-  (das Mixarium nimmt `art: 'bar'`). `geraetErkennung()` hat die Schnittstelle der Browser-Erkennung und steckt als `Erkennung` in
-  `diktat.mjs`. Der Pin gilt auch für die kleinen Dateien, weil die Fassung in der Adresse steht (transformers.js 4.3.2 reichte
-  `revision` nicht an `config.json` weiter, gemessen). Probe `test/kern-spracherkennung.test.js`, Browser `tests/smoke_spracherkennung.mjs`.
-- **App:** `neu/spracherkennung.mjs` (Gruppe „Spracherkennung“ in den Einstellungen, Testfeld mit Sprachwahl, Wahl fürs Diktat), in
-  `app.mjs` nur eingesteckt (`SR`). Probe `tests/smoke_neu_spracherkennung.mjs` (27 grün, mit echtem Whisper).
-- ⚠ **Drei Wörter waren in den Tabellen schon anders belegt:** „Laden“ (= Geschäft), „Weg“, „Treffer“. Der Knopf heißt deshalb
-  „Herunterladen“, die Spalten „Erkennung“ und „Trefferquote“. Das gilt im Mixarium genauso.
-- **Android:** `paket/android/nachbessern.mjs` setzt RECORD_AUDIO und MODIFY_AUDIO_SETTINGS. Ohne sie gibt es in der APK kein Mikrofon.
-- **Ins Mixarium:** Kern 0.35.0 per Pin, `neu/spracherkennung.mjs` mit `art: 'bar'`, Einhängen wie im Rezeptbuch, dieselbe Android-Zeile.
-  Die Gruppe braucht `min-width:0` (sonst läuft die Seite am Handy quer, gemessen 56 px).

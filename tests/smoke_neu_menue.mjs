@@ -50,14 +50,17 @@ try {
   const druck = await p.evaluate(() => { const f = document.querySelector('iframe[data-kern-druck]'); return f ? { html: f.srcdoc, sicht: getComputedStyle(f).visibility, sandbox: f.getAttribute('sandbox') } : null; });
   ok(druck && druck.html.includes('Kartofelsuppe') && druck.html.includes('Brühe') && druck.sicht === 'hidden' && !/allow-scripts/.test(druck.sandbox) && k.pages().length === seitenVor && await p.locator('.fenster').count() === 0, 'gedruckt wird das Rezept aus einem unsichtbaren Rahmen ohne Skripte; kein neues Fenster, das Menü ist zu');
 
-  console.log('4 · Teilen per QR-Code; der Link öffnet das Rezept im Formular');
+  console.log('4 · Teilen per QR-Code; der Link öffnet das Empfangsfenster, „Erst ansehen“ das Formular');
   await menue(p); await p.click('#rmenue [data-a=qr]'); await p.waitForSelector('#qr-bild svg');
   ok(await p.locator('.fenster p').count() === 0 && (await hinweis(p, '#qr-bild')).includes('Kamera'), 'das Fenster zeigt den Code und Knöpfe, kein Erklärtext (der Hinweis sagt, was man damit tut)');
   await p.click('[data-a=qr-kopieren]'); const link = await p.evaluate(() => navigator.clipboard.readText());
   ok(link.startsWith(ORT + '#share=') && link.length < 2900, '„Link kopieren“ legt den Link in die Zwischenablage; er beginnt mit der Adresse der App', link.slice(0, 70) + '… ' + link.length);
   await k.close();
-  { const { p: q, k: k2 } = await seite(link); const formDa = await q.waitForSelector('[data-form=rezept]', { timeout: 15000 }).then(() => true, () => false);
-    ok(formDa, 'der geteilte Link wird beim Start gelesen: das Formular steht da');
+  { const { p: q, k: k2 } = await seite(link); const empf = await q.waitForSelector('#empfang', { timeout: 15000 }).then(() => true, () => false);
+    ok(empf, 'der geteilte Link wird beim Start gelesen: das Empfangsfenster steht da');
+    if (empf) await q.click('[data-a=empf-ansehen]');
+    const formDa = await q.waitForSelector('[data-form=rezept]', { timeout: 15000 }).then(() => true, () => false);
+    ok(formDa, '„Erst ansehen“ öffnet das Formular');
     if (formDa) {
     ok(await q.inputValue('[name=name]') === 'Kartofelsuppe' && (await q.inputValue('[name=ings]')).split('\n').length === 3 && (await q.inputValue('[name=ings]')).startsWith('500 g Kartofeln') && (await q.inputValue('[name=steps]')).split('\n\n').length === 2, 'der geteilte Link öffnet das Rezept im Formular, zum Prüfen vor dem Speichern');
     ok(await q.evaluate(() => location.hash === ''), 'die Adresszeile ist wieder sauber'); } await k2.close(); }

@@ -1850,3 +1850,26 @@ Schritt 7 (Meta-Daten aus `paket/android/update-ziel.json`, REQUEST_INSTALL_PACK
 Job `update-server` in `veroeffentlichen.yml` (nur mit „ja“; ohne Schlüssel übersprungen). **Wartet auf Klaus:** öffentlicher Schlüssel in `update-ziel.json`,
 Server-Ordner `rezeptbuch`, Geheimnisse `UPDATE_SIGNING_KEY`/`UPDATE_UPLOAD_KEY` (Umgebung `android-production`). Bis dahin kein Fähnchen.
 Proben `test/kern-update-fahne.test.js`, `test/paket-android-mikrofon.test.js` (Gegenprobe ohne Anmeldung rot), Browser mit gestellter Brücke. ⚠ Gradle nicht gelaufen, am Gerät ungeprüft.
+
+## 📷 Rezept per QR-Code teilen und empfangen (Klaus 07.12.2026, PWA 0.23.0, Kern 0.38.0)
+
+Klaus' Test mit der APK: Das andere Handy öffnete den Link, ein Fenster ging kurz auf und zu, und nichts passierte.
+**Ursache:** Im Code stand `https://localhost/…`, die Adresse der APK selbst (Capacitor `androidScheme https`, `hostname localhost`).
+- `teilBasis` (Kern `teilen/qr.mjs`): im Paket die öffentliche Adresse aus `ausgabe.teilen.webAdresse`, im Browser die eigene Seite.
+  Fehlt die Adresse, sagt das Fenster es, statt einen toten Code zu zeigen.
+- **Empfangsfenster** (`empfangen`, `#empfang`): Name, Zutaten und Schritte; „Ins Buch übernehmen“ / „Erst ansehen“ / „Nein, danke“.
+  Ein Tipp daneben schließt nicht. **Ein leeres Gerät beginnt nur mit dem geteilten Rezept** (Klaus); „Nein, danke“ gibt den gewöhnlichen Start.
+- Ein Teil-Link im geteilten Text (share_target `?text=`) ist ein Rezept, keine Webseite (`teilLinkIn`).
+- Android: Im Browser steht „In meiner App öffnen“ (`intent://teilen?share=…;scheme=<ausgabe.teilen.schema>`, ohne package). Fehlt die App,
+  kommt Chrome mit `?keine-app` zurück und zeigt einen Hinweis. Die APK trägt dafür einen intent-filter (`nachbessern.mjs` Schritt 8) und liest
+  `getLaunchUrl`/`appUrlOpen`.
+- Proben:
+  - `tests/smoke_neu_teilen.mjs`: 18 grün. Gegenprobe von Hand: localhost 1 ROT, Tipp daneben 2 ROT, Startrezepte 2 ROT, Teilen-Text 1 ROT.
+  - `test/kern-qr.test.js`, `test/paket-android-teilen.test.js` (ohne Schritt 8: 2 ROT).
+  - `npm test` 470 grün, `smoke_neu_menue` 27 grün.
+  - ⚠ `smoke_neu_bedienung` hat 3 ROT, auf main genauso (Knopf im Rezeptbild, Kopfbild-Form).
+- ⚠ **Benannte Grenzen:**
+  - Am Gerät nicht gemessen, Gradle nicht gelaufen.
+  - Eine schon installierte APK kennt das Schema erst nach dem Neubau.
+  - Fehlt die App, gibt es keine stabile Adresse „App holen“.
+  - Ein Code trägt nur ein Rezept; ein Paket per Code (`#paket=`) kommt später.
