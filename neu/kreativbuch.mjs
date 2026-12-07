@@ -26,7 +26,7 @@ import { istPdf, istBild } from '../kern/import/scan.mjs';
 /** app: { L, spr, esc, ic, A, W, SK, Z(), setzeZ(z), E(), lager(), fenster, fensterZu, beiZu(f), melde, sichern, zeichne, zeig(r), istInhalt, katNamen() → Map,
  *         katVon(r), gruppen() → [{ titel, rezepte }], schluesselFenster(a, danach), wahl(titel, html, a, b), stellenHtml(stellen), ausgabe() } */
 export function kreativbuch(app) {
-  const { L, spr, esc, ic, A, W, SK, fenster, fensterZu, melde, sichern } = app;
+  const { L, spr, esc, ic, A, W, SK, fenster, fensterZu, melde, sichern, dateiGeben } = app;
   const $ = (id) => document.getElementById(id);
   /* Teil 2: die Bilder des eigenen Buchs (im Speicher der Seite, bis ein Projekt sie ablegt), das gewählte Bild, das geöffnete Projekt. */
   let bilder = [], gew = -1, projOffen = { id: '', name: '' }, ziehVon = -1, rbZiel = -1;
@@ -175,10 +175,8 @@ export function kreativbuch(app) {
   };
   A['kb-pdf'] = () => { fensterZu(); drucke(kreativPdf(gewaehlt(), buchOpt()), { sprache: spr() }).catch((f) => melde(f.message)); };
   A['kb-html'] = () => {
-    const o = buchOpt(), html = kreativBlaettern(gewaehlt(), o), a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = (o.titel + ' ' + L('Kreativbuch', 'Creative book')).replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html';
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    melde(fuelle(L('Kreativbuch gespeichert · {0}', 'Creative book saved · {0}'), buchGroesseText(buchGroesse(html), spr())));
+    const o = buchOpt(), html = kreativBlaettern(gewaehlt(), o);
+    dateiGeben((o.titel + ' ' + L('Kreativbuch', 'Creative book')).replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html', html, 'text/html', fuelle(L('Kreativbuch gespeichert · {0}', 'Creative book saved · {0}'), buchGroesseText(buchGroesse(html), spr())));
   };
 
   /* ── Aus Bildern: eigene Fotos und PDF-Seiten, im Gerät verkleinert (lange Kante 1600 px fürs Buch, 320 px Vorschau), höchstens 30,
@@ -264,8 +262,8 @@ export function kreativbuch(app) {
   };
   A['eb-pdf'] = () => { fensterZu(); drucke(ebPdf(bilder, ebOpt()), { sprache: spr() }).catch((f) => melde(f.message)); };
   const dateiName = (n, endung) => (n.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'Kreativbuch') + endung;
-  const gibDatei = (inhalt, typ, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([inhalt], { type: typ })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-  A['eb-html'] = () => { const o = ebOpt(), html = ebBlaettern(bilder, o); gibDatei(html, 'text/html', dateiName(o.titel, '.html')); melde(fuelle(L('Kreativbuch gespeichert · {0}', 'Creative book saved · {0}'), buchGroesseText(buchGroesse(html), spr()))); };
+  const gibDatei = (inhalt, typ, name, gut) => dateiGeben(name, inhalt, typ, gut);
+  A['eb-html'] = () => { const o = ebOpt(), html = ebBlaettern(bilder, o); gibDatei(html, 'text/html', dateiName(o.titel, '.html'), fuelle(L('Kreativbuch gespeichert · {0}', 'Creative book saved · {0}'), buchGroesseText(buchGroesse(html), spr()))); };
 
   /* ── Projekte: im Speicher des Geräts (Liste plus je Projekt ein Eintrag, wie der Tresor). Gespeichert wird, was gerade offen ist:
         Auswahl, Stil, eigener Stil, die Texte der Rezepte in der Auswahl (alle Stile) und die eigenen Bilder. Speichern unter dem Namen des
@@ -280,7 +278,7 @@ export function kreativbuch(app) {
      <div class="reihe kbp-neu"><input class="feld" id="kbp-name" maxlength="120" value="${esc(name)}" aria-label="${esc(L('Name des Projekts', 'Name of the project'))}"><button class="knopf akz" data-a="kbp-speichern" title="${esc(L('Auswahl, Stil, Texte und Bilder in diesem Gerät ablegen', 'Keep selection, style, texts and pictures on this device'))}">${ic('haken')}${L('Speichern', 'Save')}</button></div>
      <div class="kbp-liste" id="kbp-liste">${l.map((x) => `<div class="kbp-zeile" data-id="${esc(x.id)}"><button class="kbp-auf" data-a="kbp-oeffnen" data-id="${esc(x.id)}" title="${esc(L('Öffnen', 'Open'))}"><b>${esc(x.name || '–')}</b><small>${esc([datum(x.stand), zahlText(x)].filter(Boolean).join(' · '))}</small></button>
        <button class="rund" data-a="kbp-datei" data-id="${esc(x.id)}" aria-label="${esc(L('Als Datei speichern', 'Save as a file'))}" title="${esc(L('Als Datei speichern', 'Save as a file'))}">${ic('laden')}</button><button class="rund rot" data-a="kbp-weg" data-id="${esc(x.id)}" aria-label="${esc(L('Löschen', 'Delete'))}" title="${esc(L('Löschen', 'Delete'))}">${ic('muell')}</button></div>`).join('')}</div>
-     <input type="file" id="kbp-datei-ein" accept="${EB_ENDUNG},application/json" hidden>
+     <input type="file" id="kbp-datei-ein" hidden>
      <div class="reihe"><button class="knopf" data-a="kbp-laden" title="${esc(L('Eine .kreativbuch-Datei einlesen', 'Read a .kreativbuch file'))}">${ic('datei')}${L('Datei laden', 'Load file')}</button><button class="knopf" data-a="kb-auf">${L('Zurück', 'Back')}</button></div>`);
   }
   const kbpFrisch = async () => { if ($('kbp-liste')) await kbpFenster(); };   /* erst neu zeichnen, dann melden: sonst steht die Meldung vor der Liste */
@@ -308,7 +306,7 @@ export function kreativbuch(app) {
     if (projOffen.id === p.id) projOffen = { id: '', name: '' };
     await kbpFrisch(); melde(fuelle(L('„{0}“ gelöscht', '“{0}” deleted'), p.name), L('Rückgängig', 'Undo'), async () => { await PJ().ablegen(p); kbpFrisch(); });
   };
-  A['kbp-datei'] = async (e) => { const p = await PJ().hol(e.dataset.id); if (!p) return; gibDatei(kbProjektDatei(p), 'application/json', dateiName(p.name, EB_ENDUNG)); melde(L('Als Datei gespeichert', 'Saved as a file')); };
+  A['kbp-datei'] = async (e) => { const p = await PJ().hol(e.dataset.id); if (!p) return; gibDatei(kbProjektDatei(p), 'application/json', dateiName(p.name, EB_ENDUNG), L('Als Datei gespeichert', 'Saved as a file')); };
   A['kbp-laden'] = () => $('kbp-datei-ein')?.click();
   document.addEventListener('change', async (ev) => {
     if (ev.target.id !== 'kbp-datei-ein') return;

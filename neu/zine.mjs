@@ -21,7 +21,7 @@ import { bytesMitAnteil } from '../kern/oberflaeche/warten.mjs';
  *         lager(), istInhalt, gruppen() → [{ titel, rezepte }], katInfo(r) → { id, name, symbol }, bildAusDatei(blob, kante, guete),
  *         frag(text), katalog(), ausgabe(), tresorAuto() } */
 export function zine(app) {
-  const { L, spr, esc, ic, A, W, fenster, fensterZu, melde } = app;
+  const { L, spr, esc, ic, A, W, fenster, fensterZu, melde, dateiGeben } = app;
   const $ = (id) => document.getElementById(id);
   /* Der Stand der Ansicht. Wie in der alten App nur im Speicher der Seite (Format, Extras, Bild): ein neuer Auftrag beginnt bei der Vorgabe. */
   const Zs = { rid: '', bild: 'rezept', eigen: '', format: ZINE_FORMAT_VORGABE, extras: new Set(), text: '', hand: false, trend: false };
@@ -263,10 +263,8 @@ export function zine(app) {
   };
   A['zs-pdf'] = async () => { const bilder = await buchBilder(); drucke(ebPdf(bilder, buchOpt()), { sprache: spr() }).catch((f) => melde(f.message)); };
   A['zs-html'] = async () => {
-    const o = buchOpt(), html = ebBlaettern(await buchBilder(), o), a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = o.titel.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html';
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    melde(fuelle(L('Buch gespeichert · {0}', 'Book saved · {0}'), buchGroesseText(buchGroesse(html), spr())));
+    const o = buchOpt(), html = ebBlaettern(await buchBilder(), o);
+    await dateiGeben(o.titel.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html', html, 'text/html', fuelle(L('Buch gespeichert · {0}', 'Book saved · {0}'), buchGroesseText(buchGroesse(html), spr())));
   };
 
   /* ── Ordnen: Finger lange drücken (400 ms), Maus ziehen. Ein Strich zeigt das Ziel; losgelassen wird die neue Folge gespeichert. ── */

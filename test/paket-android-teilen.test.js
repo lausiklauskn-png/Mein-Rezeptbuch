@@ -30,7 +30,7 @@ test('Schema der Ausgabe: VIEW + BROWSABLE mit meinrezeptbuch://teilen, genau ei
     const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Schema meinrezeptbuch:\/\/teilen/);
     const m = manifest(o);
     assert.equal((m.match(/android:scheme="meinrezeptbuch"/g) || []).length, 1);
-    assert.equal((m.match(/<intent-filter>/g) || []).length, 2, 'Start-Filter bleibt, einer kommt dazu');
+    assert.equal((m.match(/<intent-filter>/g) || []).length, 4, 'Start-Filter bleibt, dazu Schema, Öffnen mit und Teilen');
     assert.match(m, /<data android:scheme="meinrezeptbuch" android:host="teilen" \/>/);
     assert.match(m, /android\.intent\.category\.BROWSABLE/);
     assert.ok(m.indexOf('LAUNCHER') < m.indexOf('meinrezeptbuch') && m.indexOf('meinrezeptbuch') < m.indexOf('</activity>'), 'in der MainActivity, nach dem Start-Filter');
@@ -39,7 +39,7 @@ test('Schema der Ausgabe: VIEW + BROWSABLE mit meinrezeptbuch://teilen, genau ei
 
 test('ohne teilen.schema in der Ausgabe: kein zusätzlicher Filter', () => {
   const o = vorlage(true, null);
-  try { const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.equal((manifest(o).match(/<intent-filter>/g) || []).length, 1); } finally { rmSync(o, { recursive: true, force: true }); }
+  try { const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.equal((manifest(o).match(/<intent-filter>/g) || []).length, 3); assert.doesNotMatch(manifest(o), /android:scheme=/); } finally { rmSync(o, { recursive: true, force: true }); }
 });
 
 test('ungültiges Schema oder fehlender Start-Filter: Abbruch, das Manifest bleibt, wie es war', () => {
@@ -47,4 +47,23 @@ test('ungültiges Schema oder fehlender Start-Filter: Abbruch, das Manifest blei
     const o = vorlage(true, schema, filter);
     try { const vorher = manifest(o), r = lauf(o); assert.notEqual(r.status, 0); assert.match(r.stderr, grund); if (schema !== 'meinrezeptbuch') assert.equal(manifest(o), vorher); } finally { rmSync(o, { recursive: true, force: true }); }
   }
+});
+
+// Schritt 9 (Klaus 07.12.2026, Schritt 3.2): in der APK meldete „Sicherung gespeichert“, obwohl die WebView nichts herunterlädt.
+test('Dateien hinaus und hinein: Plugin AppDatei angemeldet, Öffnen mit und Teilen für application/json, Cache-Ordner teilen/', () => {
+  const o = vorlage();
+  try {
+    const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Dateien \(AppDatei\)/);
+    const java = join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.')), p = readFileSync(join(java, 'AppDateiPlugin.java'), 'utf8');
+    assert.ok(p.startsWith(`package ${ID};`) && !p.includes('{appId}'), 'eigene Kennung eingesetzt');
+    assert.match(p, /@CapacitorPlugin\(name = "AppDatei"\)/);
+    for (const m of ['speichern', 'teilen', 'eingang']) assert.match(p, new RegExp(`public void ${m}\\(PluginCall call\\)`), m);
+    assert.match(p, /ACTION_CREATE_DOCUMENT/); assert.match(p, /triggerWindowJSEvent\("appdateieingang"\)/);
+    assert.equal((readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(AppDateiPlugin\.class\)/g) || []).length, 1);
+    const m = manifest(o);
+    for (const a of ['VIEW', 'SEND']) assert.equal((m.match(new RegExp(`<action android:name="android\\.intent\\.action\\.${a}" />\\s*<category android:name="android\\.intent\\.category\\.DEFAULT" />\\s*<data android:mimeType="application/json" />`, 'g')) || []).length, 1, a);
+    assert.ok(m.lastIndexOf('application/json') < m.indexOf('</activity>'), 'in der MainActivity');
+    const pf = readFileSync(join(o, 'android', 'app', 'src', 'main', 'res', 'xml', 'file_paths.xml'), 'utf8');
+    assert.equal((pf.match(/<cache-path name="teilen" path="teilen\/" \/>/g) || []).length, 1);
+  } finally { rmSync(o, { recursive: true, force: true }); }
 });

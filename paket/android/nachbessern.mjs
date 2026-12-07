@@ -22,6 +22,10 @@
 //   8. Geteilte Rezepte (Klaus 07.12.2026): die MainActivity meldet das Schema der Ausgabe an (`teilen.schema` in
 //      www/ausgaben/<ausgabe>/ausgabe.json, z. B. meinrezeptbuch://teilen?share=…). Die Empfangsseite im Browser öffnet damit die
 //      installierte App; die App liest die Adresse über @capacitor/app (getLaunchUrl, appUrlOpen). Ohne Ausgabe-Datei (Probe) entfällt der Schritt.
+//   9. Dateien hinaus und hinein (Klaus 07.12.2026, Schritt 3.2): das Plugin „AppDatei“ aus paket/android/AppDateiPlugin.java.vorlage
+//      (Speichern-Dialog von Android, Teilen-Menü, Datei aus „Öffnen mit“/„Teilen“), dazu zwei intent-filter in der MainActivity
+//      (VIEW und SEND mit application/json) und der Cache-Ordner teilen/ für den FileProvider. Die WebView kennt keinen Download über
+//      <a download> – ohne das Plugin meldete die App „Sicherung gespeichert“, und nichts war gespeichert.
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
@@ -66,11 +70,14 @@ if (!g.includes('net.i2p.crypto:eddsa')) g = einmal(g, /^dependencies \{[ \t]*$/
 const pfade = join(ordner, 'android', 'app', 'src', 'main', 'res', 'xml', 'file_paths.xml');
 if (!existsSync(pfade)) halt(`fehlt: ${pfade}`);
 const pf = readFileSync(pfade, 'utf8'); if (!pf.includes('path="update/"')) writeFileSync(pfade, einmal(pf, /<\/paths>/, '    <cache-path name="update" path="update/" />\n</paths>', 'FileProvider update/'));
+const pf2 = readFileSync(pfade, 'utf8'); if (!pf2.includes('path="teilen/"')) writeFileSync(pfade, einmal(pf2, /<\/paths>/, '    <cache-path name="teilen" path="teilen/" />\n</paths>', 'FileProvider teilen/'));
 const updOrdner = join(ordner, 'android', 'app', 'src', 'main', 'java', 'de', 'familyprojekt', 'dateiorganizer'); mkdirSync(updOrdner, { recursive: true });
 for (const d of Object.keys(JSON.parse(readFileSync(join(HIER, 'update', 'HERKUNFT.json'), 'utf8')).dateien)) copyFileSync(join(HIER, 'update', d), join(updOrdner, d));
 if (!g.includes('androidx.webkit:webkit')) g = einmal(g, /^dependencies \{[ \t]*$/m, `$&\n    implementation "androidx.webkit:webkit:\${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"`, 'androidx.webkit');
 if (schema && !m.includes(`android:scheme="${schema}"`)) m = einmal(m, /^([ \t]*)<\/intent-filter>[ \t]*$/m, `$&\n\n$1<intent-filter>\n$1    <action android:name="android.intent.action.VIEW" />\n$1    <category android:name="android.intent.category.DEFAULT" />\n$1    <category android:name="android.intent.category.BROWSABLE" />\n$1    <data android:scheme="${schema}" android:host="teilen" />\n$1</intent-filter>`, 'Schema für geteilte Rezepte');
+if (!m.includes('android.intent.action.SEND')) m = einmal(m, /^([ \t]*)<\/activity>[ \t]*$/m, ['VIEW', 'SEND'].map((a) => `$1    <intent-filter>\n$1        <action android:name="android.intent.action.${a}" />\n$1        <category android:name="android.intent.category.DEFAULT" />\n$1        <data android:mimeType="application/json" />\n$1    </intent-filter>\n`).join('') + '$&', 'Öffnen mit / Teilen (application/json)');
 writeFileSync(gradle, g); writeFileSync(manifest, m);
+writeFileSync(join(javaOrdner, 'AppDateiPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'AppDateiPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
 
@@ -82,6 +89,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(VollbildPlugin.class);
         registerPlugin(ModellAblagePlugin.class);
+        registerPlugin(AppDateiPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
     }
@@ -125,4 +133,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);
