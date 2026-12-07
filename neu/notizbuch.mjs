@@ -151,10 +151,8 @@ export function notizbuch(app) {
     const n = finde(e.dataset.id); if (!n?.tag) return;
     const titel = notizTitel(n, spr()), text = icsDatei([{ uid: n.id + '@' + location.host + '-notiz', titel, beschreibung: n.text.trim() === titel ? '' : n.text, tag: n.tag, zeit: n.zeit }], { name: app.titel() });
     /* der Dateiname nur aus ASCII: mit „ü“ darin speicherte Chromium die Datei als „download“ ohne Endung (gemessen) */
-    const name = (titel.replace(/[äöüÄÖÜß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' }[c])).replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'Notiz') + '.ics', datei = new File([text], name, { type: 'text/calendar' });
-    if (navigator.canShare?.({ files: [datei] })) { try { await navigator.share({ files: [datei], title: titel }); return; } catch (f) { if (f?.name === 'AbortError') return; } }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    melde(L('Kalenderdatei gespeichert', 'Calendar file saved'));
+    const name = (titel.replace(/[äöüÄÖÜß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' }[c])).replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'Notiz') + '.ics';
+    await app.dateiTeilenGeben(name, text, 'text/calendar', L('Kalenderdatei gespeichert', 'Calendar file saved'));
   };
 
   return {

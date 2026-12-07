@@ -24,6 +24,7 @@ import { hinweiseEinrichten } from '../kern/oberflaeche/hinweis.mjs';
 import { installation, istApple, aktualisieren, imPaket } from '../kern/oberflaeche/app-pflege.mjs';
 import { updateFahne } from '../kern/oberflaeche/update-fahne.mjs';
 import { vollbildSetzen } from '../kern/oberflaeche/vollbild.mjs';
+import { dateiSpeichern, dateiTeilen, dateiBruecke, dateiEingangHoeren } from '../kern/oberflaeche/dateiausgabe.mjs';
 import { blattFenster } from '../kern/oberflaeche/blatt-fenster.mjs';
 import { wartenEinrichten, modellFortschritt, bytesMitAnteil } from '../kern/oberflaeche/warten.mjs';
 import { tresor } from '../kern/speicher/tresor.mjs';
@@ -48,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.23.0';
+const FASSUNG = '0.24.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1190,7 +1191,7 @@ function werkstattHtml() {
   const n = Z.rezepte.filter(istInhalt).length, b = Z.rezepte.filter((r) => r.beispiel).length, bilder = Z.rezepte.filter((r) => istInhalt(r) && r.img).length;
   const themen = [
     ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. AI keys never go into a backup.'),
-      zeile('sichern', 'laden', L('Sicherung als Datei', 'Backup as a file')) + (navigator.canShare ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
+      zeile('sichern', 'laden', L('Sicherung als Datei', 'Backup as a file')) + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
     ['ki', 'funken', WF.violett, L('KI-Schlüssel', 'AI keys'), L('KI läuft nur mit deinem eigenen Schlüssel und nur, wenn du es auslöst. Anthropic (Claude) liest Fotos und Webseiten, OpenAI malt Bilder, Mistral liest Text (EU). Ein Schlüssel bleibt in diesem Gerät und kommt in keine Sicherung; die Kosten rechnet der Anbieter direkt mit dir ab.', 'AI runs only with your own key and only when you start it. Anthropic (Claude) reads photos and web pages, OpenAI draws pictures, Mistral reads text (EU). A key stays on this device and is in no backup; the provider bills you directly.'),
       `<div id="schl-liste">${Object.keys(ANBIETER).map((a) => zeile('schluessel', 'schluessel', ANBIETER[a].name, SK[a] ? L('gespeichert', 'saved') : L('noch keiner', 'none yet'), `data-anbieter="${a}"`)).join('')}</div>` + kiZeile('alle-uebersetzen', 'welt', L('Alle übersetzen', 'Translate all'), helferHinaus('uebersetzung', Z.rezepte.find(istInhalt) || { name: '–' }, spr()))],
     ['ordnung', 'karte', WF.gelb, L('Ordnung', 'Order'), '',
@@ -1288,7 +1289,24 @@ async function tresorFenster() {
    ${l.length ? `<div class="liste tr-liste" style="margin-top:12px">${l.map((x) => `<div class="zeile">${ic(x.art === 'auto' ? 'uhr' : 'tresor')}<span>${esc(tresorName(x))}<small>${esc(datum(x.ts))} · ${fuelle(L('{0} Rezepte', '{0} recipes'), x.anzahl)}</small></span><button class="chip" data-a="tresor-holen" data-id="${esc(x.id)}">${L('Zurückholen', 'Restore')}</button><button class="chip" data-a="tresor-datei" data-id="${esc(x.id)}" aria-label="${L('Als Datei speichern', 'Save as a file')}">${ic('laden')}</button><button class="chip" data-a="tresor-weg" data-id="${esc(x.id)}" aria-label="${L('Diesen Stand löschen', 'Delete this state')}">${ic('muell')}</button></div>`).join('')}</div>` : `<p style="margin-top:12px">${L('Noch kein Stand im Tresor.', 'No state in the vault yet.')}</p>`}
    <div class="reihe" style="margin-top:12px"><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
 }
-function herunterladen(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+/* Eine Datei hinausgeben (Klaus 07.12.2026, Schritt 3.2). Im Browser ein Download wie bisher; in der APK Androids Speichern-Dialog.
+   Gemeldet wird, was wirklich geschah: „gespeichert“ nur, wenn eine Datei liegt – vorher meldete die APK es auch ohne Datei. */
+async function dateiGeben(name, inhalt, typ, gut) {
+  const r = await dateiSpeichern(name, inhalt, typ);
+  if (r.art === 'heruntergeladen') melde(gut);
+  else if (r.art === 'gespeichert') melde(gut + ' · ' + r.ort);
+  else if (r.art === 'abgebrochen') melde(L('Nicht gespeichert', 'Not saved'));
+  else melde(fuelle(L('Speichern ging nicht: {0}', 'Saving failed: {0}'), r.text));
+  return r;
+}
+/* Teilen über das Teilen-Menü (APK: Plugin, Browser: navigator.share). Geht beides nicht, wird gespeichert, und das steht da. */
+async function dateiTeilenGeben(name, inhalt, typ, gut) {
+  const r = await dateiTeilen(name, inhalt, typ, name);
+  if (r.art === 'nicht-moeglich') { melde(L('Teilen geht hier nicht, die Datei wird gespeichert.', 'Sharing is not possible here; the file is saved instead.')); return dateiGeben(name, inhalt, typ, gut); }
+  if (r.art === 'fehler') melde(fuelle(L('Teilen ging nicht: {0}', 'Sharing failed: {0}'), r.text));
+  return r;
+}
+const kannTeilen = () => !!dateiBruecke() || !!navigator.canShare;
 function einfuegen(eingang, beispiel = false) {
   if (beispiel) eingang = { ...eingang, rezepte: eingang.rezepte.map((r) => ({ ...r, beispiel: true })) };
   tresorAuto(); const h = hinweise(eingang), m = fuehreZusammen(Z, eingang);
@@ -1749,7 +1767,7 @@ const A = {
     frage(L('Foto über Pollinations erzeugen?', 'Create photo via Pollinations?'), fuelle(L('Der Name „{0}“ geht mit deinem Schlüssel an den Dienst Pollinations. Ob es etwas kostet, regelt dein Konto dort.', 'The name “{0}” goes to the Pollinations service with your key. Whether it costs anything depends on your account there.'), r.name) + (r.img ? ' ' + L('Das vorhandene Bild wird ersetzt.', 'The existing picture will be replaced.') : ''), L('Erzeugen', 'Create'), () => bildErzeugen(uid, true), false); },
   tresor: () => tresorFenster(),
   'tresor-holen': (e) => frage(L('Diesen Stand zurückholen?', 'Restore this state?'), L('Das Buch wird durch diesen Stand ersetzt. Der jetzige Stand kommt vorher automatisch in den Tresor.', 'The book is replaced by this state. The current state goes into the vault automatically first.'), L('Zurückholen', 'Restore'), async () => { const sich = await tr.hol(e.dataset.id); if (!sich) { melde(L('Dieser Stand ist nicht mehr da.', 'This state is gone.')); return; } await ersetze(lies(JSON.stringify(sich)), L('Zurückgeholt: {0} Rezepte', 'Restored: {0} recipes')); }, false),
-  'tresor-datei': async (e) => { const sich = await tr.hol(e.dataset.id); if (sich) { herunterladen(`${ausgabe.name}-tresor-${e.dataset.id.slice(2, 12)}.json`, JSON.stringify(sich)); melde(L('Als Datei gespeichert', 'Saved as a file')); } },
+  'tresor-datei': async (e) => { const sich = await tr.hol(e.dataset.id); if (sich) { await dateiGeben(`${ausgabe.name}-tresor-${e.dataset.id.slice(2, 12)}.json`, JSON.stringify(sich), 'application/json', L('Als Datei gespeichert', 'Saved as a file')); } },
   'tresor-weg': async (e) => { await tr.loeschen(e.dataset.id); tresorFenster(); },
   'zs-lage': (e) => { const [x, y] = e.dataset.l.split(','); zs.x = +x; zs.y = +y; zsZeigen(); },
   'zs-null': () => { zs.x = 50; zs.y = 50; zs.z = 1; $('zs-zoom').value = 100; zsZeigen(); },
@@ -1762,10 +1780,8 @@ const A = {
   portion: (e) => { const r = rezept(s.uid); const n = Math.min(99, Math.max(1, (s.portion[r.uid] || r.servings) + +e.dataset.d)); s.portion[r.uid] = n; zeichne(); },
   'bild-waehlen': () => { formLesen(document.querySelector('[data-form=rezept]')); $('datei-bild').click(); },
   'bild-weg': () => { formLesen(document.querySelector('[data-form=rezept]')); s.form.img = ''; zeichne(); },
-  'sicherung-teilen': async () => { const d = new Date(), name = `${ausgabe.name}-${d.toISOString().slice(0, 10)}.json`, datei = new File([JSON.stringify(schreibe(Z))], name, { type: 'application/json' });
-    if (!navigator.canShare?.({ files: [datei] })) { A.sichern(); melde(L('Teilen geht hier nicht, die Sicherung liegt als Datei bei den Downloads.', 'Sharing is not possible here; the backup is in your downloads.')); return; }
-    try { await navigator.share({ files: [datei], title: name }); } catch { /* abgebrochen */ } },
-  sichern: () => { const d = new Date(); herunterladen(`${ausgabe.name}-${d.toISOString().slice(0, 10)}.json`, JSON.stringify(schreibe(Z))); melde(L('Sicherung gespeichert', 'Backup saved')); },
+  'sicherung-teilen': async () => { const d = new Date(); await dateiTeilenGeben(`${ausgabe.name}-${d.toISOString().slice(0, 10)}.json`, JSON.stringify(schreibe(Z)), 'application/json', L('Sicherung gespeichert', 'Backup saved')); },
+  sichern: async () => { const d = new Date(); await dateiGeben(`${ausgabe.name}-${d.toISOString().slice(0, 10)}.json`, JSON.stringify(schreibe(Z)), 'application/json', L('Sicherung gespeichert', 'Backup saved')); },
   einlesen: () => { fensterZu(); $('datei-sicherung').click(); },
   'datei-dazu': () => { const e = dateiEingang; fensterZu(); if (e) einfuegen(e); },
   'datei-ersetzen': () => { const e = dateiEingang; fensterZu(); if (!e) return; if (!e.rezepte.length) { melde(L('Keine Rezepte in der Datei, nichts ersetzt', 'No recipes in the file, nothing replaced')); return; } ersetze(e, L('Ersetzt: {0} Rezepte', 'Replaced: {0} recipes')); },
@@ -1791,7 +1807,7 @@ const A = {
   'nach-oben': () => { s.leisteAuf = false; leisteZeichnen(); scrollTo({ top: 0, behavior: 'smooth' }); },
 };
 /* Zusätze (neu/zusatz.mjs): KI-Richter der Suche, KI-Bilder für alle, Prüfung des Bildauftrags, alte Tresor-Stände, Wochenplan-Vorschlag, Buch, Handbuch. */
-const ZU = zusatz({ L, spr, esc, ic, A, s, SK, W, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, sichern, zeichne, rezept, istInhalt, schluesselFenster, bildAusDatei, tresorAuto, sinnTreffer,
+const ZU = zusatz({ L, spr, dateiGeben, dateiTeilenGeben, esc, ic, A, s, SK, W, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, sichern, zeichne, rezept, istInhalt, schluesselFenster, bildAusDatei, tresorAuto, sinnTreffer,
   zeichneStart: () => { if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest(); }, katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept,
   tr: () => tr, ausgabe: () => ausgabe, planTage: () => woche(s.planTag).tage, einkaufZeilen: einkaufDruckZeilen });
 /* Drehende Punkte mit laufender Zeit an einem Feld, solange ein Modell lädt, erkennt oder sucht (Klaus 01.12.2026, wie Mein Mixarium:
@@ -1826,13 +1842,13 @@ const katSymbol = (c) => Z.kategorien.namen?.[c.id]?.emoji || c.emoji || c.emoji
 /** Kategorie eines Rezepts für den Food-Zine-Auftrag: Kennung, Name und Zeichen, wie die App sie zeigt. */
 const katInfo = (r) => { const c = alleKategorien(Z.rezepte, Z.kategorien).find((x) => x.id === katVonRezept(r)); return c ? { id: c.id, name: c.art === 'ohne' ? '' : katName(c), symbol: katSymbol(c) } : null; };
 /* Food-Zine (neu/zine.mjs): der Poster-Auftrag der alten App als eigene Ansicht, die Sammlung „Meine Food-Zine-Bilder“, Beispiel-Sätze. */
-const ZI = zine({ L, spr, esc, ic, A, s, W, Z: () => Z, setzeZ: (z) => { Z = z; }, fenster, fensterZu, melde, sichern, zeichne, rezept, zeig, geh, lager: () => lager, istInhalt,
+const ZI = zine({ L, spr, dateiGeben, dateiTeilenGeben, esc, ic, A, s, W, Z: () => Z, setzeZ: (z) => { Z = z; }, fenster, fensterZu, melde, sichern, zeichne, rezept, zeig, geh, lager: () => lager, istInhalt,
   gruppen: rezeptGruppen, katInfo, bildAusDatei, frag, katalog: () => katalog, ausgabe: () => ausgabe, tresorAuto });
 /* Notizbuch (neu/notizbuch.mjs): unterwegs Foto oder Notiz festhalten; später lesen, vorschlagen, planen, in den Kalender. Knopf im Kopf. */
-const NB = notizbuch({ L, spr, esc, ic, A, s, W, SK, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, fenster, fensterZu, melde, sichern, zeichne, kopfZeichnen: () => { kopfZeichnen(); leisteZeichnen(); }, rezept, istInhalt, geh,
+const NB = notizbuch({ L, spr, dateiGeben, dateiTeilenGeben, esc, ic, A, s, W, SK, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, fenster, fensterZu, melde, sichern, zeichne, kopfZeichnen: () => { kopfZeichnen(); leisteZeichnen(); }, rezept, istInhalt, geh,
   geb, mik, bildAusDatei, schluesselFenster, befehlFrage, scanGewaehlt, scanKats, formAus, titel: () => ausgabe?.titel || '', diktatAus });
 /* Kreativbuch (neu/kreativbuch.mjs): aus den Rezepten ein gestaltetes Buch, Texte von Claude im gewählten Stil; Einstellungen → Buch. */
-const KB = kreativbuch({ L, spr, esc, ic, A, W, SK, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, lager: () => lager, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, sichern, zeichne, zeig, istInhalt, schluesselFenster,
+const KB = kreativbuch({ L, spr, dateiGeben, dateiTeilenGeben, esc, ic, A, W, SK, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, lager: () => lager, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, sichern, zeichne, zeig, istInhalt, schluesselFenster,
   katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept, gruppen: rezeptGruppen, wahl: ZU.wahl, stellenHtml: ZU.stellenHtml, ausgabe: () => ausgabe });
 /* Klaus 25.11.: die Erklärung hinter „?“ war nur teilweise zu lesen – sie hing rechtsbündig am Knopf und das Fenster schnitt sie
    ab. Jetzt steht sie als eigene Blase am Seitenkörper (#frag-blase), ganz im Bild, unter oder über dem „?“; nur eine ist offen. */
@@ -1967,6 +1983,8 @@ async function start() {
   if (geteilteAdresse) { s.web = { adresse: geteilteAdresse, text: '', stand: '', seitentext: '' }; neuFenster('web'); }
   if (teilAdresse) await empfangen(teilAdresse, { leer: leerFuerTeil, keineApp: suche.has('keine-app') });
   appLinksHoeren();
+  /* Klaus 07.12.: eine Sicherung aus WhatsApp, Mail oder dem Dateimanager mit „Öffnen mit“ an die APK → dieselbe Frage wie „Sicherung einlesen“. */
+  dateiEingangHoeren((e) => { try { dateiFrage(lies(e.text)); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
   NB.beimStart();   /* heute fällige Notizen: eine Meldung beim Öffnen */
   ZI.laden(); ZI.nachziehen();   /* die Sammlung „Meine Food-Zine-Bilder“; alte Seiten am Rezept wandern einmal hinein */
   lager.dauerhaft();

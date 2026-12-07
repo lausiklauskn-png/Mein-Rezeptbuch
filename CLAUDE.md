@@ -1873,3 +1873,18 @@ Klaus' Test mit der APK: Das andere Handy öffnete den Link, ein Fenster ging ku
   - Eine schon installierte APK kennt das Schema erst nach dem Neubau.
   - Fehlt die App, gibt es keine stabile Adresse „App holen“.
   - Ein Code trägt nur ein Rezept; ein Paket per Code (`#paket=`) kommt später.
+
+## 💾 Dateien in der APK: speichern, teilen, „Öffnen mit“ (Klaus 07.12.2026, Schritt 3.2, PWA 0.24.0, Kern 0.39.0)
+
+In der APK meldete „Sicherung gespeichert“, obwohl nichts gespeichert war: die WebView kennt keinen Download über `<a download>`, und
+`navigator.share` gibt es dort nicht. Eine .json aus WhatsApp war in der Dateiwahl grau (Filter `accept=".json,application/json"`).
+- Kern `oberflaeche/dateiausgabe.mjs`: im Browser Download/Web-Teilen wie bisher, in der APK das Plugin **AppDatei**
+  (`paket/android/AppDateiPlugin.java.vorlage`, eingesetzt von `nachbessern.mjs` Schritt 9): Androids Speichern-Dialog, Teilen-Menü über den
+  FileProvider (`cache/teilen/`), Datei aus „Öffnen mit“/„Teilen“ (intent-filter VIEW und SEND für application/json, Fenster-Ereignis `appdateieingang`).
+- App: `dateiGeben`/`dateiTeilenGeben` in `neu/app.mjs`, alle Downloads laufen darüber. „gespeichert“ steht nur da, wenn eine Datei liegt (mit
+  ihrem Namen); ohne Wahl „Nicht gespeichert“. Die Dateiwahl filtert nicht mehr nach Typ; geprüft wird der Inhalt.
+- Proben: `test/kern-dateiausgabe.test.js`, `test/paket-android-teilen.test.js` (Schritt 9), `tests/smoke_neu_datei.mjs` 16 grün (APK nachgestellt).
+  Gegenprobe von Hand: 5 Sabotagen (alte Meldung, Teilen nur mit Web-Teilen, kein Öffnen mit, Filter zurück, Sichern als Download), alle rot.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht gelaufen · eine ältere APK ohne Plugin meldet „Speichern ging nicht“ · eine Datei,
+  die Android als `application/octet-stream` anbietet, bietet die App unter „Öffnen mit“ nicht an (dann „Sicherung einlesen“) · Drucken als PDF ist
+  in der APK nicht angefasst · höchstens 50 MB über „Öffnen mit“.

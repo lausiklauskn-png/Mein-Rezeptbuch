@@ -14,6 +14,24 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde T · 07.12.2026 · Kern 0.39.0, PWA 0.24.0 (Dateien in der APK: speichern, teilen, „Öffnen mit“)
+
+- **Befund:** In der APK meldete „Sicherung gespeichert“, ohne dass eine Datei lag. Die WebView lädt nichts über `<a download>`, und
+  `navigator.share` gibt es dort nicht. Die Dateiwahl filterte nach `.json,application/json`; eine Sicherung aus WhatsApp kommt oft ohne Typ an und war grau.
+  Im Mixarium ist es genauso (`sichernDatei`, `sicherung-teilen`, `#datei` mit accept, `buchSetzen` in `zusatz.mjs`).
+- **Kern 0.39.0, `kern/oberflaeche/dateiausgabe.mjs`:** `dateiSpeichern`, `dateiTeilen`, `dateiEingangHoeren`, `dateiBruecke`.
+  Jede Antwort sagt, was wirklich geschah (`gespeichert` mit Ort, `heruntergeladen`, `abgebrochen`, `nicht-moeglich`, `fehler`).
+- **`paket/android/nachbessern.mjs` Schritt 9 und `paket/android/AppDateiPlugin.java.vorlage`:** Plugin „AppDatei“ (Speichern-Dialog von Android,
+  Teilen-Menü über den FileProvider, Datei aus „Öffnen mit“ und „Teilen“ für application/json), zwei intent-filter, Cache-Ordner `teilen/`.
+  **Bitte beide byte-gleich übernehmen**, Probe `test/paket-android-teilen.test.js` (Fall „Dateien hinaus und hinein“). Die Mikrofon-Probe hat jetzt
+  eine echte MainActivity im Manifest (vorher eine leere `<application>`).
+- **App:** `dateiGeben` und `dateiTeilenGeben` in `neu/app.mjs`; alle Downloads laufen darüber (Sicherung, Tresor-Datei, Bücher, Kreativbuch,
+  Kalenderdatei). „Sicherung teilen“ steht auch in der APK da. `#datei-sicherung` und die Projekt-Dateiwahl ohne accept.
+- Proben: `test/kern-dateiausgabe.test.js` (5), `tests/smoke_neu_datei.mjs` 16 grün mit gestellter Brücke; Gegenprobe 5 Sabotagen, alle rot.
+  `npm test` 476 grün.
+- ⚠ Am Gerät nicht gemessen, Gradle nicht gelaufen. Erst eine neu gebaute APK hat das Plugin; eine ältere meldet „Speichern ging nicht“, nie „gespeichert“.
+  Drucken als PDF (`drucke`) ist in der APK nicht angefasst.
+
 ## Runde S · 07.12.2026 · Kern 0.38.0, PWA 0.23.0 (Rezept per QR-Code teilen und empfangen)
 
 - **Befund (Klaus' Test mit der APK):** Im QR-Code stand `https://localhost/…`, weil die APK `location.origin` = `https://localhost` hat.
@@ -39,16 +57,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - ⚠ Am Gerät nicht gemessen, Gradle nicht gelaufen. Das Schema öffnet die App nur, wenn sie nach diesem Stand neu gebaut ist.
 - **Nächste Schritte für beide Apps:** Sicherung in der APK (speichern und teilen, Dateiwahl ohne MIME-Filter), Leiste „Erste Schritte“
   mit „🎁 Rezepte holen“, Mixarium-Start mit den 13 Rezepten mit Bildern.
-
-## Runde R · 01.12.2026 · Kern 0.36.0, PWA 0.22.0 (Gegenstück zu Mixarium vor59: Ablage, Testfeld mit zwei Knöpfen)
-
-- **Übernommen aus Mixarium (Runde 9 und vor53–vor59, am Tab S6 bestätigt):** `neu/spracherkennung.mjs` nach Mixariums Fassung,
-  angepasst an die Bauart des Rezeptbuchs (Zeilen `zeile`, Knöpfe `knopf klein`/`akz`, `rund rot`, `L` durchgereicht, `art: 'kueche'`,
-  Farbe `#c2562b`, Schlüssel `mrzsrweiter9m`): Testfeld mit zwei Knöpfen Google/Whisper (je bis „Fertig“, Google über `diktiere` wie das
-  Diktat), Ergebnis-Karten mit Kernen, Ablage „KI-Modelle“ (nur APK), Mikrofon-Erlaubnis vorab, Weitermachen nach Neustart, Sinn-Suche aus
-  `KI-Modelle/Bedeutungsmodelle`. `denkt()` am Suchfeld (Anker `#suchfeld`, Mikrofon `.mik[data-feld]`). Android: `ModellAblagePlugin.java.vorlage`
-  wortgleich, `nachbessern.mjs` byte-gleich mit Mixarium.
-- **Neu, auch für das Mixarium:** vor „Ablage wählen“ steht der Satz „Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen
-  denselben.“ (nur solange keine Ablage gewählt ist; Übersetzungen in allen sechs Tabellen). Bitte wortgleich übernehmen.
-- **Nicht übernommen:** `meldeLeise` – `melde()` zeichnet hier nur die Meldezeile, nicht die Seite.
-- Proben: `tests/smoke_neu_modellablage.mjs` 53 grün (echtes Whisper Klein aus gestelltem Ordner), Gegenprobe von Hand 3 Fälle je rot.
