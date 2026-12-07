@@ -33,6 +33,14 @@ function liesKategorien(k) {
   return aus;
 }
 
+/** Ist das eine Einzeldatei (ein Rezept aus dem Tresor-Ordner)? Neu mit der Marke `einzeln: true` (wie im Mixarium); Dateien aus 0.27/0.28
+ *  ohne Marke erkennt man an ihrer Form: genau ein Rezept, `menu` leer, `einkauf` und `plan` null, kein Schlüssel `notizen`. */
+export function istEinzeln(d) {
+  if (!d || typeof d !== 'object') return false;
+  if (d.einzeln === true) return true;
+  return Array.isArray(d.recipes) && d.recipes.length === 1 && Array.isArray(d.menu) && !d.menu.length && d.einkauf === null && d.plan === null && !('notizen' in d);
+}
+
 /** Liest eine Sicherung (Text oder Objekt) in die Form des Kerns. Wirft bei unbrauchbarem Inhalt einen Fehler mit Klartext. */
 export function lies(eingabe) {
   let d = eingabe;
@@ -50,6 +58,7 @@ export function lies(eingabe) {
     plan: d.plan && typeof d.plan === 'object' ? d.plan : null,
     planPortionen: portionenListe(d.planPortionen),   // Portionen je Gericht und Tag (Event-Ordner); fehlt in älteren Dateien
     notizen: Array.isArray(d.notizen) ? notizListe(d.notizen) : null,   // null: die Datei kennt keine Notizen (älter als das Notizbuch)
+    einzeln: istEinzeln(d),
   };
 }
 
@@ -60,12 +69,13 @@ export function schreibe(zustand, { knoten = '', jetzt = new Date() } = {}) {
 
 /** Ein einzelnes Rezept als Sicherung (Tresor-Ordner, Klaus 07.12.2026): dasselbe Format, damit die App es wieder einliest und die
  *  Familienakte es lesen kann. Dazu nur, was das Rezept braucht: seine eigene Kategorie (mit eigenem Namen) und seinen Ordner.
- *  Ohne Notizen, Einkauf und Wochenplan – und ohne den Schlüssel `notizen`, damit „Ersetzen“ keine Notizen löscht. */
+ *  Ohne Notizen, Einkauf und Wochenplan – und ohne deren Schlüssel, mit der Marke `einzeln: true`: „Ersetzen“ löscht damit weder Notizen
+ *  noch Wochenplan noch Einkauf (Hinweis aus dem Mixarium, 07.12.2026: dort löschte `menu:[]` die Karten). */
 export function schreibeEinzeln(zustand, rezept, { knoten = '', jetzt = new Date() } = {}) {
   const k = { ...leereKategorien(), ...(zustand.kategorien || {}) }, cat = rezept.cat;
   const kategorien = { eigene: k.eigene.filter((c) => c.id === cat), namen: cat && k.namen[cat] ? { [cat]: k.namen[cat] } : {}, ausgeblendet: [], folge: [] };
-  const { notizen, ...rest } = schreibe({ rezepte: [rezept], menu: [], ordner: (zustand.ordner || []).filter((o) => rezept.folder && String(o.id) === String(rezept.folder)), kategorien, einkauf: null, plan: null, planPortionen: {} }, { knoten, jetzt });
-  return rest;
+  const { notizen, menu, einkauf, plan, planPortionen, ...rest } = schreibe({ rezepte: [rezept], ordner: (zustand.ordner || []).filter((o) => rezept.folder && String(o.id) === String(rezept.folder)), kategorien }, { knoten, jetzt });
+  return { ...rest, einzeln: true };   /* ohne menu/einkauf/plan: „Ersetzen“ mit einer Einzeldatei lässt Wochenplan, Einkauf und Notizen stehen */
 }
 
 const namensSchluessel = (r) => String(r.name).trim().toLowerCase();
@@ -74,6 +84,14 @@ const namensSchluessel = (r) => String(r.name).trim().toLowerCase();
  *  Dubletten: an `uid`; trägt die Datei keine echte Kennung (alles vor Fassung 10), am Namen.
  *  Vorhandenes wird nie überschrieben: eigene Ordner, eigene Kategorien und eigene Namen gewinnen. */
 export function fuehreZusammen(zustand, eingang, weise = 'dazu') {
+  /* „Ersetzen“ mit einer Einzeldatei: nur die Rezepte werden ersetzt. Wochenplan, alte Menüs, Einkauf, Notizen, eigene Ordner und Kategorien
+     bleiben; Ordner und Kategorie des Rezepts kommen dazu, wenn sie fehlen (Hinweis aus dem Mixarium, 07.12.2026). */
+  if (weise === 'ersetzen' && eingang.einzeln) {
+    const z = { ...leererZustand(), ...zustand }, oIds = new Set((z.ordner || []).map((o) => String(o.id)));
+    const k = { ...leereKategorien(), ...(z.kategorien || {}) }, e = { ...leereKategorien(), ...(eingang.kategorien || {}) }, eig = new Set(k.eigene.map((c) => c.id));
+    return { zustand: { ...z, rezepte: eingang.rezepte, ordner: [...z.ordner, ...eingang.ordner.filter((o) => !oIds.has(String(o.id)))],
+      kategorien: { ...k, eigene: [...k.eigene, ...e.eigene.filter((c) => !eig.has(c.id))], namen: { ...e.namen, ...k.namen } } }, neu: eingang.rezepte.length, doppelt: 0 };
+  }
   if (weise === 'ersetzen') return { zustand: { ...zustand, rezepte: eingang.rezepte, menu: eingang.menu, ordner: eingang.ordner, kategorien: eingang.kategorien, ...(eingang.einkauf ? { einkauf: eingang.einkauf } : {}), ...(eingang.plan ? { plan: eingang.plan, planPortionen: eingang.planPortionen || {} } : {}), ...(eingang.notizen ? { notizen: eingang.notizen } : {}) }, neu: eingang.rezepte.length, doppelt: 0 };
   const z = { ...leererZustand(), ...zustand };
   const uids = new Set(z.rezepte.map((r) => r.uid)), namen = new Set(z.rezepte.filter(istInhalt).map(namensSchluessel));
