@@ -1,7 +1,7 @@
 // Mein Rezeptbuch (neu) · Service Worker: die App läuft nach dem ersten Öffnen ohne Netz.
 // Vorrat = Hülle und alle Module. Beispielbuch und Katalog gehören NICHT dazu (Beispiele liegen nach dem Laden im Gerät).
 // Bei jeder neuen Fassung FASSUNG hochzählen; `node --test` prüft, dass die Liste zu den Modulen passt.
-const FASSUNG = 'rezeptbuch-neu-0.26.2';
+const FASSUNG = 'rezeptbuch-neu-0.27.0';
 const VORRAT = [
  "./",
  "./index.html",
@@ -61,6 +61,7 @@ const VORRAT = [
  "../kern/oberflaeche/update-fahne.mjs",
  "../kern/oberflaeche/vollbild.mjs",
  "../kern/oberflaeche/dateiausgabe.mjs",
+ "../kern/oberflaeche/tresorordner.mjs",
  "../kern/oberflaeche/geraete.mjs",
  "../kern/oberflaeche/schrift.mjs",
  "../kern/oberflaeche/symbole.mjs",

@@ -255,4 +255,5 @@ export default {
   "passt": "достаточно",
   "knapp": "впритык",
   "zu wenig": "недостаточно",
+  "Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.": "Создайте папку «Tresor» и выберите её. Все приложения выбирают одну и ту же.",
 };

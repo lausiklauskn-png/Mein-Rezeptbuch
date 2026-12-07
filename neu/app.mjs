@@ -6,7 +6,7 @@ import { alleKategorien, beschriftung, anzahl, leereKategorien, KATEGORIEN_FEST,
 import { suche } from '../kern/modell/suche.mjs';
 import { skaliere } from '../kern/modell/mengen.mjs';
 import { leererZustand } from '../kern/modell/zustand.mjs';
-import { lies, schreibe, fuehreZusammen, hinweise } from '../kern/sicherung/sicherung.mjs';
+import { lies, schreibe, schreibeEinzeln, fuehreZusammen, hinweise } from '../kern/sicherung/sicherung.mjs';
 import { ausAltemSpeicher } from '../kern/speicher/uebernahme.mjs';
 import { alteBilder, bilderAnhaengen } from '../kern/speicher/alt-tresor.mjs';
 import { speicher } from '../kern/speicher/speicher.mjs';
@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.26.2';
+const FASSUNG = '0.27.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -222,6 +222,7 @@ function ersteHtml() {
       : k('erste-paket', '🎁', L('Geschenkbuch', 'Gift book'), geschenk ? fuelle(L('{0} Rezepte, {1} MB', '{0} recipes, {1} MB'), geschenk.anzahl, (geschenk.bytes / 1e6).toFixed(0)) : L('aus dem Netz', 'from the net'), `data-paket="${esc(ausgabe.beispiele[0])}"`))
     + k('pakete', ic('paket'), L('Mehr Rezepte holen', 'Get more recipes'), L('Pakete zum Laden', 'Packages to load'))
     + k('erste-einlesen', ic('datei'), L('Sicherung einlesen', 'Read in a backup'), L('von einem anderen Gerät', 'from another device'))
+    + (tresorMoeglich() ? k('erste-tresor', ic('tresor'), L('Tresor-Ordner wählen und wiederherstellen', 'Choose vault folder and restore'), L('die neueste Sicherung einlesen', 'read the newest backup')) : '')
     + (b ? k('erste-leer', ic('stift'), L('Leer anfangen', 'Start empty'), L('Beispiele entfernen', 'Remove the examples')) : k('neu', ic('plus'), L('Selbst anfangen', 'Start yourself'), L('erstes Rezept', 'first recipe')))
     + `</div></section>`;
 }
@@ -1286,8 +1287,8 @@ const frag = (t) => `<details class="frag"><summary aria-label="${L('Erklärung'
 function werkstattHtml() {
   const n = Z.rezepte.filter(istInhalt).length, b = Z.rezepte.filter((r) => r.beispiel).length, bilder = Z.rezepte.filter((r) => istInhalt(r) && r.img).length;
   const themen = [
-    ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. AI keys never go into a backup.'),
-      zeile('sichern', 'laden', L('Sicherung als Datei', 'Backup as a file')) + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('qr-paket', 'qr', L('Mehrere Rezepte per QR-Code', 'Several recipes by QR code'), L('ohne Bilder, etwa 4 bis 8 je Code', 'without pictures, about 4 to 8 per code')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
+    ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. Mit einem Tresor-Ordner liegen alle Sicherungen an einem Ort, den alle Apps teilen: von Hand gespeicherte, einmal am Tag eine automatische (die letzten zehn bleiben) und einzelne Rezepte. KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. With a vault folder all backups are in one place that all apps share: those saved by hand, one automatic backup a day (the last ten stay) and single recipes. AI keys never go into a backup.'),
+      zeile('sichern', 'laden', toBereit() ? L('Sicherung in den Tresor-Ordner', 'Backup to the vault folder') : L('Sicherung als Datei', 'Backup as a file')) + toZeilen() + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('qr-paket', 'qr', L('Mehrere Rezepte per QR-Code', 'Several recipes by QR code'), L('ohne Bilder, etwa 4 bis 8 je Code', 'without pictures, about 4 to 8 per code')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
     ['ki', 'funken', WF.violett, L('KI-Schlüssel', 'AI keys'), L('KI läuft nur mit deinem eigenen Schlüssel und nur, wenn du es auslöst. Anthropic (Claude) liest Fotos und Webseiten, OpenAI malt Bilder, Mistral liest Text (EU). Ein Schlüssel bleibt in diesem Gerät und kommt in keine Sicherung; die Kosten rechnet der Anbieter direkt mit dir ab.', 'AI runs only with your own key and only when you start it. Anthropic (Claude) reads photos and web pages, OpenAI draws pictures, Mistral reads text (EU). A key stays on this device and is in no backup; the provider bills you directly.'),
       `<div id="schl-liste">${Object.keys(ANBIETER).map((a) => zeile('schluessel', 'schluessel', ANBIETER[a].name, SK[a] ? L('gespeichert', 'saved') : L('noch keiner', 'none yet'), `data-anbieter="${a}"`)).join('')}</div>` + kiZeile('alle-uebersetzen', 'welt', L('Alle übersetzen', 'Translate all'), helferHinaus('uebersetzung', Z.rezepte.find(istInhalt) || { name: '–' }, spr()))],
     ['ordnung', 'karte', WF.gelb, L('Ordnung', 'Order'), '',
@@ -1403,6 +1404,107 @@ async function dateiTeilenGeben(name, inhalt, typ, gut) {
   return r;
 }
 const kannTeilen = () => !!dateiBruecke() || !!navigator.canShare;
+
+/* ---------- Tresor-Ordner (Klaus 07.12.2026: „Die Sicherungen können als JSON gemacht werden, aber das Backup der App, und das soll alles
+   im Prinzip alles an einem Ort sein. Auch von meinem Mixarium.“). Kern: oberflaeche/tresorordner.mjs. Ein Ordner, einmal gewählt; darin
+   <Ordner>/Mein Rezeptbuch/Sicherungen und …/Rezepte. Der In-App-Tresor oben bleibt, wie er ist.
+   Der Kern wird erst geladen, wenn er gebraucht wird (Einstellungen, Leiste „Erste Schritte“, oder ein Ordner ist schon gewählt): der Start
+   bleibt so schnell wie vorher. E.tresorOrdner = { ort } merkt sich nur, DASS einer gewählt ist; die Erlaubnis hält die Plattform. ---------- */
+const TO = { t: null, m: null, stand: null, laedt: null };
+const tresorMoeglich = () => { try { return !!window.Capacitor?.isNativePlatform?.() || location.protocol === 'app:' || typeof window.showDirectoryPicker === 'function'; } catch { return false; } };
+function tresorOrdnerBereit() {
+  return (TO.laedt ||= import('../kern/oberflaeche/tresorordner.mjs').then(async (m) => { TO.m = m; TO.t = m.tresorOrdner({ titel: ausgabe.titel, nativ: await m.tresorNativ(globalThis, ausgabe.name) }); TO.stand = await TO.t.stand(); return TO.t; }));
+}
+const toSatz = () => (TO.m ? Lk(TO.m.SATZ.de, TO.m.SATZ.en) : '');
+async function toStandNeu() { if (!TO.t) return null; TO.stand = await TO.t.stand(); if (TO.stand.gewaehlt) E.tresorOrdner = { ort: TO.stand.ort }; return TO.stand; }
+/* Die Zeilen in Einstellungen → Sichern. Bis der Kern geladen ist, steht eine Zeile „wird gesucht“ da; danach wird neu gezeichnet. */
+function toZeilen() {
+  if (!TO.t) { tresorOrdnerBereit().then(() => { if (s.ansicht === 'werkstatt') zeichne(); }).catch(() => {}); return `<div class="zeile to-zeile" id="to-stand">${ic('ordner')}<span>${L('Tresor-Ordner', 'Vault folder')}<small>…</small></span></div>`; }
+  if (!TO.t.kann) return `<div class="zeile to-zeile" id="to-stand" data-to="keiner">${ic('ordner')}<span>${L('Tresor-Ordner', 'Vault folder')}<small>${L('In diesem Browser lässt sich kein fester Ordner wählen; Sicherungen landen im Download-Ordner. In der App und am Computer (Chrome, Edge) geht es.', 'This browser cannot keep a fixed folder; backups go to the downloads folder. It works in the app and on a computer (Chrome, Edge).')}</small></span></div>`;
+  const st = TO.stand || {}, auto = E.tresorOrdnerAuto?.tag ? ' · ' + fuelle(L('automatisch zuletzt {0}', 'last automatic {0}'), E.tresorOrdnerAuto.tag) : '';
+  if (!st.gewaehlt) return zeile('to-waehlen', 'ordner', L('Tresor-Ordner wählen', 'Choose vault folder'), toSatz(), 'id="to-stand" data-to="frei"');
+  return zeile('to-waehlen', 'ordner', L('Tresor-Ordner', 'Vault folder'), `„${st.ort}“ · ${L('ändern', 'change')}${auto}`, 'id="to-stand" data-to="gewaehlt"')
+    + (st.erlaubnis === 'fragen' ? zeile('to-bestaetigen', 'schild', L('Zugriff auf den Tresor-Ordner bestätigen', 'Confirm access to the vault folder'), L('nach einem Neustart des Browsers einmal', 'once after the browser restarted'), 'id="to-bestaetigen"') : '')
+    + zeile('to-rezepte', 'karte', L('Einzelne Rezepte in den Tresor-Ordner', 'Single recipes to the vault folder'), L('ankreuzen, je Rezept eine Datei', 'tick them, one file per recipe'));
+}
+const toBereit = () => !!(TO.t?.kann && TO.stand?.gewaehlt && TO.stand.erlaubnis === 'ja');
+/* Wählen: vorher der Satz, damit alle Apps denselben Ordner nehmen. Zurück true, wenn danach einer gewählt ist. */
+async function toWaehlen() {
+  const t = await tresorOrdnerBereit(); if (!t.kann) { melde(L('In diesem Browser lässt sich kein Ordner wählen.', 'This browser cannot choose a folder.')); return false; }
+  const ja = await frageP(L('Tresor-Ordner wählen', 'Choose vault folder'), `<p id="to-satz">${esc(toSatz())}</p><p class="ftext">${esc(fuelle(L('Darin legt die App den Ordner „{0}“ an, mit „Sicherungen“ und „Rezepte“. Einmal gewählt, bleibt er gemerkt.', 'The app creates the folder “{0}” in it, with “Sicherungen” and “Rezepte”. Once chosen, it is remembered.'), t.ordner.app))}</p>`, L('Ordner wählen', 'Choose folder'));
+  if (!ja) return false;
+  try { const r = await t.waehlen(); if (!r) { melde(L('Kein Ordner gewählt', 'No folder chosen')); return false; } }
+  catch (f) { melde(/not implemented|UNIMPLEMENTED/i.test(String(f?.message || f?.code || f)) ? L('Diese Fassung der App kennt den Tresor-Ordner noch nicht. Bitte die App aktualisieren.', 'This version of the app does not know the vault folder yet. Please update the app.') : fuelle(L('Der Ordner ließ sich nicht wählen: {0}', 'The folder could not be chosen: {0}'), String(f?.message || f))); return false; }
+  const st = await toStandNeu(); E.tresorOrdnerAuto = null; sichern(); if (s.ansicht === 'werkstatt') zeichne();
+  melde(fuelle(L('Tresor-Ordner: „{0}“', 'Vault folder: “{0}”'), st?.ort || '')); tresorAutoPlanen(1500);
+  return !!st?.gewaehlt;
+}
+/* Bereit machen für eine Handlung: geladen, gewählt, Zugriff bestätigt. Fragt nur, wenn nötig. */
+async function toKlar(wahlAnbieten = true) {
+  await tresorOrdnerBereit(); await toStandNeu();
+  if (toBereit()) return true;
+  if (TO.stand?.gewaehlt && TO.stand.erlaubnis === 'fragen') { if (await TO.t.bestaetigen()) { await toStandNeu(); return toBereit(); } melde(L('Kein Zugriff auf den Tresor-Ordner', 'No access to the vault folder')); return false; }
+  return wahlAnbieten && TO.t.kann ? toWaehlen() : false;
+}
+const groesse = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+/* „Sicherung einlesen“ mit gewähltem Ordner: die Dateien darin, neueste zuerst, Sicherungen und Rezepte getrennt. Der Dateiwähler bleibt. */
+async function toListeFenster() {
+  const t = TO.t; let l;
+  try { l = await W.mit(L('Tresor-Ordner wird gelesen …', 'Reading the vault folder …'), () => t.liste()); } catch (f) { melde(fuelle(L('Der Tresor-Ordner ließ sich nicht lesen: {0}', 'The vault folder could not be read: {0}'), String(f?.message || f))); return; }
+  const z = (art, x) => `<button class="zeile" data-a="to-lesen" data-art="${art}" data-name="${esc(x.name)}">${ic(art === 'rezepte' ? 'karte' : x.auto ? 'uhr' : 'tresor')}<span>${esc(x.name.replace(/\.json$/i, ''))}<small>${x.datum ? esc(datum(x.datum)) + ' · ' : ''}${esc(groesse(x.groesse))}${x.auto ? ' · ' + L('automatisch', 'automatic') : ''}</small></span>${ic('rechts', 'pf')}</button>`;
+  const teil = (titel, art, liste, leer) => `<h3 class="to-teil">${esc(titel)}</h3>${liste.length ? `<div class="liste to-liste" data-teil="${art}">${liste.map((x) => z(art, x)).join('')}</div>` : `<p class="ftext" data-teil="${art}">${esc(leer)}</p>`}`;
+  fenster(`<h2 class="imp-kopf">${ic('ordner')}<span>${L('Sicherung einlesen', 'Read a backup')}<small>${esc(fuelle(L('Tresor-Ordner „{0}“ · {1}', 'Vault folder “{0}” · {1}'), TO.stand?.ort || '', t.ordner.app))}</small></span></h2>
+   ${teil(L('Sicherungen', 'Backups'), 'sicherungen', l.sicherungen, L('Noch keine Sicherung im Tresor-Ordner.', 'No backup in the vault folder yet.'))}
+   ${teil(L('Einzelne Rezepte', 'Single recipes'), 'rezepte', l.rezepte, L('Noch keine einzelnen Rezepte im Tresor-Ordner.', 'No single recipes in the vault folder yet.'))}
+   <div class="reihe" style="margin-top:12px"><button class="knopf" data-a="einlesen-datei">${ic('datei')}${L('Andere Datei wählen …', 'Choose another file …')}</button><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
+}
+async function toLesen(art, name) {
+  try { const text = await W.mit(L('Datei wird eingelesen …', 'Reading the file …'), () => TO.t.lies(art, name)); dateiFrage(lies(text), name); }
+  catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); }
+}
+/* Komplett-Sicherung von Hand in den Ordner. Ohne Ordner (oder ohne Tür) wie bisher als Datei. */
+async function toSichern() {
+  const text = JSON.stringify(schreibe(Z));
+  try { const r = await TO.t.sicherungSpeichern(text); melde(L('Sicherung gespeichert', 'Backup saved') + ' · ' + r.name); E.tresorOrdnerAuto = { ...(E.tresorOrdnerAuto || {}), pruef: await TO.m.pruefwert(text) }; sichern(); }
+  catch (f) { melde(fuelle(L('Speichern ging nicht: {0}', 'Saving failed: {0}'), String(f?.message || f))); }
+}
+/* Einzelne Rezepte ankreuzen → je Rezept eine Datei unter seinem Namen in „Rezepte“. Vorgewählt: die gezeigte Kategorie. */
+const TR = { wahl: new Set() };
+function toRezepteFenster() {
+  const alle = Z.rezepte.filter(istInhalt), kats = alleKategorien(Z.rezepte, Z.kategorien), katVon = new Map(kats.map((c) => [c.id, c]));
+  TR.wahl = new Set((s.kat && s.kat !== 'alle' && !s.kat.startsWith('ordner:') ? alle.filter((r) => katVonRezept(r) === s.kat) : []).map((r) => r.uid));
+  const reihe = kats.flatMap((c) => alle.filter((r) => katVonRezept(r) === c.id)), rest = alle.filter((r) => !reihe.includes(r));
+  fenster(`<h2 class="imp-kopf">${ic('karte')}<span>${L('Einzelne Rezepte in den Tresor-Ordner', 'Single recipes to the vault folder')}<small>${esc(TO.t.ordner.rezepte)}</small></span></h2>
+   <p class="ftext">${L('Je Rezept eine Datei unter seinem Namen, mit Bild. Die App liest sie wieder ein.', 'One file per recipe under its name, with the picture. The app reads them back in.')}</p>
+   <div class="reihe"><button class="knopf klein" data-a="to-alle">${L('Alle', 'All')}</button><button class="knopf klein" data-a="to-keine">${L('Keine', 'None')}</button></div>
+   <div class="liste pq-liste" id="to-liste">${[...reihe, ...rest].map((r) => `<label class="zeile pq-zeile"><input type="checkbox" class="to-wahl" value="${esc(r.uid)}"${TR.wahl.has(r.uid) ? ' checked' : ''}><span>${esc(r.name)}<small>${katVon.has(katVonRezept(r)) ? esc(katName(katVon.get(katVonRezept(r)))) : ''}</small></span></label>`).join('')}</div>
+   <div class="reihe"><button class="knopf akz gross" data-a="to-rezepte-los" id="to-rezepte-los">${ic('laden')}<span id="to-anzahl">${toAnzahl()}</span></button></div>`);
+}
+const toAnzahl = () => (TR.wahl.size === 1 ? L('1 Rezept speichern', 'Save 1 recipe') : fuelle(L('{0} Rezepte speichern', 'Save {0} recipes'), TR.wahl.size));
+async function toRezepteLos() {
+  const rz = Z.rezepte.filter((r) => TR.wahl.has(r.uid)); if (!rz.length) { melde(L('Bitte Rezepte ankreuzen.', 'Please tick some recipes.')); return; }
+  try { const r = await W.mit(L('Rezepte werden gespeichert …', 'Saving the recipes …'), () => TO.t.rezepteSpeichern(rz.map((x) => ({ name: x.name, text: JSON.stringify(schreibeEinzeln(Z, x)) })))); fensterZu(); melde(r.namen.length === 1 ? fuelle(L('Gespeichert: {0}', 'Saved: {0}'), r.namen[0]) : fuelle(L('{0} Rezepte im Tresor-Ordner gespeichert', '{0} recipes saved in the vault folder'), r.namen.length)); }
+  catch (f) { melde(fuelle(L('Speichern ging nicht: {0}', 'Saving failed: {0}'), String(f?.message || f))); }
+}
+/* Automatische Sicherung: höchstens einmal am Tag, nur nach einer Änderung, die letzten zehn bleiben (Kern). Läuft im Leerlauf, frühestens
+   einige Sekunden nach dem Start, und beim Verlassen der App – nie auf dem Weg zum ersten Bild. Ohne gewählten Ordner geschieht nichts
+   (der Kern wird dann gar nicht erst geladen). */
+let toAutoUhr = 0, toAutoLaeuft = false;
+function tresorAutoPlanen(ms = 8000) { if (!E.tresorOrdner) return; clearTimeout(toAutoUhr); toAutoUhr = setTimeout(() => (globalThis.requestIdleCallback || ((f) => setTimeout(f, 50)))(() => tresorAutoOrdner(), { timeout: 10000 }), ms); }
+async function tresorAutoOrdner() {
+  if (toAutoLaeuft || !E.tresorOrdner || !Z.rezepte.some(istInhalt)) return; toAutoLaeuft = true;
+  try { const t = await tresorOrdnerBereit(); if (!t.kann) return; const r = await t.autoSichern(JSON.stringify(schreibe(Z)), E.tresorOrdnerAuto); TO.stand = await t.stand();
+    if (r.art === 'geschrieben') { E.tresorOrdnerAuto = r.merker; sichern(); } else if (r.art === 'kein-ordner') { E.tresorOrdner = null; sichern(); } }
+  catch { /* nächstes Mal wieder; die Sicherung von Hand bleibt */ } finally { toAutoLaeuft = false; }
+}
+/* Leiste „Erste Schritte“ auf einem frischen Gerät: Ordner wählen und die neueste Komplett-Sicherung einlesen. */
+async function toWiederherstellen() {
+  if (!(await toKlar())) return;
+  let l; try { l = await TO.t.liste(); } catch { l = { sicherungen: [] }; }
+  const neu = l.sicherungen.find((x) => x.groesse > 0);   /* eine leere Datei (Schreiben unterbrochen) ist keine Sicherung */
+  if (!neu) { melde(fuelle(L('Im Tresor-Ordner liegt noch keine Sicherung von {0}.', 'There is no backup of {0} in the vault folder yet.'), TO.t.ordner.app)); return toListeFenster(); }
+  await toLesen('sicherungen', neu.name);
+}
 function einfuegen(eingang, beispiel = false) {
   if (beispiel) eingang = { ...eingang, rezepte: eingang.rezepte.map((r) => ({ ...r, beispiel: true })) };
   tresorAuto(); const h = hinweise(eingang), m = fuehreZusammen(Z, eingang);
@@ -1480,9 +1582,9 @@ const merkZeichen = (r) => { const m = merkmaleVon(r); return m.length ? ` <span
 const merkLeiste = (r) => `<div class="merkmale" role="group" aria-label="${L('Variante', 'Variant')}">${MERKMALE.map((m) => { const an = merkmaleVon(r).includes(m); return `<button class="chip merk" data-a="merkmal" data-m="${m}" aria-pressed="${an}" title="${esc(an ? fuelle(L('Als {0} markiert. Tippen nimmt es weg.', 'Marked as {0}. Tap to remove.'), MERK[m][1]()) : fuelle(L('Als {0} markieren', 'Mark as {0}'), MERK[m][1]()))}"><span aria-hidden="true">${MERK[m][0]}</span>${esc(MERK[m][1]())}</button>`; }).join('')}</div>`;
 /* Klaus 24.11.: nach dem Wählen einer Datei die Wahl „Hinzufügen“ (wie bisher, vorne) oder „Ersetzen“. Beispielpakete fragen nicht. */
 let dateiEingang = null;
-function dateiFrage(eingang) {
+function dateiFrage(eingang, herkunft = '') {
   dateiEingang = eingang; const n = eingang.rezepte.length;
-  fenster(`<h2>${L('Datei einlesen', 'Read a file')}</h2><p id="datei-inhalt">${n === 1 ? L('1 Rezept in der Datei', '1 recipe in the file') : fuelle(L('{0} Rezepte in der Datei', '{0} recipes in the file'), n)}</p><div class="reihe"><button class="knopf akz" data-a="datei-dazu">${L('Hinzufügen', 'Add')}</button><button class="knopf" data-a="datei-ersetzen">${L('Ersetzen', 'Replace')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
+  fenster(`<h2>${L('Datei einlesen', 'Read a file')}</h2>${herkunft ? `<p class="ftext" id="datei-name">${esc(herkunft)}</p>` : ''}<p id="datei-inhalt">${n === 1 ? L('1 Rezept in der Datei', '1 recipe in the file') : fuelle(L('{0} Rezepte in der Datei', '{0} recipes in the file'), n)}</p><div class="reihe"><button class="knopf akz" data-a="datei-dazu">${L('Hinzufügen', 'Add')}</button><button class="knopf" data-a="datei-ersetzen">${L('Ersetzen', 'Replace')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
   zuTun = () => { dateiEingang = null; };
 }
 /* Ersetzen (Datei und „Zurückholen“ im Tresor, ein Weg): der jetzige Stand kommt vorher in den Tresor; die Datei ersetzt Rezepte, Ordner,
@@ -1871,8 +1973,17 @@ const A = {
   'bild-waehlen': () => { formLesen(document.querySelector('[data-form=rezept]')); $('datei-bild').click(); },
   'bild-weg': () => { formLesen(document.querySelector('[data-form=rezept]')); s.form.img = ''; zeichne(); },
   'sicherung-teilen': async () => { const d = new Date(); await dateiTeilenGeben(`${ausgabe.name}-${d.toISOString().slice(0, 10)}.json`, JSON.stringify(schreibe(Z)), 'application/json', L('Sicherung gespeichert', 'Backup saved')); },
-  sichern: async () => { const d = new Date(); await dateiGeben(`${ausgabe.name}-${d.toISOString().slice(0, 10)}.json`, JSON.stringify(schreibe(Z)), 'application/json', L('Sicherung gespeichert', 'Backup saved')); },
-  einlesen: () => { fensterZu(); $('datei-sicherung').click(); },
+  sichern: async () => { if (E.tresorOrdner && await toKlar(false)) return toSichern(); const d = new Date(); await dateiGeben(`${ausgabe.name}-${d.toISOString().slice(0, 10)}.json`, JSON.stringify(schreibe(Z)), 'application/json', L('Sicherung gespeichert', 'Backup saved')); },
+  einlesen: async () => { fensterZu(); if (E.tresorOrdner && await toKlar(false)) return toListeFenster(); $('datei-sicherung').click(); },
+  'einlesen-datei': () => { fensterZu(); $('datei-sicherung').click(); },
+  'to-waehlen': () => toWaehlen(),
+  'to-bestaetigen': async () => { if (await toKlar(false)) { melde(L('Zugriff auf den Tresor-Ordner bestätigt', 'Access to the vault folder confirmed')); tresorAutoPlanen(1500); } if (s.ansicht === 'werkstatt') zeichne(); },
+  'to-rezepte': async () => { if (await toKlar()) toRezepteFenster(); },
+  'to-rezepte-los': () => toRezepteLos(),
+  'to-alle': () => { document.querySelectorAll('.to-wahl').forEach((x) => { x.checked = true; TR.wahl.add(x.value); }); $('to-anzahl').textContent = toAnzahl(); },
+  'to-keine': () => { document.querySelectorAll('.to-wahl').forEach((x) => { x.checked = false; }); TR.wahl.clear(); $('to-anzahl').textContent = toAnzahl(); },
+  'to-lesen': (e) => toLesen(e.dataset.art, e.dataset.name),
+  'erste-tresor': () => toWiederherstellen(),
   'datei-dazu': () => { const e = dateiEingang; fensterZu(); if (e) einfuegen(e); },
   'datei-ersetzen': () => { const e = dateiEingang; fensterZu(); if (!e) return; if (!e.rezepte.length) { melde(L('Keine Rezepte in der Datei, nichts ersetzt', 'No recipes in the file, nothing replaced')); return; } ersetze(e, L('Ersetzt: {0} Rezepte', 'Replaced: {0} recipes')); },
   beispiel: () => beispielLaden(),
@@ -2005,7 +2116,7 @@ const gzLos = () => { if (!gz) return; const g = gz; gz = null; clearTimeout(g.u
     sichern(); }
   zeichne(); };
 document.addEventListener('pointerup', gzLos); document.addEventListener('pointercancel', gzLos);
-document.addEventListener('change', (ev) => { if (ev.target.classList?.contains('pq-wahl')) { if (ev.target.checked) PQ.wahl.add(ev.target.value); else PQ.wahl.delete(ev.target.value); pqPruefen(); return; } const evf = ev.target.closest?.('.ev-datum, .ev-gaeste'); if (evf) { evFeld(evf); return; } const o = ev.target.closest?.('.ord-name'); if (o) { Z.ordner = ordUmbenennen(Z.ordner, o.dataset.oid, o.value); sichern(); return; } const f = ev.target.closest?.('.kat-name'); if (!f) return; katNameSetzen(f.dataset.kid, f.value);
+document.addEventListener('change', (ev) => { if (ev.target.classList?.contains('to-wahl')) { if (ev.target.checked) TR.wahl.add(ev.target.value); else TR.wahl.delete(ev.target.value); const a = $('to-anzahl'); if (a) a.textContent = toAnzahl(); return; } if (ev.target.classList?.contains('pq-wahl')) { if (ev.target.checked) PQ.wahl.add(ev.target.value); else PQ.wahl.delete(ev.target.value); pqPruefen(); return; } const evf = ev.target.closest?.('.ev-datum, .ev-gaeste'); if (evf) { evFeld(evf); return; } const o = ev.target.closest?.('.ord-name'); if (o) { Z.ordner = ordUmbenennen(Z.ordner, o.dataset.oid, o.value); sichern(); return; } const f = ev.target.closest?.('.kat-name'); if (!f) return; katNameSetzen(f.dataset.kid, f.value);
   sichern(); });
 document.addEventListener('input', (ev) => { if (ev.target.id === 'schriftregler') { E.schrift = schriftSetzen(document.documentElement, ev.target.value); $('schriftzahl').textContent = E.schrift + ' %'; sichern(); return; } if (ev.target.id === 'zs-zoom' && zs) { zs.z = +ev.target.value / 100; zsZeigen(); } });
 document.addEventListener('input', (ev) => {
@@ -2089,6 +2200,8 @@ async function start() {
   ZU.altTresor().catch(() => {});   /* Tresor-Stände der bisherigen App, einmal */
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});   // Offline-Vorrat; ohne ihn läuft die App genauso, nur nicht ohne Netz
   bilderNachladenPlanen();
+  tresorAutoPlanen();   /* Tresor-Ordner: höchstens einmal am Tag, im Leerlauf nach dem Start – nur wenn einer gewählt ist */
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tresorAutoOrdner(); });   /* und beim Verlassen der App */
   (globalThis.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => katalogHolen().then((k) => { if (!k) return; katalog = katalog || k; if (s.ansicht === 'start' || s.ansicht === 'werkstatt') zeichne(); }).catch(() => {}));   /* erst nach dem Start: der Katalog nennt nur die Größe des Beispielbuchs (PageSpeed 26.11.: er stand am Ende der Ladekette) */
 }
 /* Bis der Bestand gelesen ist, steht der Wartesatz der Seite da (index.html, deutsch); er folgt gleich der Sprache des Geräts. */

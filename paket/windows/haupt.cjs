@@ -10,12 +10,16 @@
 //    appdateigespeichert, ob gespeichert oder abgebrochen wurde (sonst meldete sie „gespeichert“ auch nach „Abbrechen“). Eine .json, die
 //    mit „Öffnen mit“ kommt (Befehlszeile, auch an ein schon offenes Fenster), liegt einmal unter app://paket/_eingang bereit; das
 //    Ereignis appdateieingang sagt der Seite, dass sie da ist. app://paket/_huelle sagt, dass die Hülle beides kann. Weiter keine Brücke.
+//  - Tresor-Ordner (Klaus 07.12.2026: „alles an einem Ort“): die Seite fragt app://paket/_tresor/… (stand, waehlen, liste, datei mit GET/PUT/
+//    DELETE). Der gewählte Ordner steht in tresor-ordner.json im Datenordner; die Wahl beginnt in Dokumente\Tresor (wird angelegt). Gelesen und
+//    geschrieben wird NUR darin (pfad.cjs tresorPfad: keine „..“, keine Verknüpfung nach draußen). Auch das ist keine Brücke: die Seite
+//    spricht nur mit ihrer eigenen Adresse, und nur sie kann das (fremde Seiten öffnet der Browser des Rechners).
 // Nicht gemessen: diese Datei ist geschrieben, aber noch nie unter Windows gelaufen (siehe docs/BAU_APK_WINDOWS.md).
 'use strict';
-const { app, BrowserWindow, Menu, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { aufloesen, kopf, dateiAusArgv, eingangLesen } = require('./pfad.cjs');
+const { aufloesen, kopf, dateiAusArgv, eingangLesen, tresorPfad, tresorListe, tresorSchreiben, TRESOR_MAX } = require('./pfad.cjs');
 
 const SCHEMA = 'app', HOST = 'paket', START = `${SCHEMA}://${HOST}/index.html`;
 const WWW = path.join(__dirname, 'www');
@@ -34,6 +38,31 @@ let fenster = null, eingang = null;
 const anSeite = (ereignis, detail) => { try { if (fenster && !fenster.webContents.isDestroyed()) fenster.webContents.executeJavaScript(`dispatchEvent(new CustomEvent(${JSON.stringify(ereignis)}, { detail: ${JSON.stringify(detail || null)} }))`).catch(() => {}); } catch { /* Fenster weg */ } };
 function nimmDatei(argv) { const d = dateiAusArgv(argv); const e = d ? eingangLesen(d) : null; if (e) { eingang = e; anSeite('appdateieingang'); } }
 const json = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const nein = (status, text = '') => new Response(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+/* ---------- Tresor-Ordner ---------- */
+const tresorMerker = () => path.join(app.getPath('userData'), 'tresor-ordner.json');
+function tresorWurzel() { try { const o = JSON.parse(fs.readFileSync(tresorMerker(), 'utf8')).ordner; return o && fs.statSync(o).isDirectory() ? o : ''; } catch { return ''; } }
+async function tresorAnfrage(anfrage, u) {
+  const art = u.pathname.slice('/_tresor/'.length), m = anfrage.method;
+  if (art === 'stand' && m === 'GET') { const w = tresorWurzel(); return json({ gewaehlt: !!w, ort: w ? path.basename(w) : '' }); }
+  if (art === 'waehlen' && m === 'GET') {
+    const vorgabe = path.join(app.getPath('documents'), 'Tresor'); try { fs.mkdirSync(vorgabe, { recursive: true }); } catch { /* dann eben ohne Vorgabe */ }
+    const r = await dialog.showOpenDialog(fenster, { title: 'Tresor', defaultPath: tresorWurzel() || vorgabe, properties: ['openDirectory', 'createDirectory', 'promptToCreate'] });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) return json({});
+    const o = r.filePaths[0]; try { fs.mkdirSync(o, { recursive: true }); fs.writeFileSync(tresorMerker(), JSON.stringify({ ordner: o })); } catch (f) { return nein(500, String(f.message || f)); }
+    return json({ ort: path.basename(o) });
+  }
+  const w = tresorWurzel(); if (!w) return nein(409, 'kein Ordner gewählt');
+  const ziel = tresorPfad(w, u.searchParams.get('pfad'));
+  if (!ziel) return nein(400, 'Pfad abgelehnt');
+  if (art === 'liste' && m === 'GET') return json({ dateien: tresorListe(ziel) });
+  if (art !== 'datei') return nein(404);
+  if (!/\.json$/i.test(ziel)) return nein(400, 'nur .json');
+  if (m === 'GET') { try { const st = fs.statSync(ziel); if (!st.isFile() || st.size > TRESOR_MAX) return nein(413); return new Response(fs.readFileSync(ziel), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } }); } catch { return nein(404); } }
+  if (m === 'PUT') { try { const text = await anfrage.text(); if (Buffer.byteLength(text) > TRESOR_MAX) return nein(413); tresorSchreiben(ziel, text); return json({ ok: true }); } catch (f) { return nein(500, String(f.message || f)); } }
+  if (m === 'DELETE') { try { fs.unlinkSync(ziel); return json({ geloescht: true }); } catch { return nein(404); } }
+  return nein(405);
+}
 function oeffnen() {
   fenster = new BrowserWindow({
     width: 1200, height: 820, minWidth: 360, minHeight: 520, title: EIN.titel, backgroundColor: EIN.grund || '#2a1a10', autoHideMenuBar: true,
@@ -60,8 +89,9 @@ else {
     protocol.handle(SCHEMA, async (anfrage) => {
       let u; try { u = new URL(anfrage.url); } catch { return new Response('', { status: 400 }); }
       if (u.host !== HOST) return new Response('', { status: 404 });
+      if (u.pathname.startsWith('/_tresor/')) return tresorAnfrage(anfrage, u);
       if (anfrage.method !== 'GET' && anfrage.method !== 'HEAD') return new Response('', { status: 405 });
-      if (u.pathname === '/_huelle') return json({ dateien: 1 });
+      if (u.pathname === '/_huelle') return json({ dateien: 1, tresor: 1 });
       if (u.pathname === '/_eingang') { const e = eingang; eingang = null; return e ? json(e) : new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } }); }
       const z = aufloesen(WWW, u.pathname);
       if (!z.datei) return new Response('Nicht im Paket: ' + u.pathname, { status: z.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });

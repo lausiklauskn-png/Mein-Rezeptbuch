@@ -72,3 +72,18 @@ test('Dateien hinaus und hinein: Plugin AppDatei angemeldet, Öffnen mit und Tei
     assert.equal((pf.match(/<cache-path name="teilen" path="teilen\/" \/>/g) || []).length, 1);
   } finally { rmSync(o, { recursive: true, force: true }); }
 });
+
+// Schritt 10 (Klaus 07.12.2026): gemeinsamer Tresor-Ordner, „alles an einem Ort“.
+test('Tresor-Ordner: Plugin TresorOrdner eingesetzt und angemeldet, mit Ordnerwahl und allen sechs Aufrufen', () => {
+  const o = vorlage();
+  try {
+    const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Tresor-Ordner/);
+    const java = join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.')), p = readFileSync(join(java, 'TresorOrdnerPlugin.java'), 'utf8');
+    assert.ok(p.startsWith(`package ${ID};`) && !p.includes('{appId}'), 'eigene Kennung eingesetzt');
+    assert.match(p, /@CapacitorPlugin\(name = "TresorOrdner"\)/);
+    for (const m of ['stand', 'waehlen', 'liste', 'lies', 'schreibe', 'loesche']) assert.match(p, new RegExp(`public void ${m}\\(PluginCall call\\)`), m);
+    assert.match(p, /ACTION_OPEN_DOCUMENT_TREE/); assert.match(p, /takePersistableUriPermission/);
+    assert.match(p, /x\.equals\("\.\."\)/, 'kein „..“ im Pfad');
+    assert.equal((readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(TresorOrdnerPlugin\.class\)/g) || []).length, 1);
+  } finally { rmSync(o, { recursive: true, force: true }); }
+});

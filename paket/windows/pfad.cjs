@@ -53,4 +53,35 @@ function eingangLesen(datei) {
   try { const st = fs.statSync(datei); if (!st.isFile() || st.size > EINGANG_MAX) return null; return { name: path.basename(datei), text: fs.readFileSync(datei, 'utf8') }; } catch { return null; }
 }
 
-module.exports = { aufloesen, kopf, ART, dateiAusArgv, eingangLesen, EINGANG_MAX };
+/** Tresor-Ordner (Klaus 07.12.2026): ein Pfad, den die Seite nennt („Mein Rezeptbuch/Sicherungen/x.json“), als Datei IM gewählten Ordner.
+ *  Nur einfache Teile: kein „..“, kein „.“ am Anfang eines Teils, kein Rückstrich, kein Doppelpunkt, kein NUL, keine Verknüpfung nach draußen.
+ *  Zurück der volle Pfad oder '' (abgelehnt). Der Ordner selbst muss nicht existieren (beim Schreiben wird er angelegt). */
+function tresorPfad(wurzel, rel) {
+  const r = String(rel || '');
+  if (!wurzel || !r || r.length > 400 || /[\\:\0*?"<>|]/.test(r) || r.startsWith('/')) return '';
+  const teile = r.split('/');
+  if (teile.some((t) => !t || t === '.' || t === '..' || t.startsWith('.') || /[. ]$/.test(t))) return '';
+  const w = path.resolve(wurzel), ziel = path.resolve(w, ...teile);
+  if (!ziel.startsWith(w + path.sep)) return '';
+  /* eine Verknüpfung auf dem Weg darf nicht hinausführen: der längste vorhandene Teil wird echt aufgelöst */
+  let da = ziel; while (da !== w && !fs.existsSync(da)) da = path.dirname(da);
+  try { const echt = fs.realpathSync(da), echteW = fs.realpathSync(w); if (echt !== echteW && !echt.startsWith(echteW + path.sep)) return ''; } catch { return ''; }
+  return ziel;
+}
+
+/** Dateien eines Ordners im Tresor: [{ name, groesse, datum }], nur .json; fehlt der Ordner: []. */
+function tresorListe(ordner) {
+  try { return fs.readdirSync(ordner, { withFileTypes: true }).filter((e) => e.isFile() && /\.json$/i.test(e.name)).map((e) => { const st = fs.statSync(path.join(ordner, e.name)); return { name: e.name, groesse: st.size, datum: st.mtimeMs }; }); } catch { return []; }
+}
+
+/** Schreibt erst in eine Nebendatei und benennt dann um: eine halb geschriebene Sicherung bleibt nie unter dem richtigen Namen liegen. */
+function tresorSchreiben(datei, text) {
+  fs.mkdirSync(path.dirname(datei), { recursive: true });
+  const neben = datei + '.schreibt-' + process.pid;
+  fs.writeFileSync(neben, text, 'utf8'); fs.renameSync(neben, datei);
+}
+
+/** Größte Sicherung im Tresor-Ordner (mit Bildern können es viele MB sein). */
+const TRESOR_MAX = 200 * 1024 * 1024;
+
+module.exports = { aufloesen, kopf, ART, dateiAusArgv, eingangLesen, EINGANG_MAX, TRESOR_MAX, tresorPfad, tresorListe, tresorSchreiben };

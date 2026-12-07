@@ -1937,3 +1937,37 @@ Klaus: „der JSON-Export hat keine Datei gespeichert, sondern 0 Kilobyte“. Im
 ## 📱 App-Zeichen neu: Strichzeichnung auf eigenem Hintergrund (Klaus 07.12.2026, PWA 0.26.2)
 
 Klaus: „Siehst du den weißen Rand im ersten Icon? … nicht ganz so groß … gefährlich nah am Rand … notfalls das Strich-Icon aus der PWA-App und einen neuen Hintergrund.“ `paket/zeichen/rezeptbuch/` neu aus `tools/zeichen-bauen.py`: Hintergrund als warme Wasserfarbe ohne inneres Feld (vorher Kachel mit weißen Ecken), Vordergrund = `icons/rezeptbuch-neu-512.png`, Umkreis 300 px von 341 (88 % der runden Maske, vorher 339), Einzelbild (Windows, ältere Starter) abgerundet ohne Rand, Zeichnung 76 % der Kante. Mixarium dasselbe (Bauer byte-gleich). ⚠ Am Gerät nicht gesehen; wirkt erst mit der neuen APK bzw. dem neuen Installer. Favicons der PWA unverändert (Strichzeichnung füllt 92 % der Breite).
+
+## 🗄 Gemeinsamer Tresor-Ordner (Klaus 07.12.2026, PWA 0.27.0, Kern 0.42.0)
+
+Klaus: *„Die Sicherungen können als JSON gemacht werden, aber das Backup der App, und das soll alles im Prinzip alles an einem Ort sein.
+Auch von meinem Mixarium.“* Vorher landete jede Sicherung im Download-Ordner (Browser), in der APK fragte Android jedes Mal, unter Windows „Speichern unter“.
+- Einstellungen → Sichern → **Tresor-Ordner wählen**, davor der Satz „Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.“
+  (Muster: Ablage „KI-Modelle“). Darin `Mein Rezeptbuch/Sicherungen/` und `Mein Rezeptbuch/Rezepte/`; Muttis legt `Muttis Rezeptbuch/…` an, das Mixarium
+  später `Mein Mixarium/…`. Der In-App-Tresor (`kern/speicher/tresor.mjs`) bleibt unverändert.
+- **Komplett-Sicherung** (Format `schreibe()`, ohne KI-Schlüssel): „Sicherung in den Tresor-Ordner“ (ersetzt den Download, sobald ein Ordner gewählt ist)
+  und automatisch **höchstens einmal am Tag, nur nach einer Änderung**, im Leerlauf ≥ 8 s nach dem Start und beim Verlassen der App; die letzten **10**
+  automatischen („… (auto).json“) bleiben, von Hand gespeicherte werden nie gelöscht. Merker `E.tresorOrdnerAuto = { tag, pruef }`.
+- **Einzelne Rezepte**: ankreuzen → je Rezept eine Datei unter seinem Namen (bereinigt, Doppelte „ (2)“), Format `schreibeEinzeln` (Kern `sicherung`):
+  ein Rezept, seine Kategorie und sein Ordner, **ohne** Schlüssel `notizen` (sonst löschte „Ersetzen“ alle Notizen). Teilen und QR bleiben daneben.
+- **Sicherung einlesen** zeigt mit Ordner die Dateien (neueste zuerst, Sicherungen und Rezepte getrennt) → Hinzufügen/Ersetzen; der Dateiwähler bleibt.
+  „Erste Schritte“: **Tresor-Ordner wählen und wiederherstellen** (neueste nicht-leere Komplett-Sicherung).
+- Kern `oberflaeche/tresorordner.mjs` (app-neutral: `titel`, `rezepte`), Türen: Android-Plugin **TresorOrdner** (`paket/android/TresorOrdnerPlugin.java.vorlage`,
+  `nachbessern.mjs` Schritt 10, ACTION_OPEN_DOCUMENT_TREE + takePersistableUriPermission, SD-Karte erlaubt) · Windows-Hülle `app://paket/_tresor/…`
+  (`haupt.cjs`, `pfad.cjs tresorPfad`: kein „..“, keine Verknüpfung nach draußen, nur .json; Vorgabe Dokumente\Tresor; **ohne Brücke**) · Browser am
+  Computer `showDirectoryPicker` (Ordner in IndexedDB `KuechenKern-tresorordner`, je Ausgabe; nach einem Browser-Neustart einmal „Zugriff bestätigen“) ·
+  Handy-Browser: keine Tür, die Einstellungen sagen ehrlich, dass es beim Download bleibt.
+- ⚠ **Der Baustein wird nur geladen, wenn er gebraucht wird** (Einstellungen, ein Tipp, oder ein Ordner ist schon gewählt). Lighthouse (lokal, Handy-Profil,
+  je 5 Läufe, Median, über python http.server ohne Kompression – nur der Vergleich zählt): vorher 70 · LCP 9,46 s · TBT 44 ms · FCP 3,00 s →
+  nachher 69 · LCP 9,51 s · TBT 40 ms · FCP 3,05 s. Innerhalb der Streuung (LCP vorher 9,32–9,55 s); app.mjs ist um den Tresor-Teil länger.
+- ⚠ Ein eigener Wächter war zuerst blind: `waitForFunction` mit einer **async**-Prüfung ist sofort „wahr“ (eine Zusage ist ein Objekt). Gewartet wird jetzt in Node.
+- Proben: `test/kern-tresorordner.test.js` (13), `test/paket-android-teilen.test.js` (+1), `test/paket-windows-dateien.test.js` (+1),
+  `tests/smoke_neu_tresorordner.mjs` (Browser mit echtem OPFS-Ordner, frisches Gerät, Handy-Browser, APK gestellt; 40 grün),
+  `tests/smoke_windows_tresor.mjs` (echte Hülle, `ELECTRON=… xvfb-run -a node …`; 18 grün), Gegenprobe `tests/gegenprobe_tresorordner.mjs` (16 Fälle,
+  `NUR_ANKER=1`, `NUR_FALL=…`): **16 gefangen · 0 · 0 · 0**. ⚠ Der erste volle Lauf meldete **13 gefangen · 2 durchgerutscht · 1 aus falschem Grund** –
+  alle drei im Prüfwerkzeug: die Handsicherung war jünger als die Autos (Sabotage traf den Nachbarn), „zweimal am Tag“ übersah „(auto) (2).json“, und
+  `tresorPfad` hat drei Riegel, die einander decken (einzeln nicht gegenprüfbar, benannte Grenze; sabotiert wird die ganze Prüfung). `smoke_neu_erste` erwartet jetzt fünf Wege (benannt ersetzt).
+- ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, Gradle nicht gelaufen · eine ältere APK ohne Plugin sagt „Diese Fassung … kennt den
+  Tresor-Ordner noch nicht“ · im Browser entsteht eine Datei beim Schreiben erst leer (Abbruch mitten im Schreiben → leere Datei; das Wiederherstellen
+  überspringt sie) · sehr große Sicherungen gehen in der APK als ein Text über die Brücke (≤ 200 MB) · die Modell-Ablage gibt bei einem Wechsel ihre
+  Erlaubnis ab, auch wenn der Tresor zufällig denselben Ordner nutzt (ihr Plugin ist byte-gleich mit dem Mixarium und bleibt unangetastet).

@@ -26,6 +26,9 @@
 //      (Speichern-Dialog von Android, Teilen-Menü, Datei aus „Öffnen mit“/„Teilen“), dazu zwei intent-filter in der MainActivity
 //      (VIEW und SEND mit application/json) und der Cache-Ordner teilen/ für den FileProvider. Die WebView kennt keinen Download über
 //      <a download> – ohne das Plugin meldete die App „Sicherung gespeichert“, und nichts war gespeichert.
+//  10. Gemeinsamer Tresor-Ordner (Klaus 07.12.2026: „alles an einem Ort“): das Plugin „TresorOrdner“ aus
+//      paket/android/TresorOrdnerPlugin.java.vorlage (Ordnerwahl des Systems, dauerhafte Erlaubnis; Sicherungen und einzelne Rezepte unter
+//      <Tresor>/<App>/…). Keine Sonderrechte, keine weitere Stelle im Manifest.
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
@@ -78,6 +81,7 @@ if (schema && !m.includes(`android:scheme="${schema}"`)) m = einmal(m, /^([ \t]*
 if (!m.includes('android.intent.action.SEND')) m = einmal(m, /^([ \t]*)<\/activity>[ \t]*$/m, ['VIEW', 'SEND'].map((a) => `$1    <intent-filter>\n$1        <action android:name="android.intent.action.${a}" />\n$1        <category android:name="android.intent.category.DEFAULT" />\n$1        <data android:mimeType="application/json" />\n$1    </intent-filter>\n`).join('') + '$&', 'Öffnen mit / Teilen (application/json)');
 writeFileSync(gradle, g); writeFileSync(manifest, m);
 writeFileSync(join(javaOrdner, 'AppDateiPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'AppDateiPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
+writeFileSync(join(javaOrdner, 'TresorOrdnerPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'TresorOrdnerPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
 
@@ -90,6 +94,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(VollbildPlugin.class);
         registerPlugin(ModellAblagePlugin.class);
         registerPlugin(AppDateiPlugin.class);
+        registerPlugin(TresorOrdnerPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
     }
@@ -133,4 +138,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Tresor-Ordner · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);

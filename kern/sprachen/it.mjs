@@ -255,4 +255,5 @@ export default {
   "passt": "sufficiente",
   "knapp": "al limite",
   "zu wenig": "insufficiente",
+  "Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.": "Crea una cartella «Tresor» e sceglila. Tutte le app scelgono la stessa.",
 };

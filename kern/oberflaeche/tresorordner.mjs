@@ -1,0 +1,200 @@
+// Küchen-Kern · Gemeinsamer Tresor-Ordner für alle Pro-Apps (Klaus 07.12.2026: „Die Sicherungen können als JSON gemacht werden, aber das
+// Backup der App, und das soll alles im Prinzip alles an einem Ort sein. Auch von meinem Mixarium.“).
+// Ein Ordner, den der Mensch einmal je App wählt (dauerhaft gemerkt). Darin legt JEDE App ihren eigenen Unterordner an:
+//   <Tresor>/<App-Titel>/Sicherungen/   Komplett-Sicherungen (Format von kern/sicherung schreibe(), ohne KI-Schlüssel)
+//                                       „… (auto).json“: automatisch, höchstens einmal am Tag, nur wenn sich etwas geändert hat;
+//                                       die letzten AUTO_BEHALTEN bleiben, ältere automatische werden gelöscht – von Hand gespeicherte NIE.
+//   <Tresor>/<App-Titel>/Rezepte/       je Rezept eine Datei unter seinem Namen (Sicherungsformat mit einem Rezept)
+// App-neutral: Titel und Name des Rezepte-Ordners kommen von der App (Mein Rezeptbuch, Muttis Rezeptbuch, Mein Mixarium).
+// Der In-App-Tresor (kern/speicher/tresor.mjs) bleibt davon unberührt.
+//
+// Die Dateiarbeit macht `nativ` – je Plattform eine Tür, alle mit denselben Aufrufen:
+//   nativ = { art: 'android'|'windows'|'browser', stand()→{gewaehlt, ort, erlaubnis:'ja'|'fragen'}, waehlen()→{ort}|null (null = abgebrochen),
+//             bestaetigen()→bool, liste(ordner)→[{name, groesse, datum}], lies(pfad)→string|null, schreibe(pfad, text), loesche(pfad)→bool }
+//   Android  Plugin „TresorOrdner“ (paket/android/TresorOrdnerPlugin.java.vorlage, eingesetzt von nachbessern.mjs, Schritt 10)
+//   Windows  die Hülle beantwortet app://paket/_tresor/… (paket/windows/haupt.cjs) – keine Brücke, kein Vorlade-Skript
+//   Browser  showDirectoryPicker (Chrome/Edge am Computer); der Ordner liegt in IndexedDB, nach einem Neustart fragt der Browser
+//            einmal nach („bestaetigen“, braucht einen Tipp). Am Handy-Browser gibt es das nicht: dann `null`, und es bleibt beim Download.
+// In Node prüfbar mit einem gestellten `nativ` (test/kern-tresorordner.test.js).
+
+export const SICHERUNGEN = 'Sicherungen';
+export const AUTO_BEHALTEN = 10;
+export const SATZ = {
+  de: 'Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.',
+  en: 'Create a folder “Tresor” and choose it. All apps choose the same one.',
+};
+
+const VERBOTEN = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
+const RESERVIERT = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;   /* Windows-Gerätenamen */
+/** Ein Rezeptname als Dateiname: ohne Zeichen, die Windows, Android oder ein USB-Stick ablehnen, höchstens 80 Zeichen, nie leer. */
+export function dateiName(name, ersatz = 'Rezept') {
+  let n = String(name ?? '').normalize('NFC').replace(VERBOTEN, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').replace(/^\.+/, '');
+  if (n.length > 80) n = n.slice(0, 80).replace(/[. ]+$/, '');
+  if (!n) n = ersatz;
+  if (RESERVIERT.test(n)) n += '_';
+  return n;
+}
+
+/** Ein Name, der in `vorhanden` (Dateinamen, Groß/Klein egal) noch nicht steht: „Name.json“, sonst „Name (2).json“, „Name (3).json“ … */
+export function eindeutig(basis, vorhanden, endung = '.json') {
+  const da = new Set([...vorhanden].map((x) => String(x).toLowerCase()));
+  if (!da.has((basis + endung).toLowerCase())) return basis + endung;
+  for (let i = 2; ; i++) { const n = `${basis} (${i})${endung}`; if (!da.has(n.toLowerCase())) return n; }
+}
+
+const zwei = (x) => String(x).padStart(2, '0');
+/** Name einer Komplett-Sicherung, nach Datum sortierbar: „Mein Rezeptbuch 2026-12-07 14-30.json“, automatisch mit „ (auto)“. */
+export function sicherungsName(titel, jetzt = new Date(), auto = false) {
+  const d = `${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())} ${zwei(jetzt.getHours())}-${zwei(jetzt.getMinutes())}`;
+  return `${dateiName(titel, 'Sicherung')} ${d}${auto ? ' (auto)' : ''}`;
+}
+export const istAuto = (name) => / \(auto\)(?: \(\d+\))?\.json$/i.test(String(name));
+const tagVon = (jetzt) => `${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())}`;
+
+/** Neueste zuerst: nach Datum der Datei, bei gleichem Datum nach Namen (der trägt Datum und Uhrzeit). */
+export const neuesteZuerst = (l) => [...l].sort((a, b) => (b.datum || 0) - (a.datum || 0) || String(b.name).localeCompare(String(a.name)));
+
+/** Welche AUTOMATISCHEN Sicherungen weg dürfen: alle außer den `behalten` neuesten. Von Hand gespeicherte stehen nie darin. */
+export function wegZuRaeumen(liste, behalten = AUTO_BEHALTEN) {
+  return neuesteZuerst(liste.filter((x) => istAuto(x.name) && /\.json$/i.test(x.name))).slice(behalten).map((x) => x.name);
+}
+
+/** Ist heute eine automatische Sicherung fällig? Höchstens einmal am Tag, und nur, wenn sich seit der letzten etwas geändert hat. */
+export function autoFaellig(merker, pruef, jetzt = new Date()) {
+  const m = merker && typeof merker === 'object' ? merker : {};
+  return m.tag !== tagVon(jetzt) && m.pruef !== pruef;
+}
+
+/** Prüfwert eines Textes (SHA-256, sonst FNV-1a): nur zum Vergleichen „hat sich etwas geändert“. */
+export async function pruefwert(text) {
+  const s = String(text);
+  try { const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+  catch { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'fnv' + h.toString(16) + ':' + s.length; }
+}
+
+/**
+ * Der Tresor-Ordner einer App.
+ * @param {{ titel: string, rezepte?: string, nativ: object|null }} o  titel = Unterordner der App („Mein Rezeptbuch“), rezepte = Name des
+ *        Ordners für einzelne Rezepte (Vorgabe „Rezepte“; das Mixarium kann „Getränke“ nehmen).
+ */
+export function tresorOrdner({ titel, rezepte = 'Rezepte', nativ }) {
+  const app = dateiName(titel, 'App'), ordS = `${app}/${SICHERUNGEN}`, ordR = `${app}/${dateiName(rezepte, 'Rezepte')}`;
+  const nur = (l) => (Array.isArray(l) ? l : []).filter((x) => x && /\.json$/i.test(String(x.name || '')));
+  const t = {
+    art: nativ?.art || '',
+    kann: !!nativ,
+    ordner: { app, sicherungen: ordS, rezepte: ordR },
+    /** { gewaehlt, ort, erlaubnis } – ohne Tür { gewaehlt:false } */
+    async stand() { if (!nativ) return { gewaehlt: false, ort: '', erlaubnis: '' }; try { const s = await nativ.stand(); return { gewaehlt: !!s?.gewaehlt, ort: String(s?.ort || ''), erlaubnis: s?.erlaubnis === 'fragen' ? 'fragen' : s?.gewaehlt ? 'ja' : '' }; } catch { return { gewaehlt: false, ort: '', erlaubnis: '' }; } },
+    /** Ordner wählen: { ort } oder null (abgebrochen). */
+    async waehlen() { if (!nativ) return null; const r = await nativ.waehlen(); return r && r.ort != null ? { ort: String(r.ort) } : null; },
+    /** Nach einem Neustart des Browsers den Zugriff bestätigen (braucht einen Tipp). Android/Windows: immer true. */
+    async bestaetigen() { if (!nativ) return false; return nativ.bestaetigen ? !!(await nativ.bestaetigen()) : true; },
+    /** Was im Tresor dieser App liegt, neueste zuerst: { sicherungen:[{name, datum, groesse, auto}], rezepte:[…] } */
+    async liste() {
+      const [s, r] = await Promise.all([nativ.liste(ordS).catch(() => []), nativ.liste(ordR).catch(() => [])]);
+      const form = (x) => ({ name: String(x.name), datum: Number(x.datum) || 0, groesse: Number(x.groesse) || 0, auto: istAuto(x.name) });
+      return { sicherungen: neuesteZuerst(nur(s).map(form)), rezepte: neuesteZuerst(nur(r).map(form)) };
+    },
+    /** Eine Datei aus dem Tresor lesen. art: 'sicherungen' | 'rezepte'. */
+    async lies(art, name) { if (String(name).includes('/') || String(name).includes('\\')) throw new Error('kein Dateiname'); const t2 = await nativ.lies(`${art === 'rezepte' ? ordR : ordS}/${name}`); if (t2 == null) throw new Error('Die Datei ist nicht mehr da.'); return t2; },
+    /** Komplett-Sicherung von Hand: { name }. */
+    async sicherungSpeichern(text, jetzt = new Date()) {
+      const da = nur(await nativ.liste(ordS).catch(() => [])).map((x) => x.name), name = eindeutig(sicherungsName(app, jetzt, false), da);
+      await nativ.schreibe(`${ordS}/${name}`, text); return { name };
+    },
+    /** Automatische Sicherung, wenn fällig. Zurück { art: 'geschrieben', name, merker, geloescht } · { art: 'nicht-faellig' } ·
+     *  { art: 'kein-ordner' } · { art: 'fragen' } (Browser: Zugriff erst nach einem Tipp). `merker` danach bei der App speichern. */
+    async autoSichern(text, merker, jetzt = new Date()) {
+      const st = await t.stand();
+      if (!st.gewaehlt) return { art: 'kein-ordner' };
+      if (st.erlaubnis === 'fragen') return { art: 'fragen' };
+      const pruef = await pruefwert(text);
+      if (!autoFaellig(merker, pruef, jetzt)) return { art: 'nicht-faellig' };
+      const da = nur(await nativ.liste(ordS).catch(() => [])), name = eindeutig(sicherungsName(app, jetzt, true), da.map((x) => x.name));
+      await nativ.schreibe(`${ordS}/${name}`, text);
+      const weg = wegZuRaeumen([...da, { name, datum: jetzt.getTime() + 1 }]), geloescht = [];
+      for (const n of weg) { try { if (await nativ.loesche(`${ordS}/${n}`)) geloescht.push(n); } catch { /* bleibt liegen, nächstes Mal wieder */ } }
+      return { art: 'geschrieben', name, merker: { tag: tagVon(jetzt), pruef }, geloescht };
+    },
+    /** Einzelne Rezepte: dateien = [{ name (Rezeptname), text }]. Je Rezept eine Datei, Doppelte bekommen „ (2)“. Zurück { namen }. */
+    async rezepteSpeichern(dateien) {
+      const da = nur(await nativ.liste(ordR).catch(() => [])).map((x) => x.name), namen = [];
+      for (const d of dateien) { const n = eindeutig(dateiName(d.name), [...da, ...namen]); await nativ.schreibe(`${ordR}/${n}`, d.text); namen.push(n); }
+      return { namen };
+    },
+  };
+  return t;
+}
+
+/* ---------------- Türen je Plattform ---------------- */
+
+/** Android: das Plugin „TresorOrdner“ über Capacitor. */
+export function tresorAndroid(w = globalThis) {
+  let c; try { c = w.Capacitor; if (!c?.isNativePlatform?.() || typeof c.nativePromise !== 'function') return null; } catch { return null; }
+  const p = (m, o = {}) => c.nativePromise('TresorOrdner', m, o);
+  return {
+    art: 'android',
+    stand: async () => { const r = await p('stand'); return { gewaehlt: !!r?.gewaehlt, ort: r?.ort || '', erlaubnis: r?.gewaehlt ? 'ja' : '' }; },
+    waehlen: async () => { try { return await p('waehlen'); } catch (f) { if (/abgebrochen/.test(String(f?.message || f))) return null; throw f; } },
+    bestaetigen: async () => true,
+    liste: async (ordner) => (await p('liste', { ordner }))?.dateien || [],
+    lies: async (pfad) => { const r = await p('lies', { pfad }); return typeof r?.text === 'string' ? r.text : null; },
+    schreibe: async (pfad, text) => { await p('schreibe', { pfad, text }); },
+    loesche: async (pfad) => !!(await p('loesche', { pfad }))?.geloescht,
+  };
+}
+
+/** Windows-Hülle: app://paket/_tresor/… (paket/windows/haupt.cjs). Eine ältere Hülle kennt das nicht → null. */
+export async function tresorHuelle(w = globalThis) {
+  try { if (!(w.location?.protocol === 'app:' && w.location?.host === 'paket')) return null; const r = await w.fetch('/_huelle', { cache: 'no-store' }); if (!r.ok || !(await r.json())?.tresor) return null; } catch { return null; }
+  const q = (pfad) => '?pfad=' + encodeURIComponent(pfad);
+  const hol = async (adr, o) => { const r = await w.fetch('/_tresor/' + adr, { cache: 'no-store', ...o }); if (r.status === 404) return null; if (!r.ok) throw new Error((await r.text().catch(() => '')) || 'HTTP ' + r.status); return r; };
+  return {
+    art: 'windows',
+    stand: async () => { const j = await (await hol('stand')).json(); return { gewaehlt: !!j.gewaehlt, ort: j.ort || '', erlaubnis: j.gewaehlt ? 'ja' : '' }; },
+    waehlen: async () => { const j = await (await hol('waehlen')).json(); return j?.ort ? { ort: j.ort } : null; },
+    bestaetigen: async () => true,
+    liste: async (ordner) => { const r = await hol('liste' + q(ordner)); return r ? (await r.json()).dateien || [] : []; },
+    lies: async (pfad) => { const r = await hol('datei' + q(pfad)); return r ? r.text() : null; },
+    schreibe: async (pfad, text) => { await hol('datei' + q(pfad), { method: 'PUT', body: text, headers: { 'content-type': 'application/json; charset=utf-8' } }); },
+    loesche: async (pfad) => { const r = await hol('datei' + q(pfad), { method: 'DELETE' }); return !!r; },
+  };
+}
+
+/* Browser: der gewählte Ordner (FileSystemDirectoryHandle) liegt in einer eigenen kleinen IndexedDB. */
+const DB = 'KuechenKern-tresorordner', ST = 'ordner';
+function dbTun(w, art, wert) {
+  return new Promise((fertig, fehl) => {
+    const a = w.indexedDB.open(DB, 1);
+    a.onupgradeneeded = () => a.result.createObjectStore(ST);
+    a.onerror = () => fehl(a.error);
+    a.onsuccess = () => { const db = a.result, tx = db.transaction(ST, art === 'lies' ? 'readonly' : 'readwrite'), s = tx.objectStore(ST);
+      const r = art === 'lies' ? s.get('wahl') : s.put(wert, 'wahl'); r.onsuccess = () => { fertig(r.result); }; tx.oncomplete = () => db.close(); r.onerror = () => fehl(r.error); };
+  });
+}
+/** Browser am Computer (Chrome/Edge): showDirectoryPicker. `schluessel` trennt die Apps auf derselben Adresse (github.io). Ohne → null. */
+export function tresorBrowser(w = globalThis, schluessel = 'app') {
+  if (typeof w.showDirectoryPicker !== 'function' || !w.indexedDB) return null;
+  let h = null;
+  const holen = async () => { if (h) return h; const x = await dbTun(w, 'lies').catch(() => null); h = x && x[schluessel] ? x[schluessel] : null; return h; };
+  const merken = async (neu) => { const x = (await dbTun(w, 'lies').catch(() => null)) || {}; x[schluessel] = neu; await dbTun(w, 'schreib', x); h = neu; };
+  const erlaubt = async (hh) => { try { return (await hh.queryPermission({ mode: 'readwrite' })) === 'granted'; } catch { return false; } };
+  const ordnerIn = async (pfad, anlegen) => { let d = await holen(); if (!d) throw new Error('kein Ordner gewählt'); for (const teil of pfad.split('/').filter(Boolean)) d = await d.getDirectoryHandle(teil, { create: anlegen }); return d; };
+  const teile = (pfad) => { const i = pfad.lastIndexOf('/'); return [pfad.slice(0, i), pfad.slice(i + 1)]; };
+  return {
+    art: 'browser',
+    stand: async () => { const d = await holen(); if (!d) return { gewaehlt: false, ort: '' }; return { gewaehlt: true, ort: d.name, erlaubnis: (await erlaubt(d)) ? 'ja' : 'fragen' }; },
+    waehlen: async () => { let d; try { d = await w.showDirectoryPicker({ id: 'tresor', mode: 'readwrite', startIn: 'documents' }); } catch (f) { if (f?.name === 'AbortError') return null; throw f; } await merken(d); return { ort: d.name }; },
+    bestaetigen: async () => { const d = await holen(); if (!d) return false; try { return (await d.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch { return false; } },
+    liste: async (ordner) => { let d; try { d = await ordnerIn(ordner, false); } catch { return []; } const l = []; for await (const [name, e] of d.entries()) { if (e.kind !== 'file') continue; try { const f = await e.getFile(); l.push({ name, groesse: f.size, datum: f.lastModified }); } catch { /* nicht lesbar */ } } return l; },
+    lies: async (pfad) => { const [o, n] = teile(pfad); try { return await (await (await (await ordnerIn(o, false)).getFileHandle(n)).getFile()).text(); } catch { return null; } },
+    schreibe: async (pfad, text) => { const [o, n] = teile(pfad); const f = await (await ordnerIn(o, true)).getFileHandle(n, { create: true }); const s = await f.createWritable(); await s.write(text); await s.close(); },
+    loesche: async (pfad) => { const [o, n] = teile(pfad); try { await (await ordnerIn(o, false)).removeEntry(n); return true; } catch { return false; } },
+  };
+}
+
+/** Die Tür dieser Plattform: Android-Plugin, Windows-Hülle, Browser am Computer – oder null (Handy-Browser, ältere Hülle). */
+export async function tresorNativ(w = globalThis, schluessel = 'app') {
+  return tresorAndroid(w) || (await tresorHuelle(w)) || (w.location?.protocol === 'app:' ? null : tresorBrowser(w, schluessel));
+}
