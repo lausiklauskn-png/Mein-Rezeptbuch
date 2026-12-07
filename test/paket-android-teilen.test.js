@@ -59,6 +59,11 @@ test('Dateien hinaus und hinein: Plugin AppDatei angemeldet, Öffnen mit und Tei
     assert.match(p, /@CapacitorPlugin\(name = "AppDatei"\)/);
     for (const m of ['speichern', 'teilen', 'eingang']) assert.match(p, new RegExp(`public void ${m}\\(PluginCall call\\)`), m);
     assert.match(p, /ACTION_CREATE_DOCUMENT/); assert.match(p, /triggerWindowJSEvent\("appdateieingang"\)/);
+    /* Klaus 07.12.2026: große Sicherung = 0 KB. Die Bytes dürfen nicht im offenen Aufruf über den Dialog getragen werden (Bundle ~1 MB). */
+    const sp = p.slice(p.indexOf('public void speichern('), p.indexOf('public void teilen('));
+    assert.ok(sp.indexOf('remove("b64")') > 0 && sp.indexOf('remove("b64")') < sp.indexOf('startActivityForResult'), 'b64 verlässt den Aufruf vor dem Dialog');
+    assert.match(sp, /getCacheDir\(\), "speichern"/, 'Zwischendatei im Cache');
+    assert.match(sp, /DocumentsContract\.deleteDocument/, 'eine leere Datei bleibt nicht stehen');
     assert.equal((readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(AppDateiPlugin\.class\)/g) || []).length, 1);
     const m = manifest(o);
     for (const a of ['VIEW', 'SEND']) assert.equal((m.match(new RegExp(`<action android:name="android\\.intent\\.action\\.${a}" />\\s*<category android:name="android\\.intent\\.category\\.DEFAULT" />\\s*<data android:mimeType="application/json" />`, 'g')) || []).length, 1, a);

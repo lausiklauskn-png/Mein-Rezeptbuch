@@ -1929,3 +1929,7 @@ kennen `paket`. Empfang über `empfangenPaket` (Namen, „Alle ins Buch überneh
 - Proben: `test/kern-qr.test.js` (30), `tests/smoke_neu_paket_qr.mjs` 21 grün. Gegenprobe in einer Wegwerf-Kopie: 8 Sabotagen, 8 gefangen.
 - ⚠ Benannte Grenzen: am Gerät nicht gemessen · ein Code nahe Version 40 ist am Bildschirm eng · ohne Bilder · Mixarium nicht nachgezogen
   (Zugriff in dieser Sitzung nicht freigegeben; steht im Briefkasten, Runde W).
+
+## 🩹 Sicherung in der APK kam mit 0 KB an (Klaus 07.12.2026, PWA 0.26.1)
+
+Klaus: „der JSON-Export hat keine Datei gespeichert, sondern 0 Kilobyte“. Im Browser ist die Sicherung voll (gemessen 3,9 MB). In der APK trug `AppDatei.speichern` die ganze Sicherung als `b64` im offenen Aufruf über Androids Speichern-Dialog; Capacitor legt ihn dabei im Sicherungs-Bundle der Activity ab (~1 MB). Eine Sicherung mit Bildern ist größer, die Daten gingen verloren, die vom Dialog angelegte Datei blieb leer. Jetzt: Bytes vorher in `cache/speichern/`, `b64` wird aus dem Aufruf genommen, danach Kopie in die gewählte Datei; schlägt das fehl, wird die leere Datei gelöscht. Probe `test/paket-android-teilen.test.js` (mit altem Plugin rot). ⚠ Die Ursache ist aus dem Code geschlossen, nicht am Gerät gemessen; Gradle über `paket-bauen.yml`.
