@@ -1,0 +1,193 @@
+package {appId};
+
+// Gemeinsamer Tresor-Ordner (Klaus 07.12.2026: „das soll alles im Prinzip alles an einem Ort sein. Auch von meinem Mixarium.“).
+// Baustein für jede Pro-App: wortgleich übernehmen, nur {appId} wird ersetzt (paket/android/nachbessern.mjs, Schritt 10). Die Seite ruft es
+// über kern/oberflaeche/tresorordner.mjs. Muster: ModellAblagePlugin (Ordnerwahl des Systems, dauerhafte Erlaubnis, SD-Karte erlaubt).
+//  · stand                  {gewaehlt, ort}
+//  · waehlen                Ordnerwahl von Android (ACTION_OPEN_DOCUMENT_TREE), dauerhafte Erlaubnis, keine Sonderrechte; {ort} oder „abgebrochen“
+//  · liste {ordner}         {dateien:[{name, groesse, datum}]} (nur .json; fehlt der Ordner: leer)
+//  · lies {pfad}            {text} oder {} (nicht da)
+//  · schreibe {pfad, text}  legt fehlende Ordner an und überschreibt eine vorhandene Datei
+//  · loesche {pfad}         {geloescht}
+// Pfade sind relativ zum gewählten Ordner, nur einfache Teile (kein „..“, kein „.“ am Anfang). Text als UTF-8.
+
+import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.UriPermission;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@CapacitorPlugin(name = "TresorOrdner")
+public class TresorOrdnerPlugin extends Plugin {
+    static final long GRENZE = 200L * 1024 * 1024;
+    private final ExecutorService arbeit = Executors.newSingleThreadExecutor();
+
+    private SharedPreferences prefs() { return getContext().getSharedPreferences("tresorordner", Activity.MODE_PRIVATE); }
+    private ContentResolver cr() { return getContext().getContentResolver(); }
+
+    /** Der gewählte Ordner, nur solange die Erlaubnis noch gilt. */
+    private Uri baum() {
+        String s = prefs().getString("baum", null); if (s == null) return null;
+        Uri u = Uri.parse(s);
+        for (UriPermission p : cr().getPersistedUriPermissions()) if (p.getUri().equals(u) && p.isReadPermission() && p.isWritePermission()) return u;
+        return null;
+    }
+
+    private static String[] teile(String pfad) throws Exception {
+        if (pfad == null || pfad.isEmpty() || pfad.length() > 400 || pfad.startsWith("/") || pfad.contains("\\") || pfad.contains(":") || pfad.contains("\0")) throw new Exception("Pfad abgelehnt");
+        String[] t = pfad.split("/", -1);
+        for (String x : t) if (x.isEmpty() || x.equals(".") || x.equals("..") || x.startsWith(".")) throw new Exception("Pfad abgelehnt");
+        return t;
+    }
+
+    /** {id, mime, groesse, datum} des Kindes mit diesem Namen, oder null. */
+    private String[] kind(Uri baum, String elternId, String name) {
+        Uri kinder = DocumentsContract.buildChildDocumentsUriUsingTree(baum, elternId);
+        try (Cursor c = cr().query(kinder, new String[] { Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED }, null, null, null)) {
+            if (c == null) return null;
+            while (c.moveToNext()) if (name.equals(c.getString(1))) return new String[] { c.getString(0), c.getString(2), String.valueOf(c.getLong(3)), String.valueOf(c.getLong(4)) };
+        }
+        return null;
+    }
+    private String[] finde(Uri baum, String[] t, int bis) {
+        String[] k = new String[] { DocumentsContract.getTreeDocumentId(baum), Document.MIME_TYPE_DIR, "0", "0" };
+        for (int i = 0; i < bis; i++) { k = kind(baum, k[0], t[i]); if (k == null) return null; }
+        return k;
+    }
+    private String ordnerAnlegen(Uri baum, String[] t, int bis) throws Exception {
+        String id = DocumentsContract.getTreeDocumentId(baum);
+        for (int i = 0; i < bis; i++) {
+            String[] k = kind(baum, id, t[i]);
+            if (k == null) { Uri neu = DocumentsContract.createDocument(cr(), DocumentsContract.buildDocumentUriUsingTree(baum, id), Document.MIME_TYPE_DIR, t[i]); if (neu == null) throw new Exception("Ordner lässt sich nicht anlegen: " + t[i]); id = DocumentsContract.getDocumentId(neu); }
+            else if (!Document.MIME_TYPE_DIR.equals(k[1])) throw new Exception("Dort liegt eine Datei statt eines Ordners: " + t[i]);
+            else id = k[0];
+        }
+        return id;
+    }
+
+    @PluginMethod
+    public void stand(PluginCall call) {
+        JSObject r = new JSObject(); Uri b = baum();
+        r.put("gewaehlt", b != null); r.put("ort", b != null ? prefs().getString("ort", "") : "");
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void waehlen(PluginCall call) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        startActivityForResult(call, i, "waehlenFertig");
+    }
+
+    @ActivityCallback
+    private void waehlenFertig(PluginCall call, ActivityResult ergebnis) {
+        if (call == null) return;
+        Intent d = ergebnis.getData();
+        if (ergebnis.getResultCode() != Activity.RESULT_OK || d == null || d.getData() == null) { call.reject("abgebrochen"); return; }
+        Uri u = d.getData();
+        try {
+            cr().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            String alt = prefs().getString("baum", null);
+            /* die alte Erlaubnis nur abgeben, wenn kein anderer Baustein (Modell-Ablage) denselben Ordner nutzt */
+            String ablage = getContext().getSharedPreferences("modellablage", Activity.MODE_PRIVATE).getString("baum", null);
+            if (alt != null && !alt.equals(u.toString()) && !alt.equals(ablage)) try { cr().releasePersistableUriPermission(Uri.parse(alt), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (Exception e) { }
+            String ort = "";
+            try (Cursor c = cr().query(DocumentsContract.buildDocumentUriUsingTree(u, DocumentsContract.getTreeDocumentId(u)), new String[] { Document.COLUMN_DISPLAY_NAME }, null, null, null)) { if (c != null && c.moveToFirst()) ort = c.getString(0); }
+            prefs().edit().putString("baum", u.toString()).putString("ort", ort).apply();
+            JSObject r = new JSObject(); r.put("ort", ort); call.resolve(r);
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
+    @PluginMethod
+    public void liste(PluginCall call) {
+        arbeit.execute(() -> {
+            try {
+                Uri b = baum(); if (b == null) throw new Exception("kein Ordner gewählt");
+                String[] t = teile(call.getString("ordner", "")); String[] o = finde(b, t, t.length);
+                JSArray l = new JSArray();
+                if (o != null && Document.MIME_TYPE_DIR.equals(o[1])) {
+                    Uri kinder = DocumentsContract.buildChildDocumentsUriUsingTree(b, o[0]);
+                    try (Cursor c = cr().query(kinder, new String[] { Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED }, null, null, null)) {
+                        while (c != null && c.moveToNext()) {
+                            String n = c.getString(0); if (n == null || Document.MIME_TYPE_DIR.equals(c.getString(1)) || !n.toLowerCase().endsWith(".json")) continue;
+                            JSObject x = new JSObject(); x.put("name", n); x.put("groesse", c.getLong(2)); x.put("datum", c.getLong(3)); l.put(x);
+                        }
+                    }
+                }
+                JSObject r = new JSObject(); r.put("dateien", l); call.resolve(r);
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+
+    @PluginMethod
+    public void lies(PluginCall call) {
+        arbeit.execute(() -> {
+            try {
+                Uri b = baum(); if (b == null) throw new Exception("kein Ordner gewählt");
+                String[] t = teile(call.getString("pfad", "")); String[] k = finde(b, t, t.length);
+                JSObject r = new JSObject();
+                if (k == null || Document.MIME_TYPE_DIR.equals(k[1])) { call.resolve(r); return; }
+                if (Long.parseLong(k[2]) > GRENZE) throw new Exception("Die Datei ist zu groß");
+                try (InputStream ein = cr().openInputStream(DocumentsContract.buildDocumentUriUsingTree(b, k[0]))) {
+                    ByteArrayOutputStream a = new ByteArrayOutputStream(); byte[] puffer = new byte[65536]; int n;
+                    while (ein != null && (n = ein.read(puffer)) > 0) a.write(puffer, 0, n);
+                    r.put("text", new String(a.toByteArray(), StandardCharsets.UTF_8));
+                }
+                call.resolve(r);
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+
+    @PluginMethod
+    public void schreibe(PluginCall call) {
+        final String text = call.getString("text");
+        if (text == null) { call.reject("text fehlt"); return; }
+        arbeit.execute(() -> {
+            try {
+                Uri b = baum(); if (b == null) throw new Exception("kein Ordner gewählt");
+                String[] t = teile(call.getString("pfad", "")); String name = t[t.length - 1];
+                String eid = ordnerAnlegen(b, t, t.length - 1);
+                String[] alt = kind(b, eid, name); Uri ziel;
+                if (alt != null) ziel = DocumentsContract.buildDocumentUriUsingTree(b, alt[0]);
+                else {
+                    ziel = DocumentsContract.createDocument(cr(), DocumentsContract.buildDocumentUriUsingTree(b, eid), "application/json", name);
+                    if (ziel == null) throw new Exception("Datei lässt sich nicht anlegen: " + name);
+                    if (kind(b, eid, name) == null) { Uri neu = DocumentsContract.renameDocument(cr(), ziel, name); if (neu != null) ziel = neu; }   /* manche Anbieter ändern den Namen */
+                }
+                try (OutputStream aus = cr().openOutputStream(ziel, "wt")) { if (aus == null) throw new Exception("Datei lässt sich nicht öffnen"); aus.write(text.getBytes(StandardCharsets.UTF_8)); }
+                JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+
+    @PluginMethod
+    public void loesche(PluginCall call) {
+        arbeit.execute(() -> {
+            try {
+                Uri b = baum(); if (b == null) throw new Exception("kein Ordner gewählt");
+                String[] t = teile(call.getString("pfad", "")); String[] k = finde(b, t, t.length);
+                JSObject r = new JSObject();
+                r.put("geloescht", k != null && !Document.MIME_TYPE_DIR.equals(k[1]) && DocumentsContract.deleteDocument(cr(), DocumentsContract.buildDocumentUriUsingTree(b, k[0])));
+                call.resolve(r);
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+}

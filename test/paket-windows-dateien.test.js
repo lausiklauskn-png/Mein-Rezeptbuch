@@ -44,3 +44,20 @@ test('Installer: .json ist bei Windows angemeldet', () => {
   const b = JSON.parse(lies('builder.vorlage.json'));
   assert.ok((b.fileAssociations || []).some((a) => a.ext === 'json'));
 });
+
+// Tresor-Ordner (Klaus 07.12.2026): die Hülle liest und schreibt NUR im gewählten Ordner.
+test('Tresor-Pfad: nur einfache Teile im gewählten Ordner, keine Verknüpfung nach draußen; Schreiben über eine Nebendatei', () => {
+  const { tresorPfad, tresorListe, tresorSchreiben } = require('../paket/windows/pfad.cjs');
+  const w = fs.mkdtempSync(path.join(os.tmpdir(), 'tresor-')), draussen = fs.mkdtempSync(path.join(os.tmpdir(), 'draussen-'));
+  try {
+    assert.equal(tresorPfad(w, 'Mein Rezeptbuch/Sicherungen/a b.json'), path.join(w, 'Mein Rezeptbuch', 'Sicherungen', 'a b.json'));
+    for (const r of ['../x.json', 'a/../b.json', '/abs.json', 'a\\b.json', 'C:x.json', '.ver/x.json', 'a//b.json', '', 'a/b.json\0']) assert.equal(tresorPfad(w, r), '', JSON.stringify(r));
+    fs.symlinkSync(draussen, path.join(w, 'weg'));
+    assert.equal(tresorPfad(w, 'weg/x.json'), '', 'Verknüpfung nach draußen');
+    const d = tresorPfad(w, 'Mein Rezeptbuch/Rezepte/Suppe.json'); tresorSchreiben(d, '{"a":1}');
+    assert.equal(fs.readFileSync(d, 'utf8'), '{"a":1}');
+    fs.writeFileSync(path.join(w, 'Mein Rezeptbuch', 'Rezepte', 'notiz.txt'), 'x');
+    assert.deepEqual(tresorListe(path.join(w, 'Mein Rezeptbuch', 'Rezepte')).map((x) => x.name), ['Suppe.json'], 'nur .json, keine Nebendatei');
+    assert.deepEqual(tresorListe(path.join(w, 'fehlt')), []);
+  } finally { fs.rmSync(w, { recursive: true, force: true }); fs.rmSync(draussen, { recursive: true, force: true }); }
+});

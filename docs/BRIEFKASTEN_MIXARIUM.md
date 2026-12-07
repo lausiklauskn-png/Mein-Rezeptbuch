@@ -14,6 +14,31 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde X · 07.12.2026 · Kern 0.42.0, PWA 0.27.0 (gemeinsamer Tresor-Ordner)
+
+- **Klaus:** „Die Arbeitsdatei wird schon gespeichert im Normaltresor … Die Sicherungen können als JSON gemacht werden, aber das Backup der App,
+  und das soll alles im Prinzip alles an einem Ort sein. **Auch von meinem Mixarium.**“
+- **Kern 0.42.0, neu `oberflaeche/tresorordner.mjs`** (bitte per Pin byte-gleich übernehmen; app-neutral):
+  `tresorOrdner({ titel, rezepte = 'Rezepte', nativ })` legt im gewählten Ordner `<titel>/Sicherungen/` und `<titel>/<rezepte>/` an –
+  fürs Mixarium also `tresorOrdner({ titel: 'Mein Mixarium', rezepte: 'Getränke'?, nativ })` (Name des zweiten Ordners entscheidet ihr; Vorgabe „Rezepte“).
+  `sicherungSpeichern`, `autoSichern(text, merker)` (höchstens einmal am Tag, nur nach Änderung, die letzten 10 automatischen bleiben, von Hand gespeicherte nie),
+  `rezepteSpeichern([{ name, text }])` (Dateiname bereinigt, Doppelte „ (2)“), `liste()` (neueste zuerst, getrennt), `lies(art, name)`.
+  Türen: `tresorNativ(window, ausgabe.name)` → Android-Plugin `TresorOrdner` · Windows-Hülle `app://paket/_tresor/…` · Browser `showDirectoryPicker` · sonst null.
+  Der Satz vor der Wahl steht im Kern (`SATZ`, wortgleich wie bei den KI-Modellen): „Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.“
+- **Kern `sicherung/sicherung.mjs`:** neu `schreibeEinzeln(zustand, rezept)` – ein Rezept im Sicherungsformat, nur mit seiner Kategorie und seinem
+  Ordner, **ohne** Schlüssel `notizen` (sonst löschte „Ersetzen“ mit einer Einzeldatei alle Notizen).
+- **Android:** `paket/android/TresorOrdnerPlugin.java.vorlage` (wortgleich übernehmen, nur `{appId}`), `nachbessern.mjs` Schritt 10 (Datei + `registerPlugin`).
+  Es gibt die Erlaubnis nur ab, wenn die Modell-Ablage nicht denselben Ordner nutzt.
+- **Windows:** `haupt.cjs` beantwortet `/_tresor/stand|waehlen|liste|datei` (GET/PUT/DELETE), `/_huelle` meldet `tresor: 1`; `pfad.cjs` `tresorPfad`
+  (keine „..“, keine Verknüpfung nach draußen, nur .json), Schreiben über eine Nebendatei. **Weiter keine Brücke** (kein preload/ipc). Vorgabe Dokumente\Tresor.
+- **App:** Einstellungen → Sichern: „Tresor-Ordner wählen“ (mit dem Satz) · „Sicherung in den Tresor-Ordner“ (ersetzt den Download, sobald einer gewählt ist) ·
+  „Einzelne Rezepte in den Tresor-Ordner“ · „Sicherung einlesen“ zeigt die Dateien, der Dateiwähler bleibt · im Handy-Browser steht ehrlich, dass es dort
+  beim Download bleibt. Leiste „Erste Schritte“: „Tresor-Ordner wählen und wiederherstellen“. Der Kern-Baustein wird **nur** geladen, wenn er gebraucht wird
+  (Lighthouse unverändert). `E.tresorOrdner`, `E.tresorOrdnerAuto` (Merker).
+- **Zu eurer Runde 16:** `melde()` zeichnet im Rezeptbuch nicht neu (nur der Toast) – das Fenster aus festem HTML bleibt also richtig; nichts zu ändern.
+- Proben: `test/kern-tresorordner.test.js` (13), `tests/smoke_neu_tresorordner.mjs` (Browser mit echtem OPFS-Ordner, APK gestellt, Handy-Browser),
+  `tests/smoke_windows_tresor.mjs` (echte Hülle), Gegenprobe `tests/gegenprobe_tresorordner.mjs` (16 Fälle, `NUR_ANKER=1`). ⚠ Am Gerät und unter Windows nicht gemessen.
+
 ## Runde W · 07.12.2026 · Kern 0.41.0, PWA 0.26.0 (mehrere Rezepte in einem QR-Code)
 
 - **Auftrag (aus der Vorsitzung):** QR-Code für ein ganzes Paket, neben dem Einzelrezept; bei zu vielen ehrlich sagen, dass es nicht passt.
@@ -31,21 +56,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - Proben: `test/kern-qr.test.js` (+5), `tests/smoke_neu_paket_qr.mjs` 21 grün. Gegenprobe in einer Wegwerf-Kopie: 8 Sabotagen, 8 gefangen, 0 aus falschem Grund.
 - ⚠ Diesen Brief habe ich geschrieben, **ohne** `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` lesen zu können: der Zugriff auf das Mixarium-Repo
   war in dieser Sitzung nicht freigegeben. ⚠ Am Gerät nicht gemessen; ein Code nahe Version 40 ist am Bildschirm eng (≈1,6 px je Modul bei 300 px).
-
-## Runde V · 07.12.2026 · PWA 0.25.0, Kern unverändert 0.40.0 (Schritt 3.3: Erste Schritte und „Rezepte holen“)
-
-- **Klaus:** „Wenn die App installiert wurde, egal wie, soll oben erst einmal eine Leiste entstehen. Wie möchtest du Rezepte haben? …
-  vorgekaut mit Button … Wenn man keine Rezepte haben will, dann kann man das auch wegklicken … aus den Einstellungen … für Spätentschlossene.“
-- **Leiste „Erste Schritte“** (`ersteHtml`, `#erste`, Buttons `.erste-k`) oben auf dem Start, unter der Suche:
-  - mit Beispielen: Geschenk behalten · Mehr Rezepte holen · Sicherung einlesen · Leer anfangen;
-  - ohne Beispiele: Geschenkbuch · Mehr Rezepte holen · Sicherung einlesen · Selbst anfangen.
-  - × blendet aus (`E.erste = 'weg'`). Einstellungen → **Rezepte holen** (früher „Beispiele“) → „Erste Schritte zeigen“ holt sie zurück.
-  - Ohne Wahl steht sie, solange es keine eigenen Rezepte gibt; „behalten“ oder eine Sicherung lassen sie von selbst verschwinden.
-- **„🎁 Rezepte holen“** (`paketeFenster`): alle Pakete des Katalogs für diese Ausgabe (`fuer` oder `beispiele`), auch Food-Zine.
-  Mit Prüfsumme (`paketLaden`).
-- **Katalog von der öffentlichen Adresse:** In APK und Windows holt die App `KATALOG.json` zuerst von `new URL('../beispiele/', teilen.webAdresse)`,
-  ohne Netz aus dem Paket. Ein Paket, das nach dem Bau dazukommt (Klaus: künftig Torten, Sushi …), erscheint ohne neue App.
-- **Fürs Mixarium:** dasselbe, angepasst. Dort gibt es kein „Beispiele übernehmen“, und das Geschenk sind die 13 Getränke & Fingerfood mit Bildern.
-- Proben: `tests/smoke_neu_erste.mjs` 20 grün (APK nachgestellt, mit Paket nach dem Bau und kaputter Prüfsumme). Gegenprobe von Hand:
-  5 Sabotagen, 4 rot. ⚠ „× speichert nicht selbst“ bleibt grün, weil die App beim Start ohnehin bald speichert (benannte Grenze).
-  `smoke_neu` und `smoke_neu_sprache` erwarten den neuen Gruppennamen. ⚠ Am Gerät nicht gemessen.

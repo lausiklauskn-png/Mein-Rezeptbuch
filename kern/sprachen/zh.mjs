@@ -255,4 +255,5 @@ export default {
   "passt": "足够",
   "knapp": "勉强",
   "zu wenig": "不足",
+  "Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.": "创建一个名为“Tresor”的文件夹并选择它。所有应用都选择同一个。",
 };

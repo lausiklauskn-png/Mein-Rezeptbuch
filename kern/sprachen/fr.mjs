@@ -255,4 +255,5 @@ export default {
   "passt": "suffisant",
   "knapp": "juste",
   "zu wenig": "insuffisant",
+  "Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.": "Créez un dossier « Tresor » et choisissez-le. Toutes les apps choisissent le même.",
 };

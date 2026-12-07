@@ -33,7 +33,9 @@ try {
   let p = await seite();
   await p.waitForSelector('#erste', { timeout: 8000 }).catch(() => {});
   ok(await p.locator('#erste').isVisible(), 'oben steht die Leiste „Erste Schritte“');
-  ok(JSON.stringify(await knoepfe(p)) === JSON.stringify(['erste-behalten', 'pakete', 'erste-einlesen', 'erste-leer']), 'vier Wege: Geschenk behalten, Pakete, Sicherung, leer anfangen', String(await knoepfe(p)));
+  /* Seit 07.12.2026 (Tresor-Ordner) steht dort, wo ein Ordner wählbar ist (dieser Chrome: showDirectoryPicker), ein fünfter Weg: „Tresor-Ordner wählen und
+     wiederherstellen“. Die Zusicherung „vier Wege“ ist damit ersetzt, nicht stillschweigend getauscht; im Handy-Browser bleiben es vier (smoke_neu_tresorordner). */
+  ok(JSON.stringify(await knoepfe(p)) === JSON.stringify(['erste-behalten', 'pakete', 'erste-einlesen', 'erste-tresor', 'erste-leer']), 'fünf Wege: Geschenk behalten, Pakete, Sicherung, Tresor-Ordner, leer anfangen', String(await knoepfe(p)));
   ok((await p.locator('[data-a=erste-behalten]').innerText()).includes('42'), '„Geschenk behalten“ nennt die 42 Rezepte', await p.locator('[data-a=erste-behalten]').innerText());
   const kasten = await p.locator('#erste').boundingBox(), such = await p.locator('#suchfeld').boundingBox();
   ok(kasten && such && kasten.y > such.y && kasten.x >= 0 && kasten.x + kasten.width <= 390, 'die Leiste steht unter der Suche und läuft nicht über den Rand', JSON.stringify(kasten));
@@ -59,7 +61,7 @@ try {
   console.log('5 · Leerer Start: Geschenkbuch');
   p = await seite(ORT + '?leer');
   await p.waitForSelector('#erste', { timeout: 8000 }).catch(() => {});
-  ok(JSON.stringify(await knoepfe(p)) === JSON.stringify(['erste-paket', 'pakete', 'erste-einlesen', 'neu']), 'ohne Beispiele: Geschenkbuch, Pakete, Sicherung, selbst anfangen', String(await knoepfe(p)));
+  ok(JSON.stringify(await knoepfe(p)) === JSON.stringify(['erste-paket', 'pakete', 'erste-einlesen', 'erste-tresor', 'neu']), 'ohne Beispiele: Geschenkbuch, Pakete, Sicherung, Tresor-Ordner, selbst anfangen', String(await knoepfe(p)));
   await p.click('[data-a=erste-paket]');
   await p.waitForFunction(() => document.querySelectorAll('.karte').length >= 40, null, { timeout: 60000 }).catch(() => {});
   const n = await p.locator('.karte').count();

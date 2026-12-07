@@ -58,6 +58,16 @@ export function schreibe(zustand, { knoten = '', jetzt = new Date() } = {}) {
   return { version: FASSUNG, exported: jetzt.toISOString(), knoten, recipes: zustand.rezepte.filter(istInhalt), menu: zustand.menu || [], folders: zustand.ordner || [], kategorien: zustand.kategorien || leereKategorien(), einkauf: zustand.einkauf || null, plan: zustand.plan || null, planPortionen: zustand.planPortionen || {}, notizen: notizListe(zustand.notizen) };
 }
 
+/** Ein einzelnes Rezept als Sicherung (Tresor-Ordner, Klaus 07.12.2026): dasselbe Format, damit die App es wieder einliest und die
+ *  Familienakte es lesen kann. Dazu nur, was das Rezept braucht: seine eigene Kategorie (mit eigenem Namen) und seinen Ordner.
+ *  Ohne Notizen, Einkauf und Wochenplan – und ohne den Schlüssel `notizen`, damit „Ersetzen“ keine Notizen löscht. */
+export function schreibeEinzeln(zustand, rezept, { knoten = '', jetzt = new Date() } = {}) {
+  const k = { ...leereKategorien(), ...(zustand.kategorien || {}) }, cat = rezept.cat;
+  const kategorien = { eigene: k.eigene.filter((c) => c.id === cat), namen: cat && k.namen[cat] ? { [cat]: k.namen[cat] } : {}, ausgeblendet: [], folge: [] };
+  const { notizen, ...rest } = schreibe({ rezepte: [rezept], menu: [], ordner: (zustand.ordner || []).filter((o) => rezept.folder && String(o.id) === String(rezept.folder)), kategorien, einkauf: null, plan: null, planPortionen: {} }, { knoten, jetzt });
+  return rest;
+}
+
 const namensSchluessel = (r) => String(r.name).trim().toLowerCase();
 
 /** Führt eine gelesene Sicherung in den Zustand. weise: 'dazu' (zusammenführen) oder 'ersetzen'.

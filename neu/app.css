@@ -1249,6 +1249,11 @@ img.vorschau{filter:blur(6px)}   /* Vorschaubild der Startrezepte, bis das schar
 .pq-liste{max-height:min(46vh,380px);overflow-y:auto;margin:8px 0}
 .pq-zeile{cursor:pointer}
 .pq-zeile input{width:22px;height:22px;flex:none;accent-color:var(--akz,currentColor)}
+/* Tresor-Ordner (07.12.2026) */
+.to-teil{font-size:15px;margin:14px 0 4px}
+.to-liste{max-height:min(34vh,300px);overflow-y:auto}
+.to-zeile{cursor:default}
+.to-zeile small{white-space:normal}
 .fenster p.pq-stand{color:var(--ink);font-weight:600}
 .fenster p.pq-stand[data-passt="nein"]{color:#a43030}
 :root[data-hell="dunkel"] .fenster p.pq-stand[data-passt="nein"]{color:#ff9d9d}
