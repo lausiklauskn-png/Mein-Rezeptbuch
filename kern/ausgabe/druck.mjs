@@ -43,6 +43,7 @@ ${abschnitt}{font-size:7.5pt;font-weight:700;letter-spacing:.12em;text-transform
 const GRUND = grund('h1', 'h2');
 const REZEPT_STIL = `.urname{font-size:8.5pt;color:#777;margin:-2pt 0 10pt;font-style:italic}
 .meta{font-size:8pt;color:#666;margin-bottom:14pt;display:flex;align-items:center;gap:6pt;flex-wrap:wrap}
+.kosten{font-size:8.5pt;color:#444;margin:-8pt 0 12pt}
 .kat{background:var(--f);color:#fff;border-radius:10pt;padding:1.5pt 8pt;font-size:7.5pt;font-weight:700}
 .port.neu{background:#a0401a;color:#fff;border-radius:8pt;padding:1pt 7pt;font-weight:700}
 .chip{border:1pt solid var(--f);color:var(--f);border-radius:10pt;padding:1pt 7pt;font-size:7.5pt;font-weight:700}
@@ -101,8 +102,8 @@ const fussZeile = (fuss, datum, sprache) => { const t = druckDatum(datum, sprach
  *  steht sie da und der ursprüngliche Name klein darunter. mitBild: false lässt das Bild weg. kategorieName: Name der
  *  Kategorie für das Schild (leer: kein Schild). farbe: '#rrggbb' der Kategorie. fuss: Text unten links (Name der Ausgabe).
  *  datum: steht unten rechts; Date, fertiger Text oder null für „kein Datum“ (ohne Angabe heute). */
-export function druckRezept(rezept, { portionen, sprache = 'de', mitBild = true, kategorieName = '', farbe, fuss = '', datum = new Date() } = {}) {
-  const t = rezeptTeile(rezept, { portionen, sprache, mitBild, kategorieName });
+export function druckRezept(rezept, { portionen, sprache = 'de', mitBild = true, kategorieName = '', farbe, fuss = '', datum = new Date(), kosten = '' } = {}) {
+  const t = rezeptTeile(rezept, { portionen, sprache, mitBild, kategorieName, kosten });
   return dokument(t.name, sprache, farbe, REZEPT_STIL + (t.ausschnitt ? `.bild img{${t.ausschnitt}}\n` : ''), [...t.teile, fussZeile(fuss, datum, sprache)].filter(Boolean).join('\n'));
 }
 
@@ -117,7 +118,9 @@ export function ausschnittStil(crop) {
  *  Zurück: { name, teile: [Name, ursprünglicher Name, Zeile, Bild, Zutaten, Schritte, Kommentar] (nur was da ist),
  *  ausschnitt: Stil-Text für das Bild oder '' }. stufe: Überschriften-Stufe des Namens (1 → <h1>, Abschnitte <h2>).
  *  portionen, sprache, mitBild, kategorieName wie bei druckRezept. */
-export function rezeptTeile(rezept, { portionen, sprache = 'de', mitBild = true, kategorieName = '', stufe = 1 } = {}) {
+/** kosten: fertiger Text der Kostenzeile („Kosten 15,00 € · 5 Portionen · 3,00 € pro Portion“, Quanto costa?) oder '' – die App
+ *  rechnet und übersetzt ihn, hier wird er nur entschärft gesetzt. */
+export function rezeptTeile(rezept, { portionen, sprache = 'de', mitBild = true, kategorieName = '', stufe = 1, kosten = '' } = {}) {
   const roh = normalisiere(rezept || {}), r = sicht(roh, sprache), name = r.name || text(sprache, 'Rezept', 'Recipe'), h = 'h' + stufe, h2 = 'h' + (stufe + 1);
   const basis = r.servings, wunsch = zahl(portionen, basis), ziel = wunsch > 0 ? Math.min(999, wunsch) : basis, faktor = ziel / basis, anders = Math.abs(faktor - 1) > 1e-9;
   const port = (n) => (n === 1 ? text(sprache, '1 Portion', '1 serving') : fuelle(text(sprache, '{0} Portionen', '{0} servings'), String(n).replace('.', ',')));
@@ -141,6 +144,7 @@ export function rezeptTeile(rezept, { portionen, sprache = 'de', mitBild = true,
     `<${h}>${esc(name)}</${h}>`,
     r.name && roh.name && r.name !== roh.name ? `<p class="urname">${esc(roh.name)}</p>` : '',
     `<div class="meta">\n${meta}\n</div>`,
+    kosten ? `<p class="kosten">${esc(String(kosten))}</p>` : '',
     bild ? `<div class="bild"><img src="${esc(bild)}" alt="${esc(name)}"></div>` : '',
     zutaten ? `<${h2}>${esc(text(sprache, 'Zutaten', 'Ingredients'))}</${h2}>\n<table>\n${zutaten}\n</table>` : '',
     schritte ? `<${h2}>${esc(text(sprache, 'Zubereitung', 'Preparation'))}</${h2}>\n<ol>\n${schritte}\n</ol>` : '',

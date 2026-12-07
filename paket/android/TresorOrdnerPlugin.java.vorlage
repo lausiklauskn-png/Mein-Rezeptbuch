@@ -5,10 +5,13 @@ package {appId};
 // über kern/oberflaeche/tresorordner.mjs. Muster: ModellAblagePlugin (Ordnerwahl des Systems, dauerhafte Erlaubnis, SD-Karte erlaubt).
 //  · stand                  {gewaehlt, ort}
 //  · waehlen                Ordnerwahl von Android (ACTION_OPEN_DOCUMENT_TREE), dauerhafte Erlaubnis, keine Sonderrechte; {ort} oder „abgebrochen“
-//  · liste {ordner}         {dateien:[{name, groesse, datum}]} (nur .json; fehlt der Ordner: leer)
+//  · liste {ordner, endungen?}  {dateien:[{name, groesse, datum}]} (Vorgabe nur .json; endungen „pdf,txt“ für die Bons; fehlt der Ordner: leer)
 //  · lies {pfad}            {text} oder {} (nicht da)
 //  · schreibe {pfad, text}  legt fehlende Ordner an und überschreibt eine vorhandene Datei
 //  · loesche {pfad}         {geloescht}
+//  · liesDaten {pfad}       {b64} oder {} (nicht da) – die Bytes einer Datei (Bons als PDF, Klaus 07.12.2026: „Quanto costa?“)
+//  · verschiebe {von, nach} {ok} – innerhalb des Ordners (Bons → Bons/erledigt); der Zielordner wird angelegt. Erst moveDocument,
+//                           geht das beim Anbieter nicht: kopieren, dann löschen. Nur .pdf, .txt und .json.
 // Pfade sind relativ zum gewählten Ordner, nur einfache Teile (kein „..“, kein „.“ am Anfang). Text als UTF-8.
 
 import android.app.Activity;
@@ -20,6 +23,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -83,6 +87,20 @@ public class TresorOrdnerPlugin extends Plugin {
         return id;
     }
 
+    private static boolean endetAuf(String name, String[] endungen) {
+        String n = name.toLowerCase();
+        for (String e : endungen) { String x = e.trim(); if ((x.equals("json") || x.equals("pdf") || x.equals("txt")) && n.endsWith("." + x)) return true; }
+        return false;
+    }
+    private byte[] bytes(Uri b, String[] k) throws Exception {
+        if (Long.parseLong(k[2]) > GRENZE) throw new Exception("Die Datei ist zu groß");
+        try (InputStream ein = cr().openInputStream(DocumentsContract.buildDocumentUriUsingTree(b, k[0]))) {
+            ByteArrayOutputStream a = new ByteArrayOutputStream(); byte[] puffer = new byte[65536]; int n;
+            while (ein != null && (n = ein.read(puffer)) > 0) a.write(puffer, 0, n);
+            return a.toByteArray();
+        }
+    }
+
     @PluginMethod
     public void stand(PluginCall call) {
         JSObject r = new JSObject(); Uri b = baum();
@@ -122,12 +140,13 @@ public class TresorOrdnerPlugin extends Plugin {
             try {
                 Uri b = baum(); if (b == null) throw new Exception("kein Ordner gewählt");
                 String[] t = teile(call.getString("ordner", "")); String[] o = finde(b, t, t.length);
+                String[] endungen = call.getString("endungen", "json").toLowerCase().split(",");
                 JSArray l = new JSArray();
                 if (o != null && Document.MIME_TYPE_DIR.equals(o[1])) {
                     Uri kinder = DocumentsContract.buildChildDocumentsUriUsingTree(b, o[0]);
                     try (Cursor c = cr().query(kinder, new String[] { Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED }, null, null, null)) {
                         while (c != null && c.moveToNext()) {
-                            String n = c.getString(0); if (n == null || Document.MIME_TYPE_DIR.equals(c.getString(1)) || !n.toLowerCase().endsWith(".json")) continue;
+                            String n = c.getString(0); if (n == null || Document.MIME_TYPE_DIR.equals(c.getString(1)) || !endetAuf(n, endungen)) continue;
                             JSObject x = new JSObject(); x.put("name", n); x.put("groesse", c.getLong(2)); x.put("datum", c.getLong(3)); l.put(x);
                         }
                     }
@@ -173,6 +192,48 @@ public class TresorOrdnerPlugin extends Plugin {
                     if (kind(b, eid, name) == null) { Uri neu = DocumentsContract.renameDocument(cr(), ziel, name); if (neu != null) ziel = neu; }   /* manche Anbieter ändern den Namen */
                 }
                 try (OutputStream aus = cr().openOutputStream(ziel, "wt")) { if (aus == null) throw new Exception("Datei lässt sich nicht öffnen"); aus.write(text.getBytes(StandardCharsets.UTF_8)); }
+                JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+
+    @PluginMethod
+    public void liesDaten(PluginCall call) {
+        arbeit.execute(() -> {
+            try {
+                Uri b = baum(); if (b == null) throw new Exception("kein Ordner gewählt");
+                String[] t = teile(call.getString("pfad", "")); String[] k = finde(b, t, t.length);
+                JSObject r = new JSObject();
+                if (k == null || Document.MIME_TYPE_DIR.equals(k[1])) { call.resolve(r); return; }
+                r.put("b64", Base64.encodeToString(bytes(b, k), Base64.NO_WRAP));
+                call.resolve(r);
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+
+    @PluginMethod
+    public void verschiebe(PluginCall call) {
+        arbeit.execute(() -> {
+            try {
+                Uri b = baum(); if (b == null) throw new Exception("kein Ordner gewählt");
+                String[] v = teile(call.getString("von", "")), z = teile(call.getString("nach", ""));
+                String vn = v[v.length - 1], zn = z[z.length - 1];
+                if (!endetAuf(vn, new String[] { "json", "pdf", "txt" }) || !endetAuf(zn, new String[] { "json", "pdf", "txt" })) throw new Exception("Pfad abgelehnt");
+                String[] k = finde(b, v, v.length); if (k == null || Document.MIME_TYPE_DIR.equals(k[1])) throw new Exception("Die Datei ist nicht mehr da");
+                String[] quellOrdner = finde(b, v, v.length - 1);
+                String zielId = ordnerAnlegen(b, z, z.length - 1);
+                if (kind(b, zielId, zn) != null) throw new Exception("Dort liegt schon eine Datei: " + zn);
+                Uri quelle = DocumentsContract.buildDocumentUriUsingTree(b, k[0]);
+                Uri bewegt = null;
+                /* gleicher Name: erst moveDocument (schnell, auch für große Dateien); ein neuer Name („ (2)“) oder ein Anbieter ohne Verschieben: kopieren */
+                if (vn.equals(zn) && android.os.Build.VERSION.SDK_INT >= 24) try { bewegt = DocumentsContract.moveDocument(cr(), quelle, DocumentsContract.buildDocumentUriUsingTree(b, quellOrdner[0]), DocumentsContract.buildDocumentUriUsingTree(b, zielId)); } catch (Exception e) { bewegt = null; }
+                if (bewegt == null) {
+                    byte[] daten = bytes(b, k);
+                    Uri neu = DocumentsContract.createDocument(cr(), DocumentsContract.buildDocumentUriUsingTree(b, zielId), k[1] == null ? "application/octet-stream" : k[1], zn);
+                    if (neu == null) throw new Exception("Datei lässt sich nicht anlegen: " + zn);
+                    try (OutputStream aus = cr().openOutputStream(neu, "wt")) { if (aus == null) throw new Exception("Datei lässt sich nicht öffnen"); aus.write(daten); }
+                    if (!DocumentsContract.deleteDocument(cr(), quelle)) throw new Exception("Die Kopie liegt in erledigt, das Original ließ sich nicht löschen");
+                }
                 JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
             } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
         });

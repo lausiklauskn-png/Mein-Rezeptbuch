@@ -63,14 +63,20 @@ export async function dateiTeilen(name, inhalt, typ = 'application/json', titel 
   try { await w.navigator.share({ files: [datei], title: titel }); return { art: 'geteilt' }; } catch (f) { return f?.name === 'AbortError' ? { art: 'abgebrochen' } : { art: 'fehler', text: String(f?.message || f) }; }
 }
 
-/** Eine an die APK oder die Windows-Hülle gegebene Datei abholen: { name, text } oder null. Im Browser immer null. */
+/** Eine an die APK oder die Windows-Hülle gegebene Datei abholen: { name, text } (APK: dazu typ) oder { name, typ, bytes } (PDF, nur APK)
+ *  oder null. Im Browser immer null. */
 export async function dateiEingangHolen(w = globalThis) {
   const br = dateiBruecke(w);
   if (!br) {
     if (!(await huelleKann(w))) return null;
     try { const r = await w.fetch('/_eingang', { cache: 'no-store' }); if (r.status !== 200) return null; const j = await r.json(); return typeof j?.text === 'string' ? { name: String(j.name || ''), text: j.text } : null; } catch { return null; }
   }
-  try { const r = await br('eingang', {}); return r && typeof r.text === 'string' ? { name: String(r.name || ''), text: r.text } : null; } catch { return null; }
+  try {
+    const r = await br('eingang', {}); if (!r) return null;
+    /* ein PDF (Kassenbon vom Scanner, „Quanto costa?“) kommt als b64: { name, typ: 'application/pdf', bytes } – Text bleibt { name, text } */
+    if (typeof r.b64 === 'string') { const s = atob(r.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return { name: String(r.name || ''), typ: String(r.typ || 'application/pdf'), bytes: u }; }
+    return typeof r.text === 'string' ? { name: String(r.name || ''), text: r.text, ...(r.typ ? { typ: String(r.typ) } : {}) } : null;
+  } catch { return null; }
 }
 
 /** Ruft rueckruf({ name, text }) für jede Datei, die die APK oder die Windows-Hülle bekommt: beim Start und jedes Mal, wenn eine

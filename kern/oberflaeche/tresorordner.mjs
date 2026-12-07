@@ -16,8 +16,18 @@
 //   Browser  showDirectoryPicker (Chrome/Edge am Computer); der Ordner liegt in IndexedDB, nach einem Neustart fragt der Browser
 //            einmal nach („bestaetigen“, braucht einen Tipp). Am Handy-Browser gibt es das nicht: dann `null`, und es bleibt beim Download.
 // In Node prüfbar mit einem gestellten `nativ` (test/kern-tresorordner.test.js).
+//
+// Bons (Klaus 07.12.2026, „Quanto costa?“): der Epson-Scanner legt Kassenbons als durchsuchbares PDF oder .txt in <Tresor>/Bons/ – für
+// ALLE Apps derselbe Ordner, direkt im Tresor (nicht unter dem App-Titel). Ist ein Bon einem Rezept zugeordnet, wandert er nach
+// <Tresor>/Bons/erledigt/. Dafür kennen die Türen zusätzlich:
+//   liste(ordner, endungen)  endungen z. B. ['pdf','txt'] (Vorgabe ['json'])
+//   liesDaten(pfad)→Uint8Array|null   die Bytes einer Datei (ein PDF ist kein Text)
+//   verschiebe(von, nach)→bool        innerhalb des Tresors; der Zielordner wird angelegt
+// Eine ältere Tür ohne diese Aufrufe meldet `bons: false` – dann zeigt die App den Bon-Ordner nicht.
 
 export const SICHERUNGEN = 'Sicherungen';
+export const BONS = 'Bons', BONS_ERLEDIGT = 'Bons/erledigt', BON_ENDUNGEN = ['pdf', 'txt'];
+const istBonDatei = (n) => /\.(pdf|txt)$/i.test(String(n || ''));
 export const AUTO_BEHALTEN = 10;
 export const SATZ = {
   de: 'Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.',
@@ -117,6 +127,27 @@ export function tresorOrdner({ titel, rezepte = 'Rezepte', nativ }) {
       for (const n of weg) { try { if (await nativ.loesche(`${ordS}/${n}`)) geloescht.push(n); } catch { /* bleibt liegen, nächstes Mal wieder */ } }
       return { art: 'geschrieben', name, merker: { tag: tagVon(jetzt), pruef }, geloescht };
     },
+    /** Kann diese Tür Bons (PDF/.txt lesen, verschieben)? */
+    bons: !!(nativ && nativ.liesDaten && nativ.verschiebe),
+    /** Bons in <Tresor>/Bons/ (nur .pdf und .txt, neueste zuerst): [{ name, datum, groesse, art: 'pdf'|'txt' }]. */
+    async bonListe() {
+      if (!t.bons) return [];
+      const l = await nativ.liste(BONS, BON_ENDUNGEN).catch(() => []);
+      return neuesteZuerst((Array.isArray(l) ? l : []).filter((x) => x && istBonDatei(x.name)).map((x) => ({ name: String(x.name), datum: Number(x.datum) || 0, groesse: Number(x.groesse) || 0, art: /\.pdf$/i.test(x.name) ? 'pdf' : 'txt' })));
+    },
+    /** Einen Bon lesen: { name, art: 'pdf', bytes } oder { name, art: 'txt', text }. Wirft, wenn er nicht mehr da ist. */
+    async bonLies(name) {
+      if (!istBonDatei(name) || /[\\/]/.test(String(name))) throw new Error('kein Bon');
+      const b = await nativ.liesDaten(`${BONS}/${name}`); if (!b) throw new Error('Der Bon ist nicht mehr da.');
+      return /\.pdf$/i.test(name) ? { name, art: 'pdf', bytes: b } : { name, art: 'txt', text: new TextDecoder('utf-8').decode(b) };
+    },
+    /** Einen Bon nach <Tresor>/Bons/erledigt/ legen (gibt es den Namen dort schon: „ (2)“). Zurück { name } (neuer Name) oder wirft. */
+    async bonErledigt(name) {
+      if (!istBonDatei(name) || /[\\/]/.test(String(name))) throw new Error('kein Bon');
+      const da = (await nativ.liste(BONS_ERLEDIGT, BON_ENDUNGEN).catch(() => [])).map((x) => x.name), i = name.lastIndexOf('.'), neu = eindeutig(name.slice(0, i), da, name.slice(i));
+      if (!(await nativ.verschiebe(`${BONS}/${name}`, `${BONS_ERLEDIGT}/${neu}`))) throw new Error('Der Bon ließ sich nicht verschieben.');
+      return { name: neu };
+    },
     /** Einzelne Rezepte: dateien = [{ name (Rezeptname), text }]. Je Rezept eine Datei, Doppelte bekommen „ (2)“. Zurück { namen }. */
     async rezepteSpeichern(dateien) {
       const da = nur(await nativ.liste(ordR).catch(() => [])).map((x) => x.name), namen = [];
@@ -138,12 +169,17 @@ export function tresorAndroid(w = globalThis) {
     stand: async () => { const r = await p('stand'); return { gewaehlt: !!r?.gewaehlt, ort: r?.ort || '', erlaubnis: r?.gewaehlt ? 'ja' : '' }; },
     waehlen: async () => { try { return await p('waehlen'); } catch (f) { if (/abgebrochen/.test(String(f?.message || f))) return null; throw f; } },
     bestaetigen: async () => true,
-    liste: async (ordner) => (await p('liste', { ordner }))?.dateien || [],
+    liste: async (ordner, endungen) => (await p('liste', endungen ? { ordner, endungen: endungen.join(',') } : { ordner }))?.dateien || [],
     lies: async (pfad) => { const r = await p('lies', { pfad }); return typeof r?.text === 'string' ? r.text : null; },
     schreibe: async (pfad, text) => { await p('schreibe', { pfad, text }); },
     loesche: async (pfad) => !!(await p('loesche', { pfad }))?.geloescht,
+    /* Bons: eine ältere APK kennt liesDaten/verschiebe nicht – dann wirft der Aufruf („not implemented“), und die Liste bleibt leer */
+    liesDaten: async (pfad) => { const r = await p('liesDaten', { pfad }); return typeof r?.b64 === 'string' ? ausB64(r.b64) : null; },
+    verschiebe: async (von, nach) => !!(await p('verschiebe', { von, nach }))?.ok,
   };
 }
+
+const ausB64 = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 
 /** Windows-Hülle: app://paket/_tresor/… (paket/windows/haupt.cjs). Eine ältere Hülle kennt das nicht → null. */
 export async function tresorHuelle(w = globalThis) {
@@ -155,8 +191,10 @@ export async function tresorHuelle(w = globalThis) {
     stand: async () => { const j = await (await hol('stand')).json(); return { gewaehlt: !!j.gewaehlt, ort: j.ort || '', erlaubnis: j.gewaehlt ? 'ja' : '' }; },
     waehlen: async () => { const j = await (await hol('waehlen')).json(); return j?.ort ? { ort: j.ort } : null; },
     bestaetigen: async () => true,
-    liste: async (ordner) => { const r = await hol('liste' + q(ordner)); return r ? (await r.json()).dateien || [] : []; },
+    liste: async (ordner, endungen) => { const r = await hol('liste' + q(ordner) + (endungen ? '&endungen=' + encodeURIComponent(endungen.join(',')) : '')); return r ? (await r.json()).dateien || [] : []; },
     lies: async (pfad) => { const r = await hol('datei' + q(pfad)); return r ? r.text() : null; },
+    liesDaten: async (pfad) => { const r = await hol('datei' + q(pfad)); return r ? new Uint8Array(await r.arrayBuffer()) : null; },
+    verschiebe: async (von, nach) => { const r = await hol('verschiebe?von=' + encodeURIComponent(von) + '&nach=' + encodeURIComponent(nach), { method: 'POST' }); return !!r; },
     schreibe: async (pfad, text) => { await hol('datei' + q(pfad), { method: 'PUT', body: text, headers: { 'content-type': 'application/json; charset=utf-8' } }); },
     loesche: async (pfad) => { const r = await hol('datei' + q(pfad), { method: 'DELETE' }); return !!r; },
   };
@@ -191,6 +229,14 @@ export function tresorBrowser(w = globalThis, schluessel = 'app') {
     lies: async (pfad) => { const [o, n] = teile(pfad); try { return await (await (await (await ordnerIn(o, false)).getFileHandle(n)).getFile()).text(); } catch { return null; } },
     schreibe: async (pfad, text) => { const [o, n] = teile(pfad); const f = await (await ordnerIn(o, true)).getFileHandle(n, { create: true }); const s = await f.createWritable(); await s.write(text); await s.close(); },
     loesche: async (pfad) => { const [o, n] = teile(pfad); try { await (await ordnerIn(o, false)).removeEntry(n); return true; } catch { return false; } },
+    liesDaten: async (pfad) => { const [o, n] = teile(pfad); try { return new Uint8Array(await (await (await (await ordnerIn(o, false)).getFileHandle(n)).getFile()).arrayBuffer()); } catch { return null; } },
+    /* verschieben = kopieren, dann löschen (move() kennt nicht jeder Browser für echte Ordner); schlägt das Löschen fehl, bleibt die Kopie und es heißt false */
+    verschiebe: async (von, nach) => {
+      const [vo, vn] = teile(von), [no, nn] = teile(nach);
+      try { const q = await (await ordnerIn(vo, false)).getFileHandle(vn), daten = await (await q.getFile()).arrayBuffer();
+        const z = await (await ordnerIn(no, true)).getFileHandle(nn, { create: true }), s = await z.createWritable(); await s.write(daten); await s.close();
+        await (await ordnerIn(vo, false)).removeEntry(vn); return true; } catch { return false; }
+    },
   };
 }
 

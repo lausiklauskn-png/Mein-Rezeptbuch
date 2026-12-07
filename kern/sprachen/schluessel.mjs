@@ -36,6 +36,7 @@ export const KEIN_PAAR = {
   'oberflaeche/sprache.mjs': ['SPRACHEN', 'ORT'], 'oberflaeche/diktat.mjs': ['SPRECH_SPRACHEN', 'BEFEHLE'], 'oberflaeche/geraete.mjs': ['GERAETE.worte'],
   'modell/einheiten.mjs': ['SYSTEME'], 'modell/doppel.mjs': ['BILD_FELDER'], 'ausgabe/ausgabe.mjs': ['LIEFERUNG'], 'suche/bedeutung.mjs': ['BAUSTEINE', 'SYNONYME'],
   'oberflaeche/spracherkennung.mjs': ['PROBESAETZE'],   /* je Sprache zwei Probesätze fürs Testfeld, keine Übersetzungspaare */
+  'oberflaeche/tresorordner.mjs': ['BON_ENDUNGEN'],   /* Dateiendungen der Bons, keine Texte */
 };
 
 /* ---------- Zerlegen: Quelltext → Zeichenfolge aus Namen, Texten, Zahlen, Mustern und Satzzeichen ---------- */

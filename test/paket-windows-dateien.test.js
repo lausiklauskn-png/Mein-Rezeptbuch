@@ -61,3 +61,24 @@ test('Tresor-Pfad: nur einfache Teile im gewählten Ordner, keine Verknüpfung n
     assert.deepEqual(tresorListe(path.join(w, 'fehlt')), []);
   } finally { fs.rmSync(w, { recursive: true, force: true }); fs.rmSync(draussen, { recursive: true, force: true }); }
 });
+
+// Bons (Klaus 07.12.2026, „Quanto costa?“): Tresor/Bons als .pdf/.txt listen und lesen, nach Bons/erledigt verschieben.
+test('Tresor-Bons: Liste nach Endungen, Verschieben nur innerhalb, gleiche Endung, kein Überschreiben', () => {
+  const { tresorListe, tresorEndungen, tresorPfad, tresorVerschieben } = require('../paket/windows/pfad.cjs');
+  const w = fs.mkdtempSync(path.join(os.tmpdir(), 'tresor-bons-'));
+  try {
+    fs.mkdirSync(path.join(w, 'Bons')); for (const n of ['a.pdf', 'b.txt', 'c.json', 'd.exe', '.x.pdf']) fs.writeFileSync(path.join(w, 'Bons', n), 'x');
+    assert.deepEqual(tresorListe(path.join(w, 'Bons'), tresorEndungen('pdf,txt')).map((x) => x.name).sort(), ['a.pdf', 'b.txt']);
+    assert.deepEqual(tresorListe(path.join(w, 'Bons')).map((x) => x.name), ['c.json'], 'Vorgabe weiter nur .json');
+    assert.deepEqual(tresorEndungen('exe,pdf'), ['pdf']); assert.deepEqual(tresorEndungen(''), ['json']);
+    const von = tresorPfad(w, 'Bons/a.pdf'), nach = tresorPfad(w, 'Bons/erledigt/a.pdf');
+    assert.equal(tresorVerschieben(von, nach), ''); assert.ok(fs.existsSync(path.join(w, 'Bons', 'erledigt', 'a.pdf')) && !fs.existsSync(path.join(w, 'Bons', 'a.pdf')));
+    assert.equal(tresorVerschieben(tresorPfad(w, 'Bons/b.txt'), tresorPfad(w, 'Bons/erledigt/b.pdf')), 'Endung abgelehnt');
+    assert.equal(tresorVerschieben(tresorPfad(w, 'Bons/d.exe'), tresorPfad(w, 'Bons/erledigt/d.exe')), 'Endung abgelehnt');
+    fs.writeFileSync(path.join(w, 'Bons', 'a.pdf'), 'y'); assert.equal(tresorVerschieben(tresorPfad(w, 'Bons/a.pdf'), tresorPfad(w, 'Bons/erledigt/a.pdf')), 'Ziel schon da');
+    assert.equal(tresorPfad(w, 'Bons/../../x.pdf'), '', 'kein „..“');
+    const h = lies('haupt.cjs');
+    assert.match(h, /art === 'verschiebe' && m === 'POST'/); assert.match(h, /tresorPfad\(w, u\.searchParams\.get\('von'\)\), nach = tresorPfad\(w, u\.searchParams\.get\('nach'\)\)/, 'beide Pfade geprüft');
+    assert.match(h, /m !== 'GET' && !\/\\\.json\$\/i\.test\(ziel\)/, 'schreiben und löschen weiter nur .json');
+  } finally { fs.rmSync(w, { recursive: true, force: true }); }
+});

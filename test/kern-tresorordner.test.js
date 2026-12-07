@@ -136,3 +136,22 @@ test('Türen: Android über das Plugin TresorOrdner; Handy-Browser ohne Ordnerwa
 test('Der Satz vor der Wahl steht im Kern, wortgleich für alle Apps', () => {
   assert.equal(SATZ.de, 'Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.');
 });
+
+// Bons (Klaus 07.12.2026, „Quanto costa?“): <Tresor>/Bons/ für alle Apps, PDF und .txt, danach nach Bons/erledigt/.
+test('Bons: Liste nur .pdf/.txt aus Tresor/Bons, lesen als Bytes bzw. Text, nach erledigt verschieben (Doppelte mit Zusatz)', async () => {
+  const n = gestellt(), enc = new TextEncoder();
+  n.liesDaten = async (p) => (n.dateien.has(p) ? (n.dateien.get(p).bytes || enc.encode(n.dateien.get(p).text)) : null);
+  n.verschiebe = async (von, nach) => { if (!n.dateien.has(von) || n.dateien.has(nach)) return false; n.dateien.set(nach, n.dateien.get(von)); n.dateien.delete(von); return true; };
+  n.dateien.set('Bons/rewe.pdf', { bytes: new Uint8Array([37, 80, 68, 70]), text: '', datum: 5 }); n.dateien.set('Bons/lidl.txt', { text: 'MEHL 0,79', datum: 9 });
+  n.dateien.set('Bons/notiz.json', { text: '{}', datum: 3 }); n.dateien.set('Bons/erledigt/rewe.pdf', { text: 'alt', datum: 1 }); n.dateien.set('Mein Rezeptbuch/Bons/x.pdf', { text: '', datum: 2 });
+  const t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n });
+  assert.equal(t.bons, true);
+  assert.deepEqual((await t.bonListe()).map((x) => [x.name, x.art]), [['lidl.txt', 'txt'], ['rewe.pdf', 'pdf']], 'neueste zuerst, ohne .json, nicht unter dem App-Titel');
+  assert.deepEqual([...(await t.bonLies('rewe.pdf')).bytes], [37, 80, 68, 70]);
+  assert.equal((await t.bonLies('lidl.txt')).text, 'MEHL 0,79');
+  await assert.rejects(() => t.bonLies('../x.pdf')); await assert.rejects(() => t.bonLies('notiz.json'));
+  assert.deepEqual(await t.bonErledigt('rewe.pdf'), { name: 'rewe (2).pdf' });
+  assert.ok(n.dateien.has('Bons/erledigt/rewe (2).pdf') && !n.dateien.has('Bons/rewe.pdf') && n.dateien.get('Bons/erledigt/rewe.pdf').text === 'alt', 'der alte erledigte bleibt');
+  /* eine ältere Tür ohne liesDaten/verschiebe: keine Bons */
+  const alt = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: gestellt() }); assert.equal(alt.bons, false); assert.deepEqual(await alt.bonListe(), []);
+});

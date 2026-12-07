@@ -30,7 +30,7 @@ test('Schema der Ausgabe: VIEW + BROWSABLE mit meinrezeptbuch://teilen, genau ei
     const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Schema meinrezeptbuch:\/\/teilen/);
     const m = manifest(o);
     assert.equal((m.match(/android:scheme="meinrezeptbuch"/g) || []).length, 1);
-    assert.equal((m.match(/<intent-filter>/g) || []).length, 4, 'Start-Filter bleibt, dazu Schema, Öffnen mit und Teilen');
+    assert.equal((m.match(/<intent-filter>/g) || []).length, 6, 'Start-Filter bleibt, dazu Schema, Öffnen mit und Teilen (json) und seit „Quanto costa?“ Öffnen mit und Teilen für Bons (pdf, text)');
     assert.match(m, /<data android:scheme="meinrezeptbuch" android:host="teilen" \/>/);
     assert.match(m, /android\.intent\.category\.BROWSABLE/);
     assert.ok(m.indexOf('LAUNCHER') < m.indexOf('meinrezeptbuch') && m.indexOf('meinrezeptbuch') < m.indexOf('</activity>'), 'in der MainActivity, nach dem Start-Filter');
@@ -39,7 +39,7 @@ test('Schema der Ausgabe: VIEW + BROWSABLE mit meinrezeptbuch://teilen, genau ei
 
 test('ohne teilen.schema in der Ausgabe: kein zusätzlicher Filter', () => {
   const o = vorlage(true, null);
-  try { const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.equal((manifest(o).match(/<intent-filter>/g) || []).length, 3); assert.doesNotMatch(manifest(o), /android:scheme=/); } finally { rmSync(o, { recursive: true, force: true }); }
+  try { const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.equal((manifest(o).match(/<intent-filter>/g) || []).length, 5); assert.doesNotMatch(manifest(o), /android:scheme=/); } finally { rmSync(o, { recursive: true, force: true }); }
 });
 
 test('ungültiges Schema oder fehlender Start-Filter: Abbruch, das Manifest bleibt, wie es war', () => {
@@ -85,5 +85,22 @@ test('Tresor-Ordner: Plugin TresorOrdner eingesetzt und angemeldet, mit Ordnerwa
     assert.match(p, /ACTION_OPEN_DOCUMENT_TREE/); assert.match(p, /takePersistableUriPermission/);
     assert.match(p, /x\.equals\("\.\."\)/, 'kein „..“ im Pfad');
     assert.equal((readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(TresorOrdnerPlugin\.class\)/g) || []).length, 1);
+  } finally { rmSync(o, { recursive: true, force: true }); }
+});
+
+// Bons (Klaus 07.12.2026, „Quanto costa?“): PDF und Text vom Scanner über „Öffnen mit“/„Teilen“, Tresor/Bons lesen und nach erledigt legen.
+test('Bons: intent-filter für application/pdf und text/plain (VIEW und SEND), einmal; AppDatei gibt PDF als b64', () => {
+  const o = vorlage();
+  try {
+    const r = lauf(o); assert.equal(r.status, 0, r.stderr);
+    const m = manifest(o), act = m.slice(m.indexOf('<activity'), m.indexOf('</activity>'));
+    for (const a of ['VIEW', 'SEND']) assert.equal((act.match(new RegExp(`<action android:name="android\\.intent\\.action\\.${a}" />\\s*<category android:name="android\\.intent\\.category\\.DEFAULT" />\\s*<data android:mimeType="application/pdf" />\\s*<data android:mimeType="text/plain" />`, 'g')) || []).length, 1, a);
+    const java = join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.')), p = readFileSync(join(java, 'AppDateiPlugin.java'), 'utf8');
+    assert.match(p, /o\.put\("b64", Base64\.encodeToString/, 'ein PDF kommt als b64, nicht als kaputter Text');
+    assert.match(p, /EXTRA_TEXT/, 'geteilter Text ohne Datei');
+    const t = readFileSync(join(java, 'TresorOrdnerPlugin.java'), 'utf8');
+    for (const x of ['liesDaten', 'verschiebe']) assert.match(t, new RegExp(`public void ${x}\\(PluginCall call\\)`), x);
+    assert.match(t, /x\.equals\("json"\) \|\| x\.equals\("pdf"\) \|\| x\.equals\("txt"\)/, 'nur .json, .pdf, .txt');
+    assert.match(t, /SDK_INT >= 24/, 'moveDocument nur ab Android 7');
   } finally { rmSync(o, { recursive: true, force: true }); }
 });

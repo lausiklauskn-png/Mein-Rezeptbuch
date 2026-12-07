@@ -1971,3 +1971,38 @@ Auch von meinem Mixarium.“* Vorher landete jede Sicherung im Download-Ordner (
   Tresor-Ordner noch nicht“ · im Browser entsteht eine Datei beim Schreiben erst leer (Abbruch mitten im Schreiben → leere Datei; das Wiederherstellen
   überspringt sie) · sehr große Sicherungen gehen in der APK als ein Text über die Brücke (≤ 200 MB) · die Modell-Ablage gibt bei einem Wechsel ihre
   Erlaubnis ab, auch wenn der Tresor zufällig denselben Ordner nutzt (ihr Plugin ist byte-gleich mit dem Mixarium und bleibt unangetastet).
+
+## 🧮 „Quanto costa?“ – Kosten je Rezept, Bons vom Scanner (Klaus 01.12. und 07.12.2026, PWA 0.28.0, Kern 0.43.0)
+
+Plan und Klaus' Entscheidungen: `docs/PLAN_2026-12-01_QUANTO-COSTA.md` (jetzt „gebaut“).
+- **Knopf** am Rezept (`.rz-aktion [data-a=kosten]`): viereckig, nur das Symbol `rechner` (＋ − × ÷, eigene Zeichnung im Kern), „Quanto costa?“ nur als
+  `title`/`aria-label`. Tipp → **eigenes Fenster je Rezept** (`neu/kosten.mjs`, erst beim Tipp geladen): Zutaten mit Mengen für die Portionen
+  (Portionen im Fenster = Portionen am Rezept), je Zutat Packung („500 g“) und Preis; Zutat ohne Menge (Salz) → geschätzter Anteil („ca.“).
+  Fehlt die Packung: „Packung?“ – gefragt, nicht geraten.
+- **Rechnung** im Kern (`kern/modell/kosten.mjs`): nur der verbrauchte Anteil, Kosten linear in den Portionen. `r.kosten = { preise, verlauf, druck, plan }`
+  (in Sicherung und Tresor, **nicht** im QR-Code). Fenster zu → Eintrag mit Datum in den Verlauf (je Tag einer). Am Rezept nur der Wert
+  `.kosten-zeile`: „Kosten 7,76 € · 8 Portionen · 0,97 € pro Portion · vorher 0,25 € (März) · +20 % · 3 Zutaten ohne Preis“ – er folgt den Portionen.
+  Im Fenster: frühere Berechnungen und Preise je Einkauf („1,00 € → 1,20 €“), Vorschlag „zuletzt … für …“ aus anderen Rezepten.
+- **Druck und Wochenplan** (Schalter im Fenster, gemerkt): Druck über `druckRezept(…, { kosten })`, Wochenplan je Gericht für die geplanten Portionen
+  plus „Kosten der Woche: … · für n von m Gerichten berechnet“.
+- **Einkauf per Sprache oder Tippen** (Hauptweg; Mikrofon der App = Google oder Whisper): `leseEinkauf` versteht „1,99 €“, „1 Euro 99“, „89 Cent“,
+  „1 Komma 19“. Zuordnung: gleiches Wort / Teilwort / Abkürzung = **sicher, vorgewählt**; Marke oder Sorte („Birkel Nudeln“) = **Vorschlag zum Antippen,
+  nie still**; eine Zutat bekommt nur einen sicheren Posten.
+- **Bons** (Klaus 07.12.: kein Handyfoto): Epson-Scanner mit eigener Texterkennung → durchsuchbares PDF oder .txt in **`<Tresor>/Bons/`** (direkt im
+  Tresor, für alle Apps derselbe Ordner) oder „Teilen“/„Öffnen mit“ (APK). PDF nur über die **Textebene** (pdf.js, `isEvalSupported:false`); ohne
+  Textebene: klarer Satz, nichts gelesen, nichts an eine KI. `leseBon` ohne KI („2 x“, Gewicht, Rabatt, Pfand/Tüte „gehört zu keiner Zutat“, Summe).
+  „1 neuer Bon“ im Leerlauf nach dem Start und beim Zurückkommen (`E.bonsGesehen`). Bon → Rezept wählen (passende oben) → Rechner; zugeordnet →
+  **`Bons/erledigt/`** (Doppelte „ (2)“). Türen: Android `liesDaten`/`verschiebe`/`liste endungen` (nur json/pdf/txt), Windows `liste ?endungen=`,
+  `datei` liest .pdf/.txt (schreiben weiter nur .json), `POST verschiebe`; Browser kopiert und löscht. AppDatei: PDF als `b64`, intent-filter pdf+text.
+- **KI** nur auf Knopfdruck „KI fragen (nur Text)“, eigener Anthropic-Schlüssel, nur Text (`kiAuftrag`); vorher Prüfliste (`kiAnweisungen`) → bei einer
+  Anweisung an eine KI einmal anhalten. Antworten sind Vorschläge („KI: …“), **nicht vorgewählt**. Ohne Schlüssel: ein Satz, der Rechner geht weiter von Hand.
+- Proben: `test/kern-kosten.test.js` (10), `npm test` 520 · 0, `smoke_neu_kosten` 65 grün, Gegenprobe 20 gefangen · 0 · 0 · 0 (Nachbarn grün: tresorordner 40, datei 16, menue 27, erste 20, paket_qr 21, teilen 18; `smoke_neu_bedienung` 3 ROT und `smoke_neu_sprache` Abbruch genauso auf main), `test/kern-bon.test.js` (4), Ergänzungen in `kern-tresorordner`, `paket-android-teilen` (Filterzahl benannt
+  von 4/3 auf 6/5), `paket-windows-dateien`; `WFPDF_KLON=… node tests/smoke_neu_kosten.mjs` (echte PDF mit Textebene aus pdf-lib, PDF nur mit Bild,
+  .txt, gestellter OPFS-Tresor, gestellte KI, gestellte APK-Brücke); Gegenprobe `tests/gegenprobe_kosten.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`).
+- **Lighthouse** (lokal, python http.server, je 5 Läufe, Median, zwei Runden vorher/nachher abwechselnd): Handy 69/68 und 69/69, LCP 9,46/9,61 s und
+  9,61/9,54 s (Spannen überlappen), TBT 34/40 und 55/36 ms; Computer 92/92 beide Male, LCP 1,82/1,81 und 1,82/1,85 s. ⚠ FCP am Handy beide Male
+  höher: 3,00→3,28 s und 3,00→3,15 s. Auf dem Startweg liegen nur Knopf, Wert-Zeile, Symbol und CSS (+3,2 KB gepackt); Rechner, Kern-Rechnung
+  und Bon-Leser laden erst beim Tipp bzw. wenn ein Rezept Kosten trägt (Probe A).
+- ⚠ **Benannte Grenzen:** am Gerät, unter Windows und mit echten Epson-Bons nicht gemessen, Gradle nicht gelaufen · Windows ohne Dateizuordnung für
+  .pdf/.txt (Bons dort über den Ordner) · ein Bon im Handy-Browser nur über Einfügen ins Einkaufsfeld · Einheiten-Schätzungen (EL, Stückgewichte,
+  Dichte 1) sind Näherungen und als „ca.“ markiert · Wörterliste der Sorten/Marken klein und küchenlastig · nur Euro.

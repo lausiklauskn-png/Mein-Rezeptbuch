@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.27.0';
+const FASSUNG = '0.28.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -96,6 +96,30 @@ const katName = (c) => beschriftung(c, spr(), Z.kategorien);
 const finde = (frage) => { const da = new Set([...suche(Z.rezepte, frage, Z.kategorien, spr()), ...suche(Z.rezepte.map(zeig), frage, Z.kategorien, spr())].map((r) => r.uid)); return Z.rezepte.filter((r) => da.has(r.uid)); };
 const minText = (m) => fuelle(L('{0} Min', '{0} min'), m);
 const portionenText = (n) => (n === 1 ? L('1 Portion', '1 serving') : fuelle(L('{0} Portionen', '{0} servings'), n));
+/* ---------- Quanto costa? (Klaus 01.12.2026): Kostenrechner je Rezept – Fenster in neu/kosten.mjs, Rechnung im Kern (modell/kosten.mjs).
+   Beides wird erst geladen, wenn ein Rezept Kosten trägt oder jemand den Rechner antippt: der Start bleibt, wie er war. Am Rezept steht
+   nur der Wert, im Druck und im Wochenplan auch (abwählbar im Rechner). Die Kosten gehen nicht in einen QR-Code. ---------- */
+const KOS = { m: null, laedt: null, ui: null, uiLaedt: null };
+const kostenKern = () => (KOS.laedt ||= import('../kern/modell/kosten.mjs').then((m) => { KOS.m = m; return m; }));
+function kostenUi() {
+  return (KOS.uiLaedt ||= import('./kosten.mjs').then((m) => {
+    KOS.ui = m.kostenRechner({ L, spr, esc, ic, s, Z: () => Z, E: () => E, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, sichern, zeichne, rezept, zeig, geb, mik, frageP, befehlFrage, schluesselFenster, SK,
+      tresor: tresorOrdnerBereit, euro, portionenText, istInhalt, geh });
+    Object.assign(A, KOS.ui.A); return KOS.ui;
+  }));
+}
+const euro = (v) => new Intl.NumberFormat(geb(), { style: 'currency', currency: 'EUR' }).format(v);
+const monatText = (d) => { const x = new Date(String(d) + 'T12:00:00'); return Number.isNaN(+x) ? String(d) : x.toLocaleDateString(geb(), { month: 'long', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };   /* „vorher 2,60 € (März)“ wie in Klaus’ Beispiel; ein anderes Jahr steht dabei */
+/** Werte für `n` Portionen, oder null (nie berechnet; Kern noch nicht geladen – dann wird er geholt und neu gezeichnet). */
+function kostenWert(r, n) { if (!r?.kosten?.verlauf?.length) return null; if (!KOS.m) { kostenKern().then(() => zeichne()).catch(() => {}); return null; } return KOS.m.kostenWerte(r.kosten, n); }
+/** „Kosten 15,00 € · 5 Portionen · 3,00 € pro Portion · vorher 2,60 € (März) · +15 %“ – '' wenn nichts berechnet ist. */
+function kostenText(r, n) {
+  const w = kostenWert(r, n); if (!w) return '';
+  let t = fuelle(L('Kosten {0} · {1} · {2} pro Portion', 'Cost {0} · {1} · {2} per serving'), (w.ungefaehr ? L('ca. ', 'approx. ') : '') + euro(w.summe), portionenText(w.portionen), euro(w.proPortion));
+  if (w.vorher && w.prozent != null) t += ' · ' + fuelle(L('vorher {0} ({1}) · {2}', 'before {0} ({1}) · {2}'), euro(w.vorher.proPortion), monatText(w.vorher.datum), (w.prozent > 0 ? '+' : w.prozent < 0 ? '−' : '±') + Math.abs(w.prozent) + ' %');
+  if (w.fehlen) t += ' · ' + (w.fehlen === 1 ? L('1 Zutat ohne Preis', '1 ingredient without price') : fuelle(L('{0} Zutaten ohne Preis', '{0} ingredients without price'), w.fehlen));
+  return t;
+}
 /* Sticker einer Kategorie (Klaus 23.11.): ein kleines Foto aus der Kategorie, sonst das Zeichen. Der Name steht immer daneben. */
 /* Was man ausdrücklich wählt, gilt (Klaus 25.11.: „die Emojis kann ich nicht ändern“): ein gewähltes Zeichen schlägt das automatische Foto, ein gewähltes Foto schlägt das Zeichen. */
 const katSticker = (c) => { const n = Z.kategorien.namen?.[c.id]; if (n?.emoji && !n?.bild) return katZeichen(c); const b = katBild(Z.rezepte, Z.kategorien, c.id); return b ? `<img class="sticker" src="${esc(b.img)}" alt="" loading="lazy">` : katZeichen(c); };
@@ -315,8 +339,8 @@ function rezeptHtml() {
   return `<div class="rezept-held" data-a="held" role="button" tabindex="0" aria-label="${r.img ? L('Bild groß ansehen', 'View picture large') : L('Bild einfügen', 'Add picture')}">${r.img ? `<img src="${esc(r.img)}" alt="${esc(r.name)}" ${ausschnitt(r)}>` : ic('karte')}${blaetterPfeile()}
     ${vollKnopf()}<div class="verlauf"><div class="tzeile">${s.rleiste ? `<div class="rwerk" role="toolbar">${wk('einordnen', 'ordner', L('Einordnen: Kategorie und Event-Ordner', 'Organise: category and event folder'))}${wk('bild-blatt', 'bild', L('Bild', 'Picture'))}${wk('uebersetzen', 'welt', L('Übersetzen', 'Translate'))}${wk('rmenue', 'mehr', L('Mehr: Drucken, Teilen, Nährwerte …', 'More: print, share, nutrition …'))}${wk('bearbeiten', 'stift', L('Bearbeiten', 'Edit'))}${wk('loeschen', 'muell', L('Rezept löschen', 'Delete recipe'), 'rot')}</div>` : ''}<button class="wk-pf zur" data-a="zurueck" aria-label="${L('Zurück', 'Back')}">${winkel('M15 5l-7 7 7 7')}</button><h1>${esc(r.name)}</h1><button class="wk-pf" data-a="rleiste" aria-expanded="${s.rleiste}" aria-label="${L('Werkzeuge für Rezept und Bild', 'Tools for recipe and picture')}">${winkel(s.rleiste ? 'M5 9l7 7 7-7' : 'M5 15l7-7 7 7')}</button></div><div class="meta">${r.prepTime ? `<span>${ic('uhr')}${esc(minText(r.prepTime))}</span>` : ''}<span>${ic('karte')}${esc(c ? katName(c) : '')}</span>${ordnerVonRezept(r, Z.ordner) ? `<span class="im-ordner">${ic('ordner')}${esc(ordTitel(findeOrdner(Z.ordner, r.folder)))}</span>` : ''}${sterneHtml(roh)}${uebUm}</div></div></div>
    <div class="bogen"><div class="zweispalt"><div>
-    <div class="rz-aktion">${r.steps.length ? `<button class="sym akz" data-a="kochen">${ic('koch')}<small>${L('Kochen', 'Cook')}</small></button>` : ''}<button class="sym" data-a="auf-liste">${ic('einkauf')}<small>${L('Einkaufen', 'Shop')}</small></button><button class="sym" data-a="planen" aria-label="${L('In den Wochenplan', 'Into the week plan')}">${ic('plan')}<small>${L('Planen', 'Plan')}</small></button>
-    <div class="portion kompakt" role="group" aria-label="${L('Portionen', 'Servings')}"><span class="st"><button data-a="portion" data-d="-1" aria-label="${L('Weniger', 'Fewer')}">${ic('minus')}</button><span class="pz" aria-hidden="true">${ic('leute')}</span><button data-a="portion" data-d="1" aria-label="${L('Mehr', 'More')}">${ic('plus')}</button></span><small><b id="portionen">${n}</b> ${L('Pers.', 'ppl')}</small></div></div>${merkLeiste(roh)}
+    <div class="rz-aktion">${r.steps.length ? `<button class="sym akz" data-a="kochen">${ic('koch')}<small>${L('Kochen', 'Cook')}</small></button>` : ''}<button class="sym" data-a="auf-liste">${ic('einkauf')}<small>${L('Einkaufen', 'Shop')}</small></button><button class="sym" data-a="planen" aria-label="${L('In den Wochenplan', 'Into the week plan')}">${ic('plan')}<small>${L('Planen', 'Plan')}</small></button><button class="sym rechner" data-a="kosten" aria-label="Quanto costa?" title="Quanto costa?">${ic('rechner')}</button>
+    <div class="portion kompakt" role="group" aria-label="${L('Portionen', 'Servings')}"><span class="st"><button data-a="portion" data-d="-1" aria-label="${L('Weniger', 'Fewer')}">${ic('minus')}</button><span class="pz" aria-hidden="true">${ic('leute')}</span><button data-a="portion" data-d="1" aria-label="${L('Mehr', 'More')}">${ic('plus')}</button></span><small><b id="portionen">${n}</b> ${L('Pers.', 'ppl')}</small></div></div>${merkLeiste(roh)}${(() => { const t = kostenText(roh, n); return t ? `<p class="kosten-zeile" id="kosten-zeile">${esc(t)}</p>` : ''; })()}
     ${abschnittKopf('ings', L('Zutaten', 'Ingredients'))}${s.abschnitt?.uid === roh.uid && s.abschnitt.teil === 'ings' ? abschnittForm(roh, 'ings') : `<ul class="zut">${r.ings.map((z) => `<li><b>${esc([skaliere(z.amt, f), z.unit].filter(Boolean).join(' '))}</b><span>${esc(z.name)}${z.note ? `<small>${esc(z.note)}</small>` : ''}</span></li>`).join('')}</ul>`}${naehrHtml(r, n)}${geraeteVon(r).length ? `<h2 class="h">${L('Geräte', 'Equipment')}</h2><div class="gr-liste">${geraeteVon(r).map((g) => `<span class="gr-chip">${geraetSvg(g)}${esc(geraetName(g))}</span>`).join('')}</div>` : ''}</div>
     <div>${abschnittKopf('steps', L('Zubereitung', 'Method'))}${s.abschnitt?.uid === roh.uid && s.abschnitt.teil === 'steps' ? abschnittForm(roh, 'steps') : `<ol class="schritte">${r.steps.map((x) => `<li><span>${esc(x.txt)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span></li>`).join('')}</ol>`}
     ${r.source ? `<p class="quelle">${fuelle(L('Quelle: {0}', 'Source: {0}'), esc(r.source))}${/^https?:/.test(r.source) ? ` · <span class="weitergeben">${L('vor dem Weitergeben: eigene Worte, eigenes Bild', 'before sharing: your own words, your own picture')}</span>` : ''}</p>` : ''}${vermerkHtml(r, spr())}</div></div></div>`;
@@ -727,6 +751,15 @@ const wtName = (t, i) => (spr() === 'de' ? WT[i] : t.toLocaleDateString(geb(), {
 const planPort = (tag, r) => portionenIm(Z.planPortionen, tag, r.uid) || r.servings;
 const planPortKnopf = (tag, r) => { const eig = portionenIm(Z.planPortionen, tag, r.uid), n = eig || r.servings;
   return `<button class="w-port ${eig ? 'eig' : ''}" data-a="plan-port" data-tag="${tag}" data-uid="${esc(r.uid)}" aria-label="${esc(fuelle(L('Portionen für „{0}“: {1}. Ändern', 'Servings for “{0}”: {1}. Change'), r.name, n))}">${ic('leute')}<span>${n}</span></button>`; };
+/* Quanto costa? im Wochenplan (abwählbar im Rechner): je Gericht der Wert für die geplanten Portionen, darunter die Woche. */
+const planKostenWert = (tag, r) => (r.kosten?.plan === false ? null : kostenWert(r, planPort(tag, r)));
+const planKosten = (tag, r) => { const w = planKostenWert(tag, r); return w ? `<small class="w-kosten">${esc((w.ungefaehr ? L('ca. ', 'approx. ') : '') + euro(w.summe))}</small>` : ''; };
+function planKostenWoche(w) {
+  let summe = 0, mit = 0, alle = 0, ung = false;
+  for (const t of w.tage) { const tag = tagIso(t); for (const r of (Z.plan[tag] || []).map(rezept).filter(Boolean)) { alle++; const k = planKostenWert(tag, r); if (k) { mit++; summe += k.summe; if (k.ungefaehr || k.fehlen) ung = true; } } }
+  if (!mit) return '';
+  return `<p class="w-kosten-woche" id="w-kosten-woche">${esc(fuelle(L('Kosten der Woche: {0} · für {1} von {2} Gerichten berechnet', 'Cost of the week: {0} · calculated for {1} of {2} dishes'), (ung ? L('ca. ', 'approx. ') : '') + euro(summe), mit, alle))}</p>`;
+}
 function planHtml() {
   const w = woche(s.planTag), heute = tagIso(new Date());
   const von = w.tage[0].toLocaleDateString('de-DE', { day: 'numeric', month: w.tage[0].getMonth() === w.tage[6].getMonth() ? undefined : 'long' }), bis = w.tage[6].toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
@@ -734,8 +767,8 @@ function planHtml() {
   const anzahlW = w.tage.reduce((n, t) => n + (Z.plan[tagIso(t)] || []).filter(rezept).length, 0);
   return `<div class="w-kopf"><button class="rund" data-a="plan-woche" data-d="-7" aria-label="${L('Vorige Woche', 'Previous week')}">${ic('links')}</button><strong>${fuelle(L('Woche {0}', 'Week {0}'), w.kw)}<small>${esc(spanne)}</small></strong><button class="rund" data-a="plan-woche" data-d="7" aria-label="${L('Nächste Woche', 'Next week')}">${ic('rechts')}</button></div>
    <div class="w-tage">${w.tage.map((t, i) => { const tag = tagIso(t), rz = (Z.plan[tag] || []).map(rezept).filter(Boolean);
-     return `<div class="w-tag ${tag === heute ? 'heute' : ''}"><div class="d"><small>${esc(wtName(t, i))}</small><b>${t.getDate()}</b></div><div class="w-slots">${rz.map((r) => `<div class="w-slot"><button class="w-auf" data-a="rezept" data-uid="${esc(r.uid)}">${r.img ? `<img src="${esc(r.img)}" alt="" loading="lazy">` : `<span class="w-ohne">${ic('karte')}</span>`}<span>${esc(r.name)}${r.prepTime ? `<small>${esc(minText(r.prepTime))}</small>` : ''}</span></button>${planPortKnopf(tag, r)}<button class="w-weg" data-a="plan-weg" data-tag="${tag}" data-uid="${esc(r.uid)}" aria-label="${esc(fuelle(L('{0} aus dem Plan nehmen', 'Remove {0} from the plan'), r.name))}">${ic('x')}</button></div>`).join('')}<button class="w-leer ${rz.length ? 'mehr' : ''}" data-a="plan-waehlen" data-tag="${tag}">${ic('plus')}${rz.length ? L('noch eins', 'one more') : L('Gericht planen', 'Plan a dish')}</button></div></div>`; }).join('')}</div>
-   <div class="reihe" style="margin-top:14px"><button class="knopf ${anzahlW ? 'akz' : ''}" data-a="plan-einkauf" ${anzahlW ? '' : 'disabled'}>${ic('einkauf')}${L('Einkaufsliste für die Woche', 'Shopping list for the week')}</button><button class="knopf" data-a="plan-heute">${L('Heute', 'Today')}</button>${anzahlW ? ZU.druckKnopf('plan-drucken') : ''}${ZU.planKnopf()}</div>`;
+     return `<div class="w-tag ${tag === heute ? 'heute' : ''}"><div class="d"><small>${esc(wtName(t, i))}</small><b>${t.getDate()}</b></div><div class="w-slots">${rz.map((r) => `<div class="w-slot"><button class="w-auf" data-a="rezept" data-uid="${esc(r.uid)}">${r.img ? `<img src="${esc(r.img)}" alt="" loading="lazy">` : `<span class="w-ohne">${ic('karte')}</span>`}<span>${esc(r.name)}${r.prepTime ? `<small>${esc(minText(r.prepTime))}</small>` : ''}${planKosten(tag, r)}</span></button>${planPortKnopf(tag, r)}<button class="w-weg" data-a="plan-weg" data-tag="${tag}" data-uid="${esc(r.uid)}" aria-label="${esc(fuelle(L('{0} aus dem Plan nehmen', 'Remove {0} from the plan'), r.name))}">${ic('x')}</button></div>`).join('')}<button class="w-leer ${rz.length ? 'mehr' : ''}" data-a="plan-waehlen" data-tag="${tag}">${ic('plus')}${rz.length ? L('noch eins', 'one more') : L('Gericht planen', 'Plan a dish')}</button></div></div>`; }).join('')}</div>
+   ${planKostenWoche(w)}<div class="reihe" style="margin-top:14px"><button class="knopf ${anzahlW ? 'akz' : ''}" data-a="plan-einkauf" ${anzahlW ? '' : 'disabled'}>${ic('einkauf')}${L('Einkaufsliste für die Woche', 'Shopping list for the week')}</button><button class="knopf" data-a="plan-heute">${L('Heute', 'Today')}</button>${anzahlW ? ZU.druckKnopf('plan-drucken') : ''}${ZU.planKnopf()}</div>`;
 }
 function planWahlFenster(tag, uidFest) {
   if (uidFest) { const w = woche(new Date()), w2 = woche(new Date(Date.now() + 7 * 864e5));
@@ -1491,7 +1524,18 @@ async function toRezepteLos() {
    (der Kern wird dann gar nicht erst geladen). */
 let toAutoUhr = 0, toAutoLaeuft = false;
 function tresorAutoPlanen(ms = 8000) { if (!E.tresorOrdner) return; clearTimeout(toAutoUhr); toAutoUhr = setTimeout(() => (globalThis.requestIdleCallback || ((f) => setTimeout(f, 50)))(() => tresorAutoOrdner(), { timeout: 10000 }), ms); }
+/* Quanto costa? (Klaus 07.12.2026): „1 neuer Bon“ – liegt in <Tresor>/Bons/ ein PDF oder .txt, das die App noch nicht gemeldet hat.
+   Geprüft im Leerlauf nach dem Start und beim Zurückkommen in die App (höchstens alle 30 s), nur mit gewähltem Tresor-Ordner. */
+let bonsZuletzt = 0;
+async function bonsPruefen() {
+  if (!E.tresorOrdner || Date.now() - bonsZuletzt < 30000) return; bonsZuletzt = Date.now();
+  try { const t = await tresorOrdnerBereit(); if (!t.kann || !t.bons || !toBereit()) return; const l = await t.bonListe(), alt = new Set(E.bonsGesehen || []), neu = l.filter((b) => !alt.has(b.name));
+    E.bonsGesehen = l.map((b) => b.name).slice(0, 300); if (neu.length || alt.size !== E.bonsGesehen.length) sichern();
+    if (neu.length) melde(neu.length === 1 ? L('1 neuer Bon', '1 new receipt') : fuelle(L('{0} neue Bons', '{0} new receipts'), neu.length), L('Ansehen', 'View'), () => kostenUi().then((k) => k.bonsFenster()).catch(() => {}));
+  } catch { /* nächstes Mal */ }
+}
 async function tresorAutoOrdner() {
+  bonsPruefen();
   if (toAutoLaeuft || !E.tresorOrdner || !Z.rezepte.some(istInhalt)) return; toAutoLaeuft = true;
   try { const t = await tresorOrdnerBereit(); if (!t.kann) return; const r = await t.autoSichern(JSON.stringify(schreibe(Z)), E.tresorOrdnerAuto); TO.stand = await t.stand();
     if (r.art === 'geschrieben') { E.tresorOrdnerAuto = r.merker; sichern(); } else if (r.art === 'kein-ordner') { E.tresorOrdner = null; sichern(); } }
@@ -1850,6 +1894,7 @@ const A = {
     Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => offenJe(p.uid)), eigene: Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]) }; sichern(); zeichne(); melde(L('Erledigtes entfernt', 'Done items removed'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
   'ek-leeren': () => { const vorher = Z.einkauf; Z.einkauf = { ...Z.einkauf, posten: [], haken: {}, eigene: [] }; sichern(); zeichne(); melde(L('Liste geleert', 'List cleared'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
   planen: () => planWahlFenster(null, s.uid),
+  kosten: () => { const uid = s.uid; kostenUi().then((k) => k.oeffnen(uid)).catch((f) => melde(fehlerText(f, L('Der Rechner lädt gerade nicht.', 'The calculator does not load right now.')))); },
   'plan-waehlen': (e) => planWahlFenster(e.dataset.tag),
   'plan-setzen': (e) => { Z.plan = planen(Z.plan, e.dataset.tag, e.dataset.uid); sichern(); fensterZu(); if (s.ansicht === 'plan') zeichne(); else melde(L('Im Wochenplan eingetragen', 'Added to the week plan'), L('Zum Plan', 'To the plan'), () => { s.planTag = new Date(e.dataset.tag + 'T12:00'); geh('plan'); }); },
   'plan-weg': (e) => { ({ plan: Z.plan, portionen: Z.planPortionen } = entplanenMit(Z.plan, Z.planPortionen, e.dataset.tag, e.dataset.uid)); sichern(); zeichne(); },
@@ -1906,7 +1951,9 @@ const A = {
   'alle-ueb-los': (e) => alleUebersetzen(e.dataset.s),
   sprache: () => sprachFenster(),
   'sprache-wahl': async (e) => { E.sprache = sprKennt(e.dataset.s) ? e.dataset.s : null; sichern(); fensterZu(); await spracheBereit(); zeichne(); },
-  drucken: () => { const r = rezept(s.uid); if (!r) return; fensterZu(); const c = alleKategorien(Z.rezepte, Z.kategorien).find((x) => x.id === katVonRezept(r)); drucke(druckRezept(inEinheit(zeig(r)), { portionen: s.portion[r.uid] || r.servings, sprache: spr(), kategorieName: c ? katName(c) : '' }), { sprache: spr() }).catch((f) => melde(f.message)); },
+  drucken: async () => { const r = rezept(s.uid); if (!r) return; fensterZu(); const c = alleKategorien(Z.rezepte, Z.kategorien).find((x) => x.id === katVonRezept(r)), n = s.portion[r.uid] || r.servings;
+    if (r.kosten?.verlauf?.length && r.kosten.druck !== false) await kostenKern().catch(() => {});   /* Quanto costa?: im Druck zeigen (abwählbar im Rechner) */
+    drucke(druckRezept(inEinheit(zeig(r)), { portionen: n, sprache: spr(), kategorieName: c ? katName(c) : '', kosten: r.kosten?.druck === false ? '' : kostenText(r, n) }), { sprache: spr() }).catch((f) => melde(f.message)); },
   qr: () => qrFenster(),
   'empf-ja': () => empfangUebernehmen(),
   'empf-ansehen': () => empfangAnsehen(),
@@ -2193,7 +2240,12 @@ async function start() {
   if (teilAdresse) await empfangen(teilAdresse, { leer: leerFuerTeil, keineApp: suche.has('keine-app') });
   appLinksHoeren();
   /* Klaus 07.12.: eine Sicherung aus WhatsApp, Mail oder dem Dateimanager mit „Öffnen mit“ an die APK → dieselbe Frage wie „Sicherung einlesen“. */
-  dateiEingangHoeren((e) => { try { dateiFrage(lies(e.text)); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
+  dateiEingangHoeren((e) => {
+    /* Quanto costa? (Klaus 07.12.2026): ein Bon vom Scanner über „Teilen“/„Öffnen mit“ – PDF oder Text, keine Sicherung */
+    const text = typeof e.text === 'string' ? e.text : '', link = text && teilLinkIn(text);
+    if (link && !empfangGesehen.has(link)) { empfangen(link); return; }
+    if (e.bytes || (text && !/^\s*[{[]/.test(text) && (/\.txt$/i.test(e.name || '') || /^text\/plain/.test(e.typ || '')))) { kostenUi().then((k) => k.bonEingang(e)).catch((f) => melde(fehlerText(f, L('Der Bon konnte nicht gelesen werden.', 'The receipt could not be read.')))); return; }
+    try { dateiFrage(lies(text)); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
   NB.beimStart();   /* heute fällige Notizen: eine Meldung beim Öffnen */
   ZI.laden(); ZI.nachziehen();   /* die Sammlung „Meine Food-Zine-Bilder“; alte Seiten am Rezept wandern einmal hinein */
   lager.dauerhaft();
@@ -2201,7 +2253,7 @@ async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});   // Offline-Vorrat; ohne ihn läuft die App genauso, nur nicht ohne Netz
   bilderNachladenPlanen();
   tresorAutoPlanen();   /* Tresor-Ordner: höchstens einmal am Tag, im Leerlauf nach dem Start – nur wenn einer gewählt ist */
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tresorAutoOrdner(); });   /* und beim Verlassen der App */
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tresorAutoOrdner(); else if (E.tresorOrdner) setTimeout(bonsPruefen, 1500); });   /* und beim Verlassen der App; zurück: neue Bons? */
   (globalThis.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => katalogHolen().then((k) => { if (!k) return; katalog = katalog || k; if (s.ansicht === 'start' || s.ansicht === 'werkstatt') zeichne(); }).catch(() => {}));   /* erst nach dem Start: der Katalog nennt nur die Größe des Beispielbuchs (PageSpeed 26.11.: er stand am Ende der Ladekette) */
 }
 /* Bis der Bestand gelesen ist, steht der Wartesatz der Seite da (index.html, deutsch); er folgt gleich der Sprache des Geräts. */

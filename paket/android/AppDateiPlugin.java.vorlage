@@ -8,6 +8,8 @@ package {appId};
 //  · eingang                      eine Datei, die mit „Öffnen mit“ (VIEW) oder „Teilen“ (SEND) an die App ging: {name, text} oder {},
 //                                 einmal abholen. Trifft eine neue ein, während die App läuft, kommt das Fenster-Ereignis appdateieingang.
 //                                 Höchstens 50 MB; gelesen wird als UTF-8-Text, die Seite prüft den Inhalt selbst.
+//                                 Ein PDF (Kassenbon vom Scanner, Klaus 07.12.2026 „Quanto costa?“) kommt als {name, typ, b64}; geteilter
+//                                 Text ohne Datei (SEND mit EXTRA_TEXT) als {name:"geteilt.txt", typ:"text/plain", text}.
 
 import android.content.Intent;
 import android.database.Cursor;
@@ -50,15 +52,29 @@ public class AppDateiPlugin extends Plugin {
         Uri u = null;
         if (Intent.ACTION_VIEW.equals(i.getAction())) u = i.getData();
         else if (Intent.ACTION_SEND.equals(i.getAction())) u = i.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (u == null && Intent.ACTION_SEND.equals(i.getAction()) && "text/plain".equals(i.getType())) {
+            CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (t == null || t.length() == 0 || t.length() > GRENZE) return;
+            i.putExtra(GELESEN, true);
+            JSObject o = new JSObject(); o.put("name", "geteilt.txt"); o.put("typ", "text/plain"); o.put("text", t.toString());
+            synchronized (this) { wartend = o; }
+            getBridge().triggerWindowJSEvent("appdateieingang");
+            return;
+        }
         if (u == null || !("content".equals(u.getScheme()) || "file".equals(u.getScheme()))) return;
         i.putExtra(GELESEN, true);
         final Uri quelle = u;
+        final String typ = i.getType() != null ? i.getType() : getContext().getContentResolver().getType(u);
         arbeit.execute(() -> {
             try (InputStream ein = getContext().getContentResolver().openInputStream(quelle)) {
                 if (ein == null) return;
                 ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] puffer = new byte[65536]; int n; long summe = 0;
                 while ((n = ein.read(puffer)) > 0) { summe += n; if (summe > GRENZE) return; b.write(puffer, 0, n); }
-                JSObject o = new JSObject(); o.put("name", anzeigeName(quelle)); o.put("text", new String(b.toByteArray(), StandardCharsets.UTF_8));
+                String name = anzeigeName(quelle);
+                boolean pdf = "application/pdf".equals(typ) || name.toLowerCase().endsWith(".pdf");
+                JSObject o = new JSObject(); o.put("name", name); if (typ != null) o.put("typ", pdf ? "application/pdf" : typ);
+                if (pdf) o.put("b64", Base64.encodeToString(b.toByteArray(), Base64.NO_WRAP));
+                else o.put("text", new String(b.toByteArray(), StandardCharsets.UTF_8));
                 synchronized (this) { wartend = o; }
                 getBridge().triggerWindowJSEvent("appdateieingang");
             } catch (Exception e) { /* nicht lesbar: nichts geschieht, die Seite bleibt, wie sie war */ }

@@ -69,9 +69,15 @@ function tresorPfad(wurzel, rel) {
   return ziel;
 }
 
-/** Dateien eines Ordners im Tresor: [{ name, groesse, datum }], nur .json; fehlt der Ordner: []. */
-function tresorListe(ordner) {
-  try { return fs.readdirSync(ordner, { withFileTypes: true }).filter((e) => e.isFile() && /\.json$/i.test(e.name)).map((e) => { const st = fs.statSync(path.join(ordner, e.name)); return { name: e.name, groesse: st.size, datum: st.mtimeMs }; }); } catch { return []; }
+/** Endungen, die im Tresor überhaupt vorkommen dürfen: .json (Sicherungen, Rezepte), .pdf und .txt (Bons, Klaus 07.12.2026). */
+const TRESOR_ENDUNGEN = ['json', 'pdf', 'txt'];
+/** Aus „pdf,txt“ die erlaubten Endungen; Vorgabe nur json. Unbekanntes fällt weg. */
+function tresorEndungen(t) { const l = String(t || 'json').toLowerCase().split(',').map((x) => x.trim()).filter((x) => TRESOR_ENDUNGEN.includes(x)); return l.length ? l : ['json']; }
+const endungVon = (datei) => path.extname(String(datei)).slice(1).toLowerCase();
+
+/** Dateien eines Ordners im Tresor: [{ name, groesse, datum }], Vorgabe nur .json (endungen: ['pdf','txt'] für Bons); fehlt der Ordner: []. */
+function tresorListe(ordner, endungen = ['json']) {
+  try { return fs.readdirSync(ordner, { withFileTypes: true }).filter((e) => e.isFile() && endungen.includes(endungVon(e.name)) && !e.name.startsWith('.')).map((e) => { const st = fs.statSync(path.join(ordner, e.name)); return { name: e.name, groesse: st.size, datum: st.mtimeMs }; }); } catch { return []; }
 }
 
 /** Schreibt erst in eine Nebendatei und benennt dann um: eine halb geschriebene Sicherung bleibt nie unter dem richtigen Namen liegen. */
@@ -84,4 +90,15 @@ function tresorSchreiben(datei, text) {
 /** Größte Sicherung im Tresor-Ordner (mit Bildern können es viele MB sein). */
 const TRESOR_MAX = 200 * 1024 * 1024;
 
-module.exports = { aufloesen, kopf, ART, dateiAusArgv, eingangLesen, EINGANG_MAX, TRESOR_MAX, tresorPfad, tresorListe, tresorSchreiben };
+/** Verschieben im Tresor (Bons → Bons/erledigt): beide Pfade schon geprüft (tresorPfad), gleiche Endung aus .pdf/.txt/.json, das Ziel darf
+ *  nicht schon da sein. Der Zielordner wird angelegt. Zurück '' (gut) oder der Grund. */
+function tresorVerschieben(von, nach) {
+  if (!von || !nach) return 'Pfad abgelehnt';
+  if (!TRESOR_ENDUNGEN.includes(endungVon(von)) || endungVon(von) !== endungVon(nach)) return 'Endung abgelehnt';
+  try { if (!fs.statSync(von).isFile()) return 'keine Datei'; } catch { return 'nicht da'; }
+  if (fs.existsSync(nach)) return 'Ziel schon da';
+  try { fs.mkdirSync(path.dirname(nach), { recursive: true }); fs.renameSync(von, nach); return ''; }
+  catch { try { fs.copyFileSync(von, nach, fs.constants.COPYFILE_EXCL); fs.unlinkSync(von); return ''; } catch (f) { return String(f.message || f); } }
+}
+
+module.exports = { aufloesen, kopf, ART, dateiAusArgv, eingangLesen, EINGANG_MAX, TRESOR_MAX, TRESOR_ENDUNGEN, tresorEndungen, tresorPfad, tresorListe, tresorSchreiben, tresorVerschieben };

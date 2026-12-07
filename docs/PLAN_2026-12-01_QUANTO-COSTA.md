@@ -1,7 +1,8 @@
 # Plan: „Quanto costa?“ – Kostenrechner je Rezept (Klaus 01.12.2026)
 
-**Nichts gebaut.** Erst Vorschau (HTML) an Klaus, Ja je Punkt, dann bauen in `neu/` (+ Kern, wenn gemeinsam mit Mixarium).
-Vor dem Bau Briefkasten-Regel: Mixarium `docs/ABGLEICH_REZEPTBUCH.md` lesen, danach `docs/BRIEFKASTEN_MIXARIUM.md` ergänzen.
+**GEBAUT am 07.12.2026** (PWA 0.28.0, Kern 0.43.0). Wo es steht und was gemessen ist: Abschnitt „Quanto costa?“ in `CLAUDE.md`.
+Fenster `neu/kosten.mjs`, Rechnung `kern/modell/kosten.mjs`, Bons `kern/import/bon.mjs`, Bon-Ordner im Kern `oberflaeche/tresorordner.mjs`.
+Briefkasten gelesen (Mixarium Runde 16) und ergänzt (Runde Y).
 
 ## Was Klaus will (seine Worte, verdichtet)
 
@@ -38,3 +39,13 @@ Vor dem Bau Briefkasten-Regel: Mixarium `docs/ABGLEICH_REZEPTBUCH.md` lesen, dan
   „im Wochenplan zeigen“, gemerkt).
 - **Packungen:** es zählt nur der **verbrauchte Anteil** (Packungspreis ÷ Packungsmenge × benötigte Menge).
 - **Bauort (Klaus 01.12.: „als Baustein im Kern“):** Baustein im gemeinsamen Küchen-Kern (`kern/`), sichtbar im Rezeptbuch, später im Mixarium (Kern per Pin), kein eigenes Programm.
+
+## Erweiterung (Klaus 07.12.2026) – gebaut
+
+- **Kein Handyfoto-Weg.** Bons kommen vom Epson-Dokumentenscanner mit dessen eigener Texterkennung: als durchsuchbares PDF oder .txt in
+  `Tresor/Bons/` (für alle Apps derselbe Ordner, direkt im Tresor) oder über „Teilen“/„Öffnen mit“ aus der App des Scanners.
+- Text aus dem PDF nur über die **Textebene** (pdf.js, `isEvalSupported:false`); ein PDF ohne Textebene wird nicht gelesen – nie ein Bild an eine KI.
+- „1 neuer Bon“: die App meldet neue Dateien in `Tresor/Bons/`; zerlegt Posten, Menge, Preis zuerst selbst (Regeln, ohne KI).
+- KI (Anthropic, eigener Schlüssel) nur auf Knopfdruck, nur Text, Halt bei einer Anweisung an eine KI (Prüfliste). Was sie sagt, ist ein Vorschlag.
+- Bon einem Rezept zuordnen (Rezepte mit passenden Zutaten oben) oder im Rechner „Bon wählen“; danach liegt er in `Tresor/Bons/erledigt/`.
+- Der Rechner funktioniert voll ohne Bon und ohne Schlüssel (von Hand, gesprochen oder getippt).
