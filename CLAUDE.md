@@ -1902,3 +1902,18 @@ Klaus: *„machst du bitte die Windows-Version noch.“* In der Hülle öffnete 
 - Proben: `test/kern-dateiausgabe.test.js` (8), `test/paket-windows-dateien.test.js` (4), `tests/smoke_windows_datei.mjs` (echte Hülle,
   Electron 45 unter Linux, `ELECTRON=<pfad> xvfb-run -a node …`, 12 grün; der Dialog ist dort durch einen eigenen will-download-Hörer ersetzt). Gegenprobe von Hand in einer Wegwerf-Kopie: 5 Sabotagen (Ergebnis nicht gemeldet, ältere Hülle ohne `/_huelle`, Start-Datei, zweite Datei, Kern wartet nicht), alle rot.
 - ⚠ **Benannte Grenzen:** unter Windows nicht gemessen · erst ein neu gebauter Installer kennt die Dateizuordnung · kein Teilen unter Windows.
+
+## 🪧 Erste Schritte und „🎁 Rezepte holen“ (Klaus 07.12.2026, Schritt 3.3, PWA 0.25.0)
+
+Klaus: *„Wenn die App installiert wurde, egal wie, soll oben erst einmal eine Leiste entstehen. Wie möchtest du Rezepte haben? … vorgekaut mit
+Button … wegklicken … aus den Einstellungen … für Spätentschlossene.“*
+- Leiste `#erste` (`ersteHtml` in `neu/app.mjs`) oben auf dem Start, unter der Suche. Mit Beispielen: Geschenk behalten · Mehr Rezepte holen ·
+  Sicherung einlesen · Leer anfangen. Ohne Beispiele: Geschenkbuch · Mehr Rezepte holen · Sicherung einlesen · Selbst anfangen.
+- `E.erste`: leer = steht, solange es keine eigenen Rezepte gibt · `'weg'` (×) · `'fertig'` (leer angefangen) · `'zeigen'` (zurückgeholt über
+  Einstellungen → **Rezepte holen** → „Erste Schritte zeigen“; die Gruppe hieß vorher „Beispiele“).
+- „🎁 Rezepte holen“ (`paketeFenster`, `paketLaden` mit Prüfsumme): alle Pakete des Katalogs für diese Ausgabe (`fuer` oder `beispiele`).
+- In APK und Windows kommt `KATALOG.json` zuerst von der öffentlichen Adresse (`teilen.webAdresse` → `../beispiele/`), ohne Netz aus dem Paket:
+  ein neues Paket erscheint ohne neue App. Food-Zine lädt von derselben Quelle (`app.katalog().basis`).
+- Proben: `tests/smoke_neu_erste.mjs` (20 grün). Gegenprobe von Hand: Leiste weg, nur Paket-Katalog, Leer anfangen ohne Merker, keine
+  Prüfsumme – alle rot. ⚠ Benannte Grenze: „× speichert nicht selbst“ bleibt grün (die App speichert beim Start ohnehin bald).
+- ⚠ Am Gerät nicht gemessen. Die Sprachtabellen der sechs übrigen Sprachen sind maschinell übersetzt.

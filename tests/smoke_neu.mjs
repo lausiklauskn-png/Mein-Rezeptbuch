@@ -368,7 +368,7 @@ try {
     ok(Math.min(...feld.m.slice(0, 3)) > 190 && new Set(feld.m.slice(0, 3)).size > 1 && feld.b <= 40, 'die Zeichen stehen in dezenten Farbfeldern (Wasserfarbe: hell, nicht grau, nicht kräftig)', JSON.stringify(feld));
     await q.click('[data-a=werk-auf][data-g=beispiele]'); await q.waitForSelector('.gruppe.auf[data-g=beispiele] [data-a=zine-beispiele]', { timeout: 6000 }).catch(() => {});   /* die Zeile kommt mit dem Katalog */
     const bz = await q.locator('.gruppe.auf[data-g=beispiele] .zeile').evaluateAll((l) => l.map((b) => b.dataset.a).join(' '));
-    ok(bz === 'beispiel zine-beispiele beispiele-uebernehmen beispiele-weg' && await q.locator('.themen .gruppe.auf').count() === 1, 'ein Tipp klappt ein Thema auf: Beispielbuch laden, Food-Zine-Beispiele laden, Beispiele übernehmen (Klaus 26.11.), Beispiele entfernen', bz);
+    ok(bz === 'pakete erste-zeigen beispiel zine-beispiele beispiele-uebernehmen beispiele-weg' && await q.locator('.themen .gruppe.auf').count() === 1, 'ein Tipp klappt ein Thema auf: Rezepte holen, Erste Schritte zeigen (Klaus 07.12.), Beispielbuch laden, Food-Zine-Beispiele laden, Beispiele übernehmen (Klaus 26.11.), Beispiele entfernen', bz);
     await q.click('[data-a=werk-auf][data-g=sichern]'); ok(await q.locator('.gruppe.auf[data-g=sichern] .gkopf-zeile .frag').count() === 1 && (await q.locator('.gruppe.auf[data-g=sichern] .gkopf-zeile').boundingBox()).height < 60, 'die Erklärung eines Themas steht hinter „?“ in seiner Kopfzeile, ohne eigene Zeile');
     await q.click('[data-a=beispiele-weg]'); await q.click('.fenster [data-a=ja]');
     const meld = await q.locator('#toast').evaluate((t) => ({ text: t.innerText.replace(/\s+/g, ' ').trim(), h: t.offsetHeight }));

@@ -14,6 +14,24 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde V · 07.12.2026 · PWA 0.25.0, Kern unverändert 0.40.0 (Schritt 3.3: Erste Schritte und „Rezepte holen“)
+
+- **Klaus:** „Wenn die App installiert wurde, egal wie, soll oben erst einmal eine Leiste entstehen. Wie möchtest du Rezepte haben? …
+  vorgekaut mit Button … Wenn man keine Rezepte haben will, dann kann man das auch wegklicken … aus den Einstellungen … für Spätentschlossene.“
+- **Leiste „Erste Schritte“** (`ersteHtml`, `#erste`, Buttons `.erste-k`) oben auf dem Start, unter der Suche:
+  - mit Beispielen: Geschenk behalten · Mehr Rezepte holen · Sicherung einlesen · Leer anfangen;
+  - ohne Beispiele: Geschenkbuch · Mehr Rezepte holen · Sicherung einlesen · Selbst anfangen.
+  - × blendet aus (`E.erste = 'weg'`). Einstellungen → **Rezepte holen** (früher „Beispiele“) → „Erste Schritte zeigen“ holt sie zurück.
+  - Ohne Wahl steht sie, solange es keine eigenen Rezepte gibt; „behalten“ oder eine Sicherung lassen sie von selbst verschwinden.
+- **„🎁 Rezepte holen“** (`paketeFenster`): alle Pakete des Katalogs für diese Ausgabe (`fuer` oder `beispiele`), auch Food-Zine.
+  Mit Prüfsumme (`paketLaden`).
+- **Katalog von der öffentlichen Adresse:** In APK und Windows holt die App `KATALOG.json` zuerst von `new URL('../beispiele/', teilen.webAdresse)`,
+  ohne Netz aus dem Paket. Ein Paket, das nach dem Bau dazukommt (Klaus: künftig Torten, Sushi …), erscheint ohne neue App.
+- **Fürs Mixarium:** dasselbe, angepasst. Dort gibt es kein „Beispiele übernehmen“, und das Geschenk sind die 13 Getränke & Fingerfood mit Bildern.
+- Proben: `tests/smoke_neu_erste.mjs` 20 grün (APK nachgestellt, mit Paket nach dem Bau und kaputter Prüfsumme). Gegenprobe von Hand:
+  5 Sabotagen, 4 rot. ⚠ „× speichert nicht selbst“ bleibt grün, weil die App beim Start ohnehin bald speichert (benannte Grenze).
+  `smoke_neu` und `smoke_neu_sprache` erwarten den neuen Gruppennamen. ⚠ Am Gerät nicht gemessen.
+
 ## Runde U · 07.12.2026 · Kern 0.40.0, PWA 0.24.1 (Dateien in der Windows-Fassung)
 
 - **Klaus:** „machst du bitte die Windows-Version noch.“ Gemeint: dasselbe wie Runde T, für die Windows-Hülle.
@@ -33,21 +51,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   (echte Hülle in Electron 45 unter Linux, 12 grün; braucht `ELECTRON=<pfad>`, unter `xvfb-run`).
   Gegenprobe (Wegwerf-Kopie, echte Hülle): 5 Sabotagen, alle rot (Ergebnis nicht gemeldet, ältere Hülle, Start-Datei, zweite Datei, Kern wartet nicht).
 - ⚠ Unter Windows nicht gemessen. Der Dialog selbst ist in der Probe ersetzt. Erst ein neu gebauter Installer kennt die Dateizuordnung.
-
-## Runde T · 07.12.2026 · Kern 0.39.0, PWA 0.24.0 (Dateien in der APK: speichern, teilen, „Öffnen mit“)
-
-- **Befund:** In der APK meldete „Sicherung gespeichert“, ohne dass eine Datei lag. Die WebView lädt nichts über `<a download>`, und
-  `navigator.share` gibt es dort nicht. Die Dateiwahl filterte nach `.json,application/json`; eine Sicherung aus WhatsApp kommt oft ohne Typ an und war grau.
-  Im Mixarium ist es genauso (`sichernDatei`, `sicherung-teilen`, `#datei` mit accept, `buchSetzen` in `zusatz.mjs`).
-- **Kern 0.39.0, `kern/oberflaeche/dateiausgabe.mjs`:** `dateiSpeichern`, `dateiTeilen`, `dateiEingangHoeren`, `dateiBruecke`.
-  Jede Antwort sagt, was wirklich geschah (`gespeichert` mit Ort, `heruntergeladen`, `abgebrochen`, `nicht-moeglich`, `fehler`).
-- **`paket/android/nachbessern.mjs` Schritt 9 und `paket/android/AppDateiPlugin.java.vorlage`:** Plugin „AppDatei“ (Speichern-Dialog von Android,
-  Teilen-Menü über den FileProvider, Datei aus „Öffnen mit“ und „Teilen“ für application/json), zwei intent-filter, Cache-Ordner `teilen/`.
-  **Bitte beide byte-gleich übernehmen**, Probe `test/paket-android-teilen.test.js` (Fall „Dateien hinaus und hinein“). Die Mikrofon-Probe hat jetzt
-  eine echte MainActivity im Manifest (vorher eine leere `<application>`).
-- **App:** `dateiGeben` und `dateiTeilenGeben` in `neu/app.mjs`; alle Downloads laufen darüber (Sicherung, Tresor-Datei, Bücher, Kreativbuch,
-  Kalenderdatei). „Sicherung teilen“ steht auch in der APK da. `#datei-sicherung` und die Projekt-Dateiwahl ohne accept.
-- Proben: `test/kern-dateiausgabe.test.js` (5), `tests/smoke_neu_datei.mjs` 16 grün mit gestellter Brücke; Gegenprobe 5 Sabotagen, alle rot.
-  `npm test` 476 grün.
-- ⚠ Am Gerät nicht gemessen, Gradle nicht gelaufen. Erst eine neu gebaute APK hat das Plugin; eine ältere meldet „Speichern ging nicht“, nie „gespeichert“.
-  Drucken als PDF (`drucke`) ist in der APK nicht angefasst.
