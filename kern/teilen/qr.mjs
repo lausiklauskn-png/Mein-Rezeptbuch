@@ -74,42 +74,88 @@ export function teilBasis(webAdresse, { ort = globalThis.location, paket = false
   return ort.origin + ort.pathname;
 }
 
-const LINK_IM_TEXT = /(?:https?:\/\/[^\s<>"'#]*)?#share=[A-Za-z0-9+/=_%-]+|[a-z][a-z0-9+.-]*:\/\/teilen\/?\?(?:[^\s<>"'#]*&)?share=[A-Za-z0-9+/=_%-]+/i;
+const LINK_IM_TEXT = /(?:https?:\/\/[^\s<>"'#]*)?#(?:share|paket)=[A-Za-z0-9+/=_%-]+|[a-z][a-z0-9+.-]*:\/\/teilen\/?\?(?:[^\s<>"'#]*&)?(?:share|paket)=[A-Za-z0-9+/=_%-]+/i;
 /** Findet einen Teil-Link in beliebigem Text (über „Teilen“ geschickt, aus WhatsApp kopiert, Start-Adresse der App). '' wenn keiner da ist. */
 export function teilLinkIn(text) { const m = String(text ?? '').match(LINK_IM_TEXT); return m ? m[0] : ''; }
 
 /** Ein Link, der unter Android die installierte App öffnet (eigenes Schema, im Paket angemeldet: <schema>://teilen?share=…).
  *  Ist die App nicht da, geht Chrome auf `rueckfall`. Ohne Paketnamen: so fragt Chrome nie im Play Store nach. */
 export function appLink(link, schema, rueckfall = '') {
-  const i = String(link || '').indexOf(MARKE); if (i < 0 || !/^[a-z][a-z0-9+.-]*$/.test(schema || '')) return '';
-  return `intent://teilen?share=${encodeURIComponent(link.slice(i + MARKE.length))}#Intent;scheme=${schema};${rueckfall ? `S.browser_fallback_url=${encodeURIComponent(rueckfall)};` : ''}end`;
+  const l = String(link || ''), paket = l.includes('#paket='), m = paket ? '#paket=' : MARKE, i = l.indexOf(m); if (i < 0 || !/^[a-z][a-z0-9+.-]*$/.test(schema || '')) return '';
+  return `intent://teilen?${paket ? 'paket' : 'share'}=${encodeURIComponent(l.slice(i + m.length))}#Intent;scheme=${schema};${rueckfall ? `S.browser_fallback_url=${encodeURIComponent(rueckfall)};` : ''}end`;
 }
 
 const kurz = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, n) : '');   /* nur Text und Zahlen; ein Objekt aus fremdem JSON wird nicht zu Text gemacht */
 
-/** Liest einen Teil-Link (ganze Adresse, nur '#share=…' oder nur die Last dahinter). Zurück: ein Rezept in Rohform
- *  für normalisiere() – { name, cat, servings, prepTime?, flavors, ings: [{ amt, unit, name }], steps: [{ txt }] } –
- *  oder null, wenn es kein lesbarer Teil-Link ist. Der Inhalt ist fremd: nur diese Felder, als Text, in der Länge
- *  begrenzt. Eine fehlende Kategorie bleibt leer (die alte App setzte „Fleisch“). */
-export async function ausTeilLink(adresse) {
-  let s = String(adresse ?? '').trim(); const i = s.indexOf(MARKE), q = s.match(/^[a-z][a-z0-9+.-]*:\/\/teilen\/?\?(?:[^#]*&)?share=([^&#]*)/i);
-  if (i >= 0) s = s.slice(i + MARKE.length); else if (q) s = q[1]; else if (/[#:?]/.test(s)) return null;   /* q: Adresse, mit der Android die App öffnet (appLink) */
+/** Liest die Last hinter der Marke: 'z' + base64(deflate-raw(JSON)) oder base64(JSON). Zurück das Objekt oder null. */
+async function lastLesen(s) {
   if (!s) return null;
   try {
     if (s.includes('%')) s = decodeURIComponent(s);
     const gepackt = s[0] === 'z', bytes = b64Bytes((gepackt ? s.slice(1) : s).replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/'));
     if (bytes.length > TEIL_MAX_BYTES) return null;
     const d = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(gepackt ? await durchStrom(new DecompressionStream('deflate-raw'), bytes, TEIL_MAX_BYTES) : bytes));
-    if (!d || typeof d !== 'object' || !kurz(d.n, 200)) return null;
-    const p = parseInt(d.s, 10), z = parseInt(d.t, 10), liste = (v) => (Array.isArray(v) ? v.slice(0, 200) : []);
-    const r = { name: kurz(d.n, 200), cat: kurz(d.c, 60), servings: Number.isFinite(p) && p > 0 && p < 1000 ? p : 4, flavors: liste(d.fl).map((x) => kurz(x, 60)).filter(Boolean),
-      ings: liste(d.i).map((x) => (x && typeof x === 'object' ? { amt: kurz(x.a, 40), unit: kurz(x.u, 40), name: kurz(x.n, 200) } : { amt: '', unit: '', name: kurz(x, 200) })).filter((x) => x.name || x.amt),
-      steps: liste(d.st).map((x) => ({ txt: kurz(x && typeof x === 'object' ? x.txt : x, 4000) })).filter((x) => x.txt) };
-    if (Number.isFinite(z) && z > 0 && z < 100000) r.prepTime = z;
-    const mk = liste(d.mk).filter((m) => MERKMALE.includes(m)); if (mk.length) r.merkmale = MERKMALE.filter((m) => mk.includes(m));
-    return r;
+    return d && typeof d === 'object' ? d : null;
   } catch { return null; }
 }
+/** Ein Rezept aus den Daten eines Links (teilDaten-Form). Der Inhalt ist fremd: nur diese Felder, als Text, in der Länge begrenzt. */
+function rezeptAusDaten(d) {
+  if (!d || typeof d !== 'object' || !kurz(d.n, 200)) return null;
+  const p = parseInt(d.s, 10), z = parseInt(d.t, 10), liste = (v) => (Array.isArray(v) ? v.slice(0, 200) : []);
+  const r = { name: kurz(d.n, 200), cat: kurz(d.c, 60), servings: Number.isFinite(p) && p > 0 && p < 1000 ? p : 4, flavors: liste(d.fl).map((x) => kurz(x, 60)).filter(Boolean),
+    ings: liste(d.i).map((x) => (x && typeof x === 'object' ? { amt: kurz(x.a, 40), unit: kurz(x.u, 40), name: kurz(x.n, 200) } : { amt: '', unit: '', name: kurz(x, 200) })).filter((x) => x.name || x.amt),
+    steps: liste(d.st).map((x) => ({ txt: kurz(x && typeof x === 'object' ? x.txt : x, 4000) })).filter((x) => x.txt) };
+  if (Number.isFinite(z) && z > 0 && z < 100000) r.prepTime = z;
+  const mk = liste(d.mk).filter((m) => MERKMALE.includes(m)); if (mk.length) r.merkmale = MERKMALE.filter((m) => mk.includes(m));
+  return r;
+}
+/** Die Last hinter `marke` in einer Adresse (ganze Adresse, nur die Marke mit Last, die Android-Adresse <schema>://teilen?share=… / ?paket=…
+ *  oder nur die Last). '' wenn es diese Sorte Link nicht ist. */
+function lastVon(adresse, marke) {
+  const s = String(adresse ?? '').trim(), i = s.indexOf(marke), schl = marke.slice(1, -1);
+  const q = s.match(new RegExp('^[a-z][a-z0-9+.-]*:\\/\\/teilen\\/?\\?(?:[^#]*&)?' + schl + '=([^&#]*)', 'i'));
+  if (i >= 0) return s.slice(i + marke.length); if (q) return q[1]; return /[#:?]/.test(s) ? '' : s;
+}
+
+/** Liest einen Teil-Link (ganze Adresse, nur '#share=…' oder nur die Last dahinter). Zurück: ein Rezept in Rohform
+ *  für normalisiere() – { name, cat, servings, prepTime?, flavors, ings: [{ amt, unit, name }], steps: [{ txt }] } –
+ *  oder null, wenn es kein lesbarer Teil-Link ist. Der Inhalt ist fremd: nur diese Felder, als Text, in der Länge
+ *  begrenzt. Eine fehlende Kategorie bleibt leer (die alte App setzte „Fleisch“). */
+export async function ausTeilLink(adresse) { return rezeptAusDaten(await lastLesen(lastVon(adresse, MARKE))); }
+
+// ───────────────────────── 2b · Ein ganzes Paket in einem Code (Klaus 07.12.2026) ─────────────────────────
+// Dieselbe Bauart wie ein Rezept, nur mit eigener Marke: <basis>#paket=z<base64(deflate-raw({ v: 2, n?: Titel, p: [teilDaten…] }))>.
+// Ein Code fasst höchstens QR_MAX_BYTES (Stufe L: 2953 Bytes) – gemessen an den 42 Startrezepten sind das 4 bis 8. Was nicht passt,
+// wird nicht gekürzt und nicht verkleinert: paketPruefen() sagt es, und das Fenster sagt es weiter.
+const PAKET_MARKE = '#paket=';
+/** Mehr Rezepte nimmt ein Paket-Link beim Lesen nie an (fremder Inhalt). */
+export const PAKET_MAX_REZEPTE = 100;
+export function paketDaten(rezepte, titel = '') {
+  const d = { v: 2, p: (rezepte || []).map(teilDaten) }; const t = kurz(titel, 120); if (t) d.n = t; return d;
+}
+/** Der Link für ein Paket: basis + '#paket=' + 'z' + base64(deflate-raw(JSON)). Ohne Packen wie beim Rezept ungepackt. */
+export async function paketLink(rezepte, basis, titel = '') {
+  const roh = new TextEncoder().encode(JSON.stringify(paketDaten(rezepte, titel)));
+  let last;
+  try { last = 'z' + b64(await durchStrom(new CompressionStream('deflate-raw'), roh)); } catch { last = b64(roh); }
+  const ort = globalThis.location;
+  return (basis ?? (ort ? ort.origin + ort.pathname : '')) + PAKET_MARKE + last;
+}
+/** Passt das Paket in einen Code? { link, bytes, max, passt } – bytes ist die Länge des Links in UTF-8, max die Grenze der Stufe. */
+export async function paketPruefen(rezepte, basis, { stufe = 'L', titel = '' } = {}) {
+  const link = await paketLink(rezepte, basis, titel), bytes = new TextEncoder().encode(link).length, max = QR_MAX_BYTES[stufe];
+  return { link, bytes, max, passt: (rezepte || []).length > 0 && bytes <= max };
+}
+/** Liest einen Paket-Link. Zurück { titel, rezepte: [Rohform wie ausTeilLink] } oder null. Leere oder unlesbare Einträge fallen weg;
+ *  bleibt keiner übrig, ist es kein Paket. */
+export async function ausPaketLink(adresse) {
+  const d = await lastLesen(lastVon(adresse, PAKET_MARKE));
+  if (!d || !Array.isArray(d.p)) return null;
+  const rezepte = d.p.slice(0, PAKET_MAX_REZEPTE).map(rezeptAusDaten).filter(Boolean);
+  return rezepte.length ? { titel: kurz(d.n, 120), rezepte } : null;
+}
+/** Ist das ein Paket-Link (und kein Einzelrezept)? */
+export const istPaketLink = (adresse) => { const s = String(adresse ?? ''); return s.includes(PAKET_MARKE) || /^[a-z][a-z0-9+.-]*:\/\/teilen\/?\?(?:[^#]*&)?paket=/i.test(s); };
 
 // ───────────────────────── 3 · QR-Code ─────────────────────────
 // Ein Feld hat 17 + 4·Version Module je Kante. Koordinaten: x = Spalte, y = Zeile, (0,0) oben links.

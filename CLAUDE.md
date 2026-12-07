@@ -1917,3 +1917,15 @@ Button … wegklicken … aus den Einstellungen … für Spätentschlossene.“*
 - Proben: `tests/smoke_neu_erste.mjs` (20 grün). Gegenprobe von Hand: Leiste weg, nur Paket-Katalog, Leer anfangen ohne Merker, keine
   Prüfsumme – alle rot. ⚠ Benannte Grenze: „× speichert nicht selbst“ bleibt grün (die App speichert beim Start ohnehin bald).
 - ⚠ Am Gerät nicht gemessen. Die Sprachtabellen der sechs übrigen Sprachen sind maschinell übersetzt.
+
+## 📦 Mehrere Rezepte in einem QR-Code (07.12.2026, PWA 0.26.0, Kern 0.41.0)
+
+Auftrag aus der Vorsitzung: ein ganzes Paket per QR-Code, neben dem Einzelrezept. Einstellungen → Sichern → **Mehrere Rezepte per QR-Code**
+(`paketQrFenster`): ankreuzen (vorgewählt die gezeigte Kategorie), laufend „n Rezepte · x % eines QR-Codes“. Kern `teilen/qr.mjs`: `paketLink`
+(`#paket=z…`, dieselbe Bauart wie `#share=`), `paketPruefen` (Grenze 2953 Bytes, Stufe L), `ausPaketLink`, `istPaketLink`; `teilLinkIn` und `appLink`
+kennen `paket`. Empfang über `empfangenPaket` (Namen, „Alle ins Buch übernehmen“, „Nein, danke“; leeres Gerät beginnt nur mit dem Paket).
+- **Passt es nicht, gibt es keinen Code**, nur den Satz „passen nicht … (y % zu viel)“; der Knopf bleibt aus, ein erzwungener Tipp meldet es.
+- Gemessen an den 42 Startrezepten: **4 bis 8 je Code.** Mehr geht als Sicherung.
+- Proben: `test/kern-qr.test.js` (30), `tests/smoke_neu_paket_qr.mjs` 21 grün. Gegenprobe in einer Wegwerf-Kopie: 8 Sabotagen, 8 gefangen.
+- ⚠ Benannte Grenzen: am Gerät nicht gemessen · ein Code nahe Version 40 ist am Bildschirm eng · ohne Bilder · Mixarium nicht nachgezogen
+  (Zugriff in dieser Sitzung nicht freigegeben; steht im Briefkasten, Runde W).

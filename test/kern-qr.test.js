@@ -435,3 +435,46 @@ test('Teilen · teilLinkIn findet den Link in geteiltem Text, appLink baut den W
   assert.equal(appLink(link, 'Kein Schema!'), '');
   assert.equal(await ausTeilLink('meinrezeptbuch://anders?share=' + a.match(/share=([^#]+)/)[1]), null, 'nur der Weg „teilen“');
 });
+
+// ───────────── Ein ganzes Paket in einem Code (Klaus 07.12.2026) ─────────────
+import { paketLink, paketPruefen, ausPaketLink, istPaketLink, paketDaten } from '../kern/teilen/qr.mjs';
+const PR = (i, lang = 1) => ({ name: `Paketrezept ${i}`, cat: 'suppe', servings: 2, prepTime: 10 + i, flavors: [], merkmale: ['vegan'],
+  ings: [{ amt: String(i), unit: 'g', name: 'Zutat ' + i }], steps: Array.from({ length: lang }, (_, k) => ({ txt: `Schritt ${k} von Rezept ${i}: ` + 'x'.repeat(5 + ((i * 37 + k * 11) % 50)) + ' ' + ((i * 7919 + k * 104729) ** 2).toString(36) })) });
+
+test('Paket: Rundlauf über den Link, Reihenfolge und Felder bleiben', async () => {
+  const rz = [PR(1), PR(2), PR(3)], l = await paketLink(rz, 'https://x.example/neu/', 'Suppen');
+  assert.ok(l.startsWith('https://x.example/neu/#paket=z'));
+  const p = await ausPaketLink(l);
+  assert.equal(p.titel, 'Suppen'); assert.deepEqual(p.rezepte.map((r) => r.name), ['Paketrezept 1', 'Paketrezept 2', 'Paketrezept 3']);
+  assert.equal(p.rezepte[1].prepTime, 12); assert.deepEqual(p.rezepte[2].merkmale, ['vegan']); assert.equal(p.rezepte[0].steps[0].txt, rz[0].steps[0].txt);
+});
+test('Paket und Einzelrezept verwechseln einander nicht', async () => {
+  const pl = await paketLink([PR(1)], 'https://x/'), el = await teilLink(PR(1), 'https://x/');
+  assert.equal(await ausTeilLink(pl), null); assert.equal(await ausPaketLink(el), null);
+  assert.ok(istPaketLink(pl)); assert.ok(!istPaketLink(el));
+});
+test('Paket: im Text gefunden, und der Android-Weg trägt die Marke paket', async () => {
+  const pl = await paketLink([PR(1), PR(2)], 'https://x/neu/');
+  assert.equal(teilLinkIn('Schau mal: ' + pl + ' bis bald'), pl);
+  const a = appLink(pl, 'meinrezeptbuch', 'https://x/neu/?keine-app'); assert.match(a, /^intent:\/\/teilen\?paket=/);
+  const schema = 'meinrezeptbuch://teilen?paket=' + decodeURIComponent(a.match(/paket=([^#]*)/)[1]);
+  assert.ok(istPaketLink(schema)); assert.equal(teilLinkIn('x ' + schema + ' y'), schema);
+  assert.equal((await ausPaketLink(schema)).rezepte.length, 2);
+});
+test('Paket: zu groß wird gesagt, nicht gekürzt', async () => {
+  const wenige = await paketPruefen([PR(1), PR(2)], 'https://x/');
+  assert.ok(wenige.passt && wenige.bytes <= wenige.max && wenige.max === QR_MAX_BYTES.L);
+  const viele = Array.from({ length: 60 }, (_, i) => PR(i, 4)), p = await paketPruefen(viele, 'https://x/');
+  assert.equal(p.passt, false); assert.ok(p.bytes > p.max);
+  assert.equal((await ausPaketLink(p.link)).rezepte.length, 60);   // der Link selbst ist vollständig, nur zu groß für einen Code
+  assert.equal((await paketPruefen([], 'https://x/')).passt, false);
+  assert.throws(() => qrMatrix(p.link, { stufe: 'L' }));
+});
+test('Paket: fremder Inhalt – leere Einträge fallen weg, ohne Rezepte kein Paket', async () => {
+  const pack = async (o) => 'https://x/#paket=' + Buffer.from(JSON.stringify(o)).toString('base64');
+  assert.equal(await ausPaketLink(await pack({ v: 2, p: [{}, { n: '' }] })), null);
+  assert.equal(await ausPaketLink(await pack({ v: 2, p: 'nein' })), null);
+  const p = await ausPaketLink(await pack({ v: 2, p: [{ n: 'Gut', i: [], st: ['a'] }, null, 7] }));
+  assert.deepEqual(p.rezepte.map((r) => r.name), ['Gut']);
+  assert.deepEqual(Object.keys(paketDaten([PR(1)])).sort(), ['p', 'v']);
+});

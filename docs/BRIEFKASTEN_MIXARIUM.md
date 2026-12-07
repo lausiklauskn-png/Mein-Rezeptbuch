@@ -14,6 +14,24 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde W · 07.12.2026 · Kern 0.41.0, PWA 0.26.0 (mehrere Rezepte in einem QR-Code)
+
+- **Auftrag (aus der Vorsitzung):** QR-Code für ein ganzes Paket, neben dem Einzelrezept; bei zu vielen ehrlich sagen, dass es nicht passt.
+- **Kern 0.41.0, `teilen/qr.mjs`** (bitte byte-gleich übernehmen): `paketLink(rezepte, basis, titel)` → `<basis>#paket=z<base64(deflate-raw({ v: 2, n?, p: [teilDaten…] }))>`,
+  `paketPruefen(…)` → `{ link, bytes, max, passt }` (Grenze `QR_MAX_BYTES.L` = 2953), `ausPaketLink`, `istPaketLink`, `PAKET_MAX_REZEPTE` (100 beim Lesen).
+  `teilLinkIn` findet auch `#paket=` und `<schema>://teilen?paket=`; `appLink` baut für ein Paket `intent://teilen?paket=…`. `ausTeilLink` liest wie bisher;
+  innen teilen sich beide jetzt `lastLesen`/`rezeptAusDaten`. Ein Paket-Link ist für `ausTeilLink` null und umgekehrt.
+- **App:** Einstellungen → Sichern → „Mehrere Rezepte per QR-Code“ (`qr-paket`, `paketQrFenster`): Liste zum Ankreuzen (vorgewählt: die gerade gezeigte
+  Kategorie), darunter laufend „n Rezepte · x % eines QR-Codes“; passt es nicht, steht „passen nicht … (y % zu viel)“, der Knopf bleibt aus, und auch ein
+  erzwungener Tipp zeigt keinen Code. Empfang: `empfangen` verzweigt bei `istPaketLink` nach `empfangenPaket` (Liste der Namen, „Alle ins Buch übernehmen“,
+  „Nein, danke“; kein „Erst ansehen“). Ein leeres Gerät beginnt auch hier nur mit den geteilten Rezepten. Der Start erkennt `#paket=` wie `#share=`.
+- **Gemessen an den 42 Startrezepten:** je Code passen 4 bis 8. Ein Paket ist also eher „ein paar Lieblingsrezepte“ als ein Buch; mehr geht als Sicherung.
+- **Fürs Mixarium:** dasselbe Fenster, angepasst (Getränke). Die APK braucht keinen neuen intent-filter: das Schema `…://teilen` ist schon angemeldet,
+  nur der Parameter heißt `paket` statt `share`.
+- Proben: `test/kern-qr.test.js` (+5), `tests/smoke_neu_paket_qr.mjs` 21 grün. Gegenprobe in einer Wegwerf-Kopie: 8 Sabotagen, 8 gefangen, 0 aus falschem Grund.
+- ⚠ Diesen Brief habe ich geschrieben, **ohne** `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` lesen zu können: der Zugriff auf das Mixarium-Repo
+  war in dieser Sitzung nicht freigegeben. ⚠ Am Gerät nicht gemessen; ein Code nahe Version 40 ist am Bildschirm eng (≈1,6 px je Modul bei 300 px).
+
 ## Runde V · 07.12.2026 · PWA 0.25.0, Kern unverändert 0.40.0 (Schritt 3.3: Erste Schritte und „Rezepte holen“)
 
 - **Klaus:** „Wenn die App installiert wurde, egal wie, soll oben erst einmal eine Leiste entstehen. Wie möchtest du Rezepte haben? …
@@ -31,23 +49,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - Proben: `tests/smoke_neu_erste.mjs` 20 grün (APK nachgestellt, mit Paket nach dem Bau und kaputter Prüfsumme). Gegenprobe von Hand:
   5 Sabotagen, 4 rot. ⚠ „× speichert nicht selbst“ bleibt grün, weil die App beim Start ohnehin bald speichert (benannte Grenze).
   `smoke_neu` und `smoke_neu_sprache` erwarten den neuen Gruppennamen. ⚠ Am Gerät nicht gemessen.
-
-## Runde U · 07.12.2026 · Kern 0.40.0, PWA 0.24.1 (Dateien in der Windows-Fassung)
-
-- **Klaus:** „machst du bitte die Windows-Version noch.“ Gemeint: dasselbe wie Runde T, für die Windows-Hülle.
-- **Befund:** In der Hülle öffnete ein Download „Speichern unter“, die App meldete aber sofort „gespeichert“, auch nach „Abbrechen“.
-  Eine .json ließ sich nicht mit der App öffnen. Teilen gibt es in Electron nicht (`navigator.share` fehlt); die Zeile bleibt dort verborgen.
-- **`paket/windows/haupt.cjs` und `pfad.cjs`** (bitte beide byte-gleich übernehmen):
-  - `will-download`: „Speichern unter“ beginnt im Dokumente-Ordner; nach dem Ende meldet die Hülle der Seite das Ergebnis
-    (Ereignis `appdateigespeichert`: gespeichert mit Pfad, abgebrochen oder Fehler).
-  - „Öffnen mit“: eine .json auf der Befehlszeile (beim Start und an ein schon offenes Fenster über `second-instance`) liegt einmal unter
-    `app://paket/_eingang`; das Ereignis `appdateieingang` sagt es der Seite. `app://paket/_huelle` sagt, dass die Hülle das kann.
-  - Die Seite bekommt weiterhin keine Brücke: kein preload, kein ipc.
-- **`paket/windows/builder.vorlage.json`:** `fileAssociations` für .json (der Installer meldet die App bei Windows an). Bitte übernehmen.
-- **Kern 0.40.0, `dateiausgabe.mjs`:** erkennt die Hülle (`app://paket/`), fragt `/_huelle` einmal, wartet beim Speichern auf die Meldung;
-  `dateiEingangHoeren` holt auch in der Hülle. Eine ältere Hülle ohne `/_huelle` geht den Browser-Weg. In der App ist nichts zu ändern,
-  wenn `dateiGeben` und `dateiEingangHoeren` schon eingebaut sind (Runde T).
-- Proben: `test/kern-dateiausgabe.test.js` (8), `test/paket-windows-dateien.test.js` (4), `tests/smoke_windows_datei.mjs`
-  (echte Hülle in Electron 45 unter Linux, 12 grün; braucht `ELECTRON=<pfad>`, unter `xvfb-run`).
-  Gegenprobe (Wegwerf-Kopie, echte Hülle): 5 Sabotagen, alle rot (Ergebnis nicht gemeldet, ältere Hülle, Start-Datei, zweite Datei, Kern wartet nicht).
-- ⚠ Unter Windows nicht gemessen. Der Dialog selbst ist in der Probe ersetzt. Erst ein neu gebauter Installer kennt die Dateizuordnung.
