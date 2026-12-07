@@ -78,9 +78,23 @@ public class AppDateiPlugin extends Plugin {
         call.resolve(o == null ? new JSObject() : o);
     }
 
+    // Klaus 07.12.2026: eine große Sicherung kam als Datei mit 0 KB an. Während Androids Speichern-Dialog offen ist, legt Capacitor den
+    // offenen Aufruf samt aller Daten im Sicherungs-Bundle der Activity ab; das Bundle trägt nur etwa 1 MB, eine Sicherung mit Bildern
+    // mehrere. Die Daten gingen verloren, übrig blieb die leere Datei, die der Dialog schon angelegt hatte. Deshalb liegen die Bytes vorher
+    // in einer Zwischendatei (cache/speichern/), der Aufruf trägt nur noch ihren Namen. Schlägt das Schreiben fehl, wird die leere Datei
+    // wieder gelöscht, damit keine 0-KB-Datei stehen bleibt.
     @PluginMethod
     public void speichern(PluginCall call) {
-        if (call.getString("b64") == null) { call.reject("b64 fehlt"); return; }
+        String b64 = call.getString("b64");
+        if (b64 == null) { call.reject("b64 fehlt"); return; }
+        File zw;
+        try {
+            File ordner = new File(getContext().getCacheDir(), "speichern"); ordner.mkdirs();
+            zw = new File(ordner, "ausstehend-" + System.currentTimeMillis() + ".bin");
+            try (FileOutputStream aus = new FileOutputStream(zw)) { aus.write(Base64.decode(b64, Base64.DEFAULT)); }
+        } catch (Exception e) { call.reject("Speichern fehlgeschlagen: " + e.getMessage()); return; }
+        call.getData().remove("b64");
+        call.getData().put("zwischen", zw.getName());
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType(call.getString("typ", "application/octet-stream"));
@@ -91,14 +105,24 @@ public class AppDateiPlugin extends Plugin {
     @ActivityCallback
     private void speichernFertig(PluginCall call, ActivityResult r) {
         if (call == null) return;
+        File zw = new File(new File(getContext().getCacheDir(), "speichern"), call.getString("zwischen", "-"));
         Uri u = r.getData() == null ? null : r.getData().getData();
-        if (r.getResultCode() != android.app.Activity.RESULT_OK || u == null) { call.resolve(new JSObject()); return; }
+        if (r.getResultCode() != android.app.Activity.RESULT_OK || u == null) { zw.delete(); call.resolve(new JSObject()); return; }
         arbeit.execute(() -> {
-            try (OutputStream aus = getContext().getContentResolver().openOutputStream(u, "wt")) {
+            boolean gut = false;
+            try (InputStream ein = new java.io.FileInputStream(zw); OutputStream aus = getContext().getContentResolver().openOutputStream(u, "wt")) {
                 if (aus == null) { call.reject("Die Datei ließ sich nicht öffnen"); return; }
-                aus.write(Base64.decode(call.getString("b64"), Base64.DEFAULT));
+                byte[] puffer = new byte[65536]; int n; long summe = 0;
+                while ((n = ein.read(puffer)) > 0) { aus.write(puffer, 0, n); summe += n; }
+                aus.flush();
+                if (summe == 0) { call.reject("Die Sicherung war leer"); return; }
+                gut = true;
                 JSObject o = new JSObject(); o.put("ort", anzeigeName(u)); call.resolve(o);
             } catch (Exception e) { call.reject("Speichern fehlgeschlagen: " + e.getMessage()); }
+            finally {
+                zw.delete();
+                if (!gut) { try { android.provider.DocumentsContract.deleteDocument(getContext().getContentResolver(), u); } catch (Exception egal) { /* bleibt stehen */ } }
+            }
         });
     }
 
