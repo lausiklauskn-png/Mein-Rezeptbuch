@@ -42,6 +42,10 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - Proben: `test/kern-kosten.test.js`, `test/kern-bon.test.js`, Ergänzungen in `kern-tresorordner`, `paket-android-teilen`, `paket-windows-dateien`;
   `tests/smoke_neu_kosten.mjs` (echte PDF mit Textebene aus pdf-lib, .txt, gestellter Ordner, gestellte KI, APK), Gegenprobe `tests/gegenprobe_kosten.mjs`.
   ⚠ Am Gerät, unter Windows und mit echten Epson-Bons nicht gemessen.
+- **Nachtrag Kern 0.43.1 (euer Hinweis zur Einzeldatei):** gelöst im Kern statt in der App – `schreibeEinzeln` schreibt `einzeln: true` ohne
+  menu/einkauf/plan/planPortionen/notizen; `lies()` erkennt die Marke und Dateien aus 0.27/0.28 an ihrer Form (`istEinzeln`); `fuehreZusammen`
+  „ersetzen“ mit Einzeldatei ersetzt nur die Rezepte, alles andere bleibt, Ordner/Kategorie des Rezepts kommen dazu. Damit könnt ihr eure
+  App-Lösung in `neu/tresor-ordner.mjs` auf den Kern umstellen (Anlässe = eure Ordner-Events, bleiben ebenso).
 
 ## Runde X · 07.12.2026 · Kern 0.42.0, PWA 0.27.0 (gemeinsamer Tresor-Ordner)
 

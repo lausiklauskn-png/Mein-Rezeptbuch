@@ -117,7 +117,7 @@ test('Ein Rezept als Sicherung: gleiches Format, liest sich wieder ein, nimmt nu
   assert.equal(s.recipes.length, 1); assert.equal(s.recipes[0].name, 'Suppe');
   assert.deepEqual(s.folders.map((o) => o.id), ['o1']);
   assert.deepEqual(s.kategorien.eigene.map((c) => c.id), ['meins']); assert.deepEqual(Object.keys(s.kategorien.namen), ['meins']);
-  assert.ok(!('notizen' in s) && s.einkauf === null && s.plan === null);
+  assert.ok(!('notizen' in s) && !('einkauf' in s) && !('plan' in s) && !('menu' in s) && s.einzeln === true);   /* bis Kern 0.43: einkauf/plan null, menu [] – ersetzt (Hinweis Mixarium 07.12.2026) */
   const e = lies(JSON.stringify(s)); assert.equal(e.rezepte.length, 1); assert.equal(e.notizen, null);
   const ersetzt = fuehreZusammen(z, e, 'ersetzen').zustand; assert.equal(ersetzt.notizen[0].text, 'bleibt', 'Ersetzen mit einem Rezept löscht keine Notizen');
 });
@@ -154,4 +154,27 @@ test('Bons: Liste nur .pdf/.txt aus Tresor/Bons, lesen als Bytes bzw. Text, nach
   assert.ok(n.dateien.has('Bons/erledigt/rewe (2).pdf') && !n.dateien.has('Bons/rewe.pdf') && n.dateien.get('Bons/erledigt/rewe.pdf').text === 'alt', 'der alte erledigte bleibt');
   /* eine ältere Tür ohne liesDaten/verschiebe: keine Bons */
   const alt = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: gestellt() }); assert.equal(alt.bons, false); assert.deepEqual(await alt.bonListe(), []);
+});
+
+// Hinweis aus dem Mixarium (07.12.2026): eine Einzeldatei mit „Ersetzen“ löschte dort die Karten (menu:[]). Hier: Marke einzeln:true.
+test('Einzeldatei + „Ersetzen“: Wochenplan, Menüs, Einkauf, Notizen, eigene Ordner und Kategorien bleiben; auch eine Datei aus 0.27/0.28 ohne Marke', () => {
+  const z = { ...leererZustand(), rezepte: [{ uid: 'a', name: 'Suppe', cat: 'meins', folder: 'o1', ings: [], steps: [] }, { uid: 'b', name: 'Kuchen', cat: 'backen', ings: [], steps: [] }],
+    menu: [{ tag: 'Mo', uid: 'b' }], plan: { '2026-12-08': ['b'] }, planPortionen: { '2026-12-08': { b: 6 } }, einkauf: { posten: [{ uid: 'b', portionen: 2 }], haken: {}, eigene: [] },
+    ordner: [{ id: 'o1', name: 'Feier' }, { id: 'o2', name: 'Anderes' }], kategorien: { eigene: [{ id: 'meins', de: 'Meins', symbol: 'karte' }, { id: 'x', de: 'X', symbol: 'karte' }], namen: { backen: { name: 'B' } }, ausgeblendet: ['y'], folge: ['x'] },
+    notizen: [{ id: 'n1', text: 'bleibt' }] };
+  const fremd = { ...leererZustand(), rezepte: [{ uid: 'c', name: 'Neu', cat: 'k2', folder: 'o9', ings: [], steps: [] }], ordner: [{ id: 'o9', name: 'Mitgebracht' }], kategorien: { eigene: [{ id: 'k2', de: 'K2', symbol: 'karte' }], namen: {}, ausgeblendet: [], folge: [] } };
+  for (const [name, datei] of [['mit Marke', schreibeEinzeln(fremd, fremd.rezepte[0])], ['alte Datei ohne Marke', { version: 11, recipes: fremd.rezepte, menu: [], folders: fremd.ordner, kategorien: fremd.kategorien, einkauf: null, plan: null, planPortionen: {} }]]) {
+    const e = lies(JSON.stringify(datei)); assert.equal(e.einzeln, true, name);
+    const n = fuehreZusammen(z, e, 'ersetzen').zustand;
+    assert.deepEqual(n.rezepte.map((r) => r.uid), ['c'], name + ': die Rezepte sind ersetzt');
+    assert.deepEqual(n.plan, z.plan, name + ': Wochenplan bleibt'); assert.deepEqual(n.planPortionen, z.planPortionen, name);
+    assert.deepEqual(n.menu, z.menu, name + ': Menüs bleiben'); assert.deepEqual(n.einkauf, z.einkauf, name + ': Einkauf bleibt'); assert.equal(n.notizen[0].text, 'bleibt', name);
+    assert.deepEqual(n.ordner.map((o) => o.id), ['o1', 'o2', 'o9'], name + ': eigene Ordner bleiben, der des Rezepts kommt dazu');
+    assert.deepEqual(n.kategorien.eigene.map((c) => c.id), ['meins', 'x', 'k2'], name); assert.deepEqual(n.kategorien.ausgeblendet, ['y'], name); assert.deepEqual(n.kategorien.folge, ['x'], name);
+  }
+  /* eine Komplett-Sicherung bleibt eine Komplett-Sicherung: „Ersetzen“ ersetzt alles wie bisher */
+  const voll = lies(JSON.stringify({ version: 11, recipes: fremd.rezepte, menu: [], folders: [], kategorien: fremd.kategorien, einkauf: null, plan: null, planPortionen: {}, notizen: [] }));
+  assert.equal(voll.einzeln, false); assert.deepEqual(fuehreZusammen(z, voll, 'ersetzen').zustand.menu, []);
+  const zwei = lies(JSON.stringify({ version: 11, recipes: [...fremd.rezepte, { uid: 'd', name: 'Zwei', ings: [], steps: [] }], menu: [], einkauf: null, plan: null }));
+  assert.equal(zwei.einzeln, false, 'zwei Rezepte sind keine Einzeldatei');
 });

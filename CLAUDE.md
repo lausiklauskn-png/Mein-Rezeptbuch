@@ -2006,3 +2006,12 @@ Plan und Klaus' Entscheidungen: `docs/PLAN_2026-12-01_QUANTO-COSTA.md` (jetzt �
 - ⚠ **Benannte Grenzen:** am Gerät, unter Windows und mit echten Epson-Bons nicht gemessen, Gradle nicht gelaufen · Windows ohne Dateizuordnung für
   .pdf/.txt (Bons dort über den Ordner) · ein Bon im Handy-Browser nur über Einfügen ins Einkaufsfeld · Einheiten-Schätzungen (EL, Stückgewichte,
   Dichte 1) sind Näherungen und als „ca.“ markiert · Wörterliste der Sorten/Marken klein und küchenlastig · nur Euro.
+
+## 🗂 Einzeldatei mit „Ersetzen“ löscht nichts mehr (Hinweis aus dem Mixarium, 07.12.2026, PWA 0.28.1, Kern 0.43.1)
+
+`schreibeEinzeln` schreibt jetzt `einzeln: true` und **keine** Schlüssel `menu`, `einkauf`, `plan`, `planPortionen`, `notizen`. `lies()` setzt
+`einzeln` (`istEinzeln`: Marke, oder die Form der Dateien aus 0.27/0.28: genau ein Rezept, `menu` leer, `einkauf`/`plan` null, kein `notizen`).
+`fuehreZusammen(…, 'ersetzen')` mit einer Einzeldatei ersetzt nur die Rezepte; Wochenplan, Portionen im Plan, alte Menüs, Einkauf, Notizen, eigene
+Ordner und Kategorien bleiben, Ordner und Kategorie des Rezepts kommen dazu. Bisher überschrieb hier `menu: []` die alten Menüs und Ordner/Kategorien
+wurden durch die der Datei ersetzt (Plan und Einkauf blieben schon, weil sie `null` waren). Eine Komplett-Sicherung ersetzt weiter alles.
+Proben: `test/kern-tresorordner.test.js` (15), Gegenprobe `tests/gegenprobe_einzeln.mjs` 4 gefangen · 0 · 0 · 0. ⚠ Am Gerät nicht gemessen.
