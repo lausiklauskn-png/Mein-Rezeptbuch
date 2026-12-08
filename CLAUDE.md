@@ -2243,7 +2243,7 @@ immer, oder wenigstens per Klick der Name geändert werden können“* – und *
 - Proben: `test/kern-bibliothek.test.js` (+5), `test/kern-dateiausgabe.test.js` (+5), `test/paket-android-teilen.test.js` (+2) – auf main 8 rot ·
   `tests/smoke_neu_bibliothek.mjs` **62 grün** (F neu: OPFS-Ordner, Folge, offenes Buch, Neuladen, Rechtsklick, Doppelname; E: APK über `verschiebe`;
   auf main 16 ROT) · `tests/smoke_neu_text_teilen.mjs` **13 grün** (APK gestellt, ältere APK, Browser mit share, ohne share; auf main 6 ROT) ·
-  Gegenprobe `tests/gegenprobe_paket_h.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`): **GP_ZAHL** · `npm test` **569 · 0**.
+  Gegenprobe `tests/gegenprobe_paket_h.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`): **20 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker** (der erste Lauf meldete 19 · 1 durchgerutscht: der Wächter auf `renameDocument` fand das Wort im Kommentar; er prüft jetzt den Aufruf, der Fall mit `NUR_FALL` nachgefahren) · `npm test` **570 · 0**. Nachbarn grün: teilen 18, datei 16, tresorordner 40, paket_qr 21, menue 27.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen; **Gradle läuft erst im Release** – `teileText` und `renameDocument` sind nicht kompiliert · eine
   ältere APK teilt weiter über die Zwischenablage (sagt es jetzt) · Windows (Electron) kennt kein Teilen: dort nur „Link kopieren“ · mit dem Finger
   kein Langdruck-Menü (Langdruck = Ziehen), Umbenennen über den Tipp · das Mixarium ist mit umgestellt (eigener PR).
