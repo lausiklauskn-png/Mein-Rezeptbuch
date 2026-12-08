@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.29.0';
+const FASSUNG = '0.29.1';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -167,14 +167,14 @@ function kopfZeichnen() {
   k.classList.toggle('zu', !!E.railZu);
   if (breit()) {
     const n = (zu, i, t) => `<button class="rail-n" data-a="geh" data-zu="${zu}" ${(zu === 'start' ? ['start', 'rezept', 'kochen'].includes(s.ansicht) : zu === 'kreativ' ? ['kreativ', 'zine'].includes(s.ansicht) : s.ansicht === zu) ? 'aria-current="page"' : ''} title="${t}">${ic(i)}<span class="t">${t}</span></button>`;
-    k.innerHTML = `<div class="rail-oben"><img class="logo" src="${esc(seitenZeichen())}" alt="" width="30" height="30"><span class="name t">${esc(ausgabe.titel)}${kopfFassung()}</span>${kopfInstall()}<button class="rail-klapp" data-a="rail" aria-label="${E.railZu ? L('Leiste ausklappen', 'Expand bar') : L('Leiste einklappen', 'Collapse bar')}">${ic((E.railZu ? 'rechts' : 'links') === 'links' ? (E.railSeite === 'r' ? 'rechts' : 'links') : (E.railSeite === 'r' ? 'links' : 'rechts'))}</button><button class="rail-griff" data-a="rail-seite" aria-label="${L('Leiste verschieben: lange drücken und zur anderen Seite ziehen; ein Tipp wechselt die Seite', 'Move the bar: long-press and drag to the other side; a tap switches sides')}" title="${L('Leiste verschieben', 'Move the bar')}">${ic('pfeile')}</button></div>
-     <button class="knopf akz rail-neu" data-a="neu" aria-label="${L('Neues Rezept', 'New recipe')}">${ic('plus')}<span class="t">${L('Neues Rezept', 'New recipe')}</span></button>${NB.kopfKnopf(true)}${n('start', 'buch', L('Rezepte', 'Recipes'))}${n('baum', 'ordner', L('Ordner', 'Folders'))}${n('plan', 'plan', L('Planer', 'Planner'))}${n('einkauf', 'einkauf', L('Einkauf', 'Shopping')).replace('</button>', (ekOffen() ? `<span class="zahl">${ekOffen()}</span>` : '') + '</button>')}${n('kreativ', 'zine', L('Kreativbuch', 'Creative book'))}${n('werkstatt', 'einst', L('Einstellungen', 'Settings'))}
+    k.innerHTML = `<div class="rail-oben"><img class="logo" src="${esc(seitenZeichen())}" alt="" width="42" height="42"><span class="name t">${esc(ausgabe.titel)}${kopfFassung()}</span>${kopfInstall()}<button class="rail-klapp" data-a="rail" aria-label="${E.railZu ? L('Leiste ausklappen', 'Expand bar') : L('Leiste einklappen', 'Collapse bar')}">${ic((E.railZu ? 'rechts' : 'links') === 'links' ? (E.railSeite === 'r' ? 'rechts' : 'links') : (E.railSeite === 'r' ? 'links' : 'rechts'))}</button><button class="rail-griff" data-a="rail-seite" aria-label="${L('Leiste verschieben: lange drücken und zur anderen Seite ziehen; ein Tipp wechselt die Seite', 'Move the bar: long-press and drag to the other side; a tap switches sides')}" title="${L('Leiste verschieben', 'Move the bar')}">${ic('pfeile')}</button></div>
+     <button class="knopf akz rail-neu" data-a="neu" aria-label="${L('Neues Rezept', 'New recipe')}">${ic('plus')}<span class="t">${L('Rezept', 'Recipe')}</span></button>${NB.kopfKnopf(true)}${mitZahl(n('start', 'buch', L('Rezepte', 'Recipes')), rezeptZahl())}${mitZahl(n('baum', 'ordner', L('Ordner', 'Folders')), ordnerZahl())}${n('plan', 'plan', L('Planer', 'Planner'))}${mitZahl(n('einkauf', 'einkauf', L('Einkauf', 'Shopping')), ekOffen())}${n('kreativ', 'zine', L('Kreativbuch', 'Creative book'))}${n('werkstatt', 'einst', L('Einstellungen', 'Settings'))}
      <button class="rail-n" data-a="farbe" title="${L('Farbe', 'Colour')}"><span class="farbknopf"></span><span class="t">${L('Farbe', 'Colour')}</span></button>`;
     return;
   }
   /* Klaus 23.11.: am schmalen Schirm bleiben oben Suche, Farbpalette und das Plus; Schrift, Hell/Dunkel, Sichern und die Einstellungen
      stehen in der fliegenden Leiste. Kein Pfeil mehr, nichts zum Aufklappen. */
-  k.innerHTML = `<img class="logo" src="${esc(seitenZeichen())}" alt="" width="30" height="30"><span class="name">${esc(ausgabe.titel)}${kopfFassung()}</span>${kopfInstall()}<button class="rund" data-a="zur-suche" aria-label="${L('Suchen', 'Search')}" title="${L('Suchen', 'Search')}">${ic('suche')}</button><button class="farbknopf" data-a="farbe" aria-label="${L('Farbpalette', 'Colour palette')}" title="${L('Farbe', 'Colour')}"></button>${NB.kopfKnopf()}<button class="rund akz" data-a="neu" aria-label="${L('Neues Rezept', 'New recipe')}" title="${L('Neues Rezept', 'New recipe')}">${ic('plus')}</button>`;
+  k.innerHTML = `<img class="logo" src="${esc(seitenZeichen())}" alt="" width="42" height="42"><span class="name">${esc(ausgabe.titel)}${kopfFassung()}</span>${kopfInstall()}<button class="rund" data-a="zur-suche" aria-label="${L('Suchen', 'Search')}" title="${L('Suchen', 'Search')}">${ic('suche')}</button><button class="farbknopf" data-a="farbe" aria-label="${L('Farbpalette', 'Colour palette')}" title="${L('Farbe', 'Colour')}"></button>${NB.kopfKnopf()}<button class="rund akz" data-a="neu" aria-label="${L('Neues Rezept', 'New recipe')}" title="${L('Neues Rezept', 'New recipe')}">${ic('plus')}</button>`;
 }
 
 /* ---------- Start ---------- */
@@ -330,7 +330,7 @@ function sterneHtml(r) {
   return `<span class="sterne" role="group" aria-label="${fuelle(L('Bewertung: {0} von 5', 'Rating: {0} of 5'), n)}">${[1, 2, 3, 4, 5].map((i) => `<button data-a="stern" data-n="${i}" class="${i <= n ? 'an' : ''}" aria-pressed="${i === n}" aria-label="${i === 1 ? L('1 Stern', '1 star') : fuelle(L('{0} Sterne', '{0} stars'), i)}">${ic('stern')}</button>`).join('')}</span>`;
 }
 /* Das Zeichen dieser Seite (index.html: das neue, muttis.html: ihr eigenes) – aus dem <link rel=icon> der Seite, nicht fest verdrahtet. */
-const seitenZeichen = () => document.querySelector('link[data-logo]')?.getAttribute('href') || document.querySelector('link[rel=icon]')?.getAttribute('href') || '../icons/rezeptbuch-neu-192.png?v=1';   /* das Logo im Kopf: 64 px WebP (PageSpeed 26.11.: 48 KB für 30 px) */
+const seitenZeichen = () => document.querySelector('link[data-logo]')?.getAttribute('href') || document.querySelector('link[rel=icon]')?.getAttribute('href') || '../icons/rezeptbuch-neu-192.png?v=1';   /* das Logo im Kopf: 128 px WebP für 42 px (Klaus 08.12.: zu klein; PageSpeed 26.11.: kein 48-KB-PNG dafür) */
 function rezeptHtml() {
   const roh = rezept(s.uid), r = inEinheit(zeig(roh)); if (!r) return `<div class="leer"><p>${L('Dieses Rezept gibt es nicht mehr.', 'This recipe no longer exists.')}</p><button class="knopf" data-a="geh" data-zu="start">${L('Zur Startseite', 'To the start page')}</button></div>`;
   const c = alleKategorien(Z.rezepte, Z.kategorien).find((x) => x.id === katVonRezept(r));
@@ -721,6 +721,12 @@ function piep() { try { const c = new (window.AudioContext || window.webkitAudio
 /* ---------- Einkaufsliste ---------- */
 const ekPosten = () => (Z.einkauf?.posten || []).map((p) => ({ rezept: rezept(p.uid), portionen: p.portionen })).filter((p) => p.rezept);
 const ekOffen = () => { if (!Z.einkauf) return 0; const l = einkaufsliste(ekPosten()); return l.filter((x) => !Z.einkauf.haken[x.schluessel]).length + Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]).length; };
+/* Zahlen in der Navi wie im alten Rezeptbuch (Klaus 08.12.2026): Rezepte wie „Alle“ auf der Startseite, Ordner = die Event-Ordner selbst
+   (nicht die Rezepte darin, nicht die Kategorien), Notizbuch = alle Notizen. 0 → keine Pille. Eine Quelle je Zahl. */
+const rezeptZahl = () => Z.rezepte.filter(istInhalt).length;
+const ordnerZahl = () => (Z.ordner || []).length;
+const zahlPille = (n) => (n ? ` <span class="zahl">${n}</span>` : '');
+const mitZahl = (knopf, n) => (n ? knopf.replace(/<\/button>$/, `<span class="zahl">${n}</span></button>`) : knopf);
 /* Die offenen Posten der Einkaufsliste in der Reihenfolge des gewählten Ladens, für den Druck: [{ text, menge, gruppe }]. */
 function einkaufDruckZeilen() {
   const E_ = Z.einkauf, liste = einkaufsliste(ekPosten()), aus = [];
@@ -1629,7 +1635,7 @@ function formDoppelBand(f) {
    Zwei Rezepte mit verschiedenen Merkmalen sind nie ein Doppel: die laktosefreie Variante bleibt neben dem Original. ---------- */
 const MERK = { vegan: ['🌱', () => L('vegan', 'vegan')], laktosefrei: ['🥛', () => L('laktosefrei', 'lactose-free')], glutenfrei: ['🌾', () => L('glutenfrei', 'gluten-free')] };
 const merkZeichen = (r) => { const m = merkmaleVon(r); return m.length ? ` <span class="merk-z" title="${esc(m.map((x) => MERK[x][1]()).join(', '))}">${m.map((x) => MERK[x][0]).join('')}</span>` : ''; };
-const merkLeiste = (r) => `<div class="merkmale" role="group" aria-label="${L('Variante', 'Variant')}">${MERKMALE.map((m) => { const an = merkmaleVon(r).includes(m); return `<button class="chip merk" data-a="merkmal" data-m="${m}" aria-pressed="${an}" title="${esc(an ? fuelle(L('Als {0} markiert. Tippen nimmt es weg.', 'Marked as {0}. Tap to remove.'), MERK[m][1]()) : fuelle(L('Als {0} markieren', 'Mark as {0}'), MERK[m][1]()))}"><span aria-hidden="true">${MERK[m][0]}</span>${esc(MERK[m][1]())}</button>`; }).join('')}</div>`;
+const merkLeiste = (r) => `<div class="merkmale" role="group" aria-label="${L('Variante', 'Variant')}">${MERKMALE.map((m) => { const an = merkmaleVon(r).includes(m); return `<button class="chip merk" data-a="merkmal" data-m="${m}" aria-pressed="${an}" title="${esc(an ? fuelle(L('Als {0} markiert. Tippen nimmt es weg.', 'Marked as {0}. Tap to remove.'), MERK[m][1]()) : fuelle(L('Als {0} markieren', 'Mark as {0}'), MERK[m][1]()))}"><span aria-hidden="true">${MERK[m][0]}</span>${an ? '<i class="merk-h" aria-hidden="true">✓</i>' : ''}${esc(MERK[m][1]())}</button>`; }).join('')}</div>`;
 /* Klaus 24.11.: nach dem Wählen einer Datei die Wahl „Hinzufügen“ (wie bisher, vorne) oder „Ersetzen“. Beispielpakete fragen nicht. */
 let dateiEingang = null;
 function dateiFrage(eingang, herkunft = '') {
@@ -1692,8 +1698,8 @@ function leisteZeichnen() {
   if (!s.leisteAuf) { o.innerHTML = `<button class="fl-griff" data-a="leiste-auf" aria-label="${L('Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Lange drücken oder ziehen verschiebt sie.', 'Open bar: recipes, planner, shopping, settings. Long-press or drag to move it.')}"><span></span></button>`; return; }
   const k = (a, i, t, x = '') => `<button role="menuitem" data-a="${a}" ${x}>${i}${t}</button>`;
   o.innerHTML = `<div class="fl-knoepfe" role="menu"><button class="fl-zu" data-a="leiste-zu" aria-label="${L('Schließen', 'Close')}">${ic('x')}</button>`
-    + k('geh', ic('buch'), L('Rezepte', 'Recipes'), `data-zu="start" ${s.ansicht === 'start' ? 'aria-current="page"' : ''}`) + k('geh', ic('ordner'), L('Ordner', 'Folders'), `data-zu="baum" ${s.ansicht === 'baum' ? 'aria-current="page"' : ''}`) + k('geh', ic('plan'), L('Planer', 'Planner'), `data-zu="plan" ${s.ansicht === 'plan' ? 'aria-current="page"' : ''}`)
-    + k('geh', ic('einkauf'), L('Einkauf', 'Shopping') + (ekOffen() ? ` <span class="zahl">${ekOffen()}</span>` : ''), `data-zu="einkauf" ${s.ansicht === 'einkauf' ? 'aria-current="page"' : ''}`) + k('geh', ic('zine'), L('Kreativbuch', 'Creative book'), `data-zu="kreativ" ${s.ansicht === 'kreativ' || s.ansicht === 'zine' ? 'aria-current="page"' : ''}`) + k('geh', ic('einst'), L('Einstellungen', 'Settings'), `data-zu="werkstatt" ${s.ansicht === 'werkstatt' ? 'aria-current="page"' : ''}`)
+    + k('geh', ic('buch'), L('Rezepte', 'Recipes') + zahlPille(rezeptZahl()), `data-zu="start" ${s.ansicht === 'start' ? 'aria-current="page"' : ''}`) + k('geh', ic('ordner'), L('Ordner', 'Folders') + zahlPille(ordnerZahl()), `data-zu="baum" ${s.ansicht === 'baum' ? 'aria-current="page"' : ''}`) + k('geh', ic('plan'), L('Planer', 'Planner'), `data-zu="plan" ${s.ansicht === 'plan' ? 'aria-current="page"' : ''}`)
+    + k('geh', ic('einkauf'), L('Einkauf', 'Shopping') + zahlPille(ekOffen()), `data-zu="einkauf" ${s.ansicht === 'einkauf' ? 'aria-current="page"' : ''}`) + k('geh', ic('zine'), L('Kreativbuch', 'Creative book'), `data-zu="kreativ" ${s.ansicht === 'kreativ' || s.ansicht === 'zine' ? 'aria-current="page"' : ''}`) + k('geh', ic('einst'), L('Einstellungen', 'Settings'), `data-zu="werkstatt" ${s.ansicht === 'werkstatt' ? 'aria-current="page"' : ''}`)
     + '<hr>' + k('nach-oben', ic('hoch'), L('Nach oben', 'To top')) + k('zurueck', ic('zurueck'), L('Zurück', 'Back'))
     + k('fl-pos', ic('pfeile'), L('Leiste verschieben', 'Move the bar'), `aria-expanded="${!!s.flPos}"`)
 
