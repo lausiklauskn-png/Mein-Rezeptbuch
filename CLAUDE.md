@@ -2193,3 +2193,32 @@ Rezept auf eine Seite, steht es auf einer – notfalls etwas kleiner. Braucht es
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen; die Android-WebView druckt in eigener WebView mit eigenem Rand – passt ein „eine Seite“-Rezept dort
   doch nicht, greift die Zwei-Seiten-Regel (Zubereitung auf Seite 2), nicht ein Rest-Schritt · kleiner als 82 % wird nie gesetzt · ohne Browser (Node)
   bleibt das Dokument ungesetzt · die App zeigt beim Messen keine eigene Warteanzeige (gemessen ~0,3 s für 42 Rezepte am Rechner, am Tablet länger).
+
+## 🧭 Navi: „Drucken“, Seitenleiste ziehbar, Erste Schritte ohne Überlauf (Klaus 08.12.2026, Paket G, PWA 0.33.0, Kern unverändert)
+
+Klaus am Tab S6 quer (APK 0.31.0): *„Ein Klick drucken im Menü … direkt auf der ersten Seite“* · die Seitenleiste *„rechts und links ziehen, ziemlich weit,
+so weit wie man möchte“* (wie E-Mail / Private Brain) · der Name stand oben nur als „Mei…“ · in Erste Schritte lief „Tresor-Ordner wählen und
+wiederherstellen / die neueste Sicherung einlesen“ über den Kachelrand.
+- **Drucken** (`druckNavi('rail'|'fl')`, aufgebaut wie „Bibliothek“, eigene Klassen `.druck`/`.dr-kopf`/`.dr-inhalt`/`.dr-k` – mit `bib-kopf` fand die
+  Bibliotheks-Probe zwei Knöpfe): je ein Klick auf die **vorhandenen** Druckwege (`data-a` wie dort): „Dieses Rezept“ (`drucken`; nur wenn eines zu sehen
+  ist – am breiten Schirm auch auf dem Start und im Baum, wo es rechts steht) · „Buch als PDF“ (`buch`, `data-art=pdf`) · „Einkaufsliste“ (`ek-drucken`) ·
+  „Wochenplan“ (`plan-drucken`) · „Menükarte · <Ordner>“ (`ev-karte`, je Event-Ordner mit Rezepten, der offene zuerst) · „Kreativbuch & Food-Zine“ (führt hin).
+  Aufklappen öffnet eine eingeklappte Leiste. Gilt auch für Muttis Ausgabe (`neu/muttis.html`).
+- **Breite ziehen** (`.rail-breite`, `role=separator`): Griff am inneren Rand (rechts liegende Leiste: links), Maus und Finger, gemerkt in `E.railBreite`
+  (Einstellungen dieser App). Grenzen `RAIL_MIN` 150 px bis die Hälfte des Fensters (JS **und** CSS `min(var(--rail-b),50vw)`, sonst bleibt eine breite
+  Leiste stehen, wenn das Fenster schmaler wird); unter `RAIL_ZU` 120 px klappt sie ein, die gemerkte Breite bleibt. Doppeltipp/Doppelklick = 204 px;
+  Pfeiltasten ±16 px. ⚠ `stopPropagation` im Fang ist ein gemessener Riegel: ohne ihn startete ruhiges Halten am Griff (> 450 ms) den Langdruck, der die
+  Leiste auf die andere Seite schiebt. Der Name steht ausgeklappt in einer **eigenen Zeile** unter Logo und Knöpfen (vorher „Mei…“), eingeklappt wie bisher.
+- **Erste Schritte:** Kachel heißt jetzt **„Aus dem Tresor holen“ / „Tresor-Ordner wählen“**, die lange Erklärung steht als `title`. Kacheltext bricht um
+  (`overflow-wrap:anywhere`, `hyphens:auto`, `min-width:0`). ⚠ **Im Desktop-Browser lief nichts über (gemessen auf main: grün).** Klaus sah es, weil
+  Android in der WebView die Schrift nach der System-Schriftgröße vergrößert (textZoom), die Kacheln nicht. Die Probe stellt das nach (100/130/150 %);
+  auf main bei 130 % ROT („wiederherstellen“ ragt 19 px hinaus).
+- Proben: `tests/smoke_neu_navi.mjs` **56 grün** (auf main ROT: kurzer Titel, Überlauf bei 130 %, kein Griff, kein „Drucken“), Gegenprobe
+  `tests/gegenprobe_navi.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`) **22 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**.
+  `smoke_neu` benannt nachgezogen (`.rail-n` 8 → 9 mit „Drucken“). Nachbarn grün: bibliothek 40, optik 61, erste 20, menue 27, drucken 17, `npm test` 557.
+  Wie auf main: `smoke_neu_bedienung` 3 ROT.
+- ⚠ Zwei Riegel decken einander und haben nur einen gemeinsamen Fall: Umbruch-CSS und kurzer Titel (mit kurzem Titel läuft auch ohne CSS nichts über);
+  Obergrenze in JS und CSS (einzeln gemessen: „schmaleres Fenster“ fängt nur das CSS).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen; Androids Schriftgröße ist nachgestellt (Schrift im Abschnitt vergrößert), nicht die echte WebView ·
+  „Kreativbuch & Food-Zine“ führt nur hin (dort entsteht das Buch erst) · Drucken in der Navi hat keine eigene Druckfunktion; was ein Druckweg meldet
+  („nichts Offenes“, „nichts geplant“), meldet er auch hier · die Leiste ist höchstens halb so breit wie das Fenster.
