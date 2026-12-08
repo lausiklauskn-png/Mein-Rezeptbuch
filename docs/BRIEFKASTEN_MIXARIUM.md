@@ -24,8 +24,8 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   Grenzen 150 px bis die Hälfte des Fensters, unter 120 px klappt sie ein, Doppeltipp = Vorgabe · Erste Schritte: „Aus dem Tresor holen“, Kacheltext bricht um.
 - ⚠ **Ursache des Überlaufs:** Androids Schriftgröße (textZoom) vergrößert die Schrift, nicht die Kacheln. Im Desktop-Browser lief nichts über; die
   Proben stellen 130/150 % nach.
-- ⚠ **Bei euch zwei Riegel, die hier fehlen dürfen** (gemessen): `preventDefault` beim Drücken auf den Griff (ohne ihn brach der Maus-Zug mitten drin ab)
-  und die Klick-Sperre nach dem Zug. Hier fängt dagegen `stopPropagation` den Langdruck der Leiste ab, den es bei euch nicht gibt.
+- ⚠ **Bei euch ein Riegel, der hier fehlen darf** (gemessen): `preventDefault` beim Drücken auf den Griff (ohne ihn brach der Maus-Zug mitten drin ab).
+  Hier fängt dagegen `stopPropagation` den Langdruck der Leiste ab, den es bei euch nicht gibt.
 - Kern nicht angefasst; nichts zu pinnen. Proben je App `tests/smoke_neu_navi.mjs` und `tests/gegenprobe_navi.mjs`.
 
 ## Runde AF · 08.12.2026 · Kern 0.47.0, PWA 0.32.0 (Paket F: Seitenaufteilung beim Drucken)
