@@ -2127,7 +2127,13 @@ Geschätzte Werte. Man kann es auch genau eingeben … Minze kann man weglassen 
 - ⚠ Zwei eigene Fehler in der ersten Fassung der Kern-Probe, keiner im Code: „Granatäpfel“ faltet zu `granataepfel` (anderer Schlüssel als
   „Granatapfel“), und `schluessel('Minze')` ist `minz`. Und die Browser-Probe stürzte auf main am fehlenden Feld ab, statt rot mit Namen zu melden –
   jetzt wird jedes neue Feld vor dem Zugriff gezählt.
-- Proben: @PROBEN@
+- Proben: `test/kern-kosten.test.js` **16** (vorher 10; auf main rot: die neuen Exporte fehlen) · `smoke_neu_kosten` **83 grün · 0 ROT** (vorher 65;
+  K und L neu, auf main 5 ROT und ein Absturz am fehlenden Feld) · Gegenprobe `tests/gegenprobe_kosten.mjs` **31 gefangen · 0 durchgerutscht · 0 aus
+  falschem Grund · 0 tote Anker** (11 Fälle neu: Packungs-Regel, Mango, Bund = Blatt, Liste schlägt eigenes Gewicht, Schalter zählt als ohne Preis,
+  Kosten im QR, Hinweis, Gewichtsfeld, Schalter ohne Wirkung, Schalter ohne neue Berechnung, Sicherung als .txt wird Bon) · `npm test` **549 · 0**.
+  Sprachtabellen: 10 neue Schlüssel in sechs Sprachen (maschinell übersetzt), „Packung in Stück angeben“ entfällt.
+- ⚠ **Lighthouse nicht gemessen:** der Lauf wurde in dieser Sitzung von der Berechtigungsprüfung abgelehnt. Auf dem Startweg liegen nur 6 Zeilen CSS
+  (`.ko-extra`, `.ko-stueck`, `.ko-vorrat-t`, `.ko-hin`); Fenster und Kern-Rechnung laden weiter erst beim Tipp (Probe A).
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Gewichte sind Schätzungen (Frucht ohne Schale/Kern), Kräuter nur für die Liste in `KRAUT`
   · ein eigenes Stückgewicht gilt als genau (vom Nutzer eingegeben), die Liste als „ca.“ · Zehe gegen Knolle und andere Stück-Wörter außer Bund/Blatt
   werden weiter 1 : 1 gerechnet · „Becher“ als Maß (2 Becher Mehl) gilt jetzt gegen eine Packung in g/ml als ganze Packung.
