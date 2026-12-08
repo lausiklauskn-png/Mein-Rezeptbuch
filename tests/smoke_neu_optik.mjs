@@ -91,6 +91,17 @@ try {
   ok(+(await zahl('.rail-n[data-zu="start"]')) === nRez - 1, 'Rezepte: nach dem Löschen sofort eins weniger', await zahl('.rail-n[data-zu="start"]'));
   await p.click('text=Rückgängig'); await warte(600);
   ok(+(await zahl('.rail-n[data-zu="start"]')) === nRez, 'Rezepte: nach „Rückgängig“ wieder dieselbe Zahl');
+  console.log('3b · Leiste eingeklappt: die Zahlen bleiben, nichts läuft quer');
+  await p.fill('#nz-text', '').catch(() => {}); await p.click('.rail-n.nz-kopf'); await warte(300); await p.fill('#nz-text', 'Noch eine'); await p.click('[data-a="nz-speichern"]'); await warte(300); await p.mouse.click(5, 400); await warte(300);
+  for (const seite of ['links', 'rechts']) {
+    if (seite === 'rechts') { await p.click('[data-a="rail-seite"]'); await warte(400); }
+    await p.click('[data-a="rail"]'); await warte(400);
+    const e = await p.evaluate(() => { const k = document.querySelector('.kopf'), kr = k.getBoundingClientRect(); return { zu: k.classList.contains('zu'), quer: k.scrollWidth - k.clientWidth, seite: document.documentElement.scrollWidth - innerWidth,
+      pillen: [...k.querySelectorAll('.rail-n .zahl')].map((z) => { const r = z.getBoundingClientRect(); return r.width > 0 && r.left >= kr.left && r.right <= kr.right + 0.5; }) }; });
+    ok(e.zu && e.quer <= 0 && e.seite <= 0, `eingeklappt (${seite}): die Leiste läuft nicht quer`, JSON.stringify(e));
+    ok(e.pillen.length >= 2 && e.pillen.every(Boolean), `eingeklappt (${seite}): Rezepte- und Notizbuch-Zahl stehen sichtbar in der Leiste`, JSON.stringify(e.pillen));
+    await p.click('[data-a="rail"]'); await warte(400);
+  }
   ok(!p.fehler.length, 'keine Fehler auf der Seite (breit)', p.fehler.join(' | '));
   await p.context().close();
 

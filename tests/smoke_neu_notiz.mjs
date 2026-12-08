@@ -224,12 +224,15 @@ try {
   console.log('7 · Hinweis beim Öffnen, wenn heute eine Notiz fällig ist');
   ({ p, k, netz } = await seite({ notizen: [N('n-heute', 'Kürbis kaufen', { tag: HEUTE }), N('n-spaeter', 'Später', { tag: MORGEN }), N('n-fertig', 'Erledigt', { tag: HEUTE, erledigt: true })] }));
   ok(await wennToast(p, 'Heute: Kürbis kaufen'), 'beim Öffnen sagt eine Meldung, was heute fällig ist (nur das Offene)', await toast(p));
-  ok((await p.locator('#kopf .nz-zahl').innerText().catch(() => '')) === '1', 'am Knopf im Kopf steht die Zahl der heute fälligen Notizen');
+  /* Ersetzt (Klaus 08.12.2026, „wie im alten Rezeptbuch“): die Zahl am Knopf zählt ALLE Einträge, nicht mehr nur die heute fälligen.
+     Was fällig ist, sagt die Meldung oben. Bis 0.28.2 hieß diese Zusicherung „… die Zahl der heute fälligen Notizen“ (=== '1'). */
+  ok((await p.locator('#kopf .nz-zahl').innerText().catch(() => '')) === '3', 'am Knopf im Kopf steht die Zahl aller Einträge (3, auch die erledigten)');
   await p.click('#toast [data-a=toast-tun]'); await p.waitForSelector('#nz');
   ok(await p.locator('.nz-notiz[data-id="n-heute"].auf').count() === 1, '„Ansehen“ öffnet das Notizbuch mit dieser Notiz aufgeklappt');
   await k.close();
   ({ p, k, netz } = await seite({ notizen: [N('n-spaeter', 'Später', { tag: MORGEN })] })); await p.waitForTimeout(600);
-  ok(!/Später/.test(await toast(p)) && await p.locator('#kopf .nz-zahl').count() === 0, 'ist nichts fällig, gibt es keine Meldung und keine Zahl', await toast(p));
+  ok(!/Später/.test(await toast(p)), 'ist nichts fällig, gibt es keine Meldung', await toast(p));
+  ok((await p.locator('#kopf .nz-zahl').innerText().catch(() => '')) === '1', 'die Zahl am Knopf zählt den Eintrag trotzdem (1)');   /* ersetzt: vorher „… und keine Zahl“ */
   await k.close();
   });
 

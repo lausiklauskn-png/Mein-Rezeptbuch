@@ -17,6 +17,7 @@ const FAELLE = [
   { name: 'Rezepte-Pille fehlt in der Seitenleiste', datei: APP, alt: `\${mitZahl(n('start', 'buch', L('Rezepte', 'Recipes')), rezeptZahl())}`, neu: `\${n('start', 'buch', L('Rezepte', 'Recipes'))}`, rot: 'dieselbe Zahl wie „Alle“' },
   { name: 'Rezepte-Zahl zieht nicht nach', datei: APP, alt: 'const rezeptZahl = () => Z.rezepte.filter(istInhalt).length;', neu: 'let _rz; const rezeptZahl = () => (_rz ??= Z.rezepte.filter(istInhalt).length);', rot: 'nach dem Löschen sofort eins weniger' },
   { name: 'Rezepte-Pille fehlt unten', datei: APP, alt: "L('Rezepte', 'Recipes') + zahlPille(rezeptZahl())", neu: "L('Rezepte', 'Recipes')", rot: 'Rezepte tragen ihre Zahl auch unten' },
+  { name: 'eingeklappt: Zahl macht die Leiste breiter', datei: CSS, alt: ' .kopf.zu .rail-n .zahl{position:absolute;', neu: ' .kopf.zu .rail-n .zahl-weg{position:absolute;', rot: 'die Leiste läuft nicht quer' },
   { name: 'Ordner zählt Rezepte statt Ordner', datei: APP, alt: 'const ordnerZahl = () => (Z.ordner || []).length;', neu: 'const ordnerZahl = () => Z.rezepte.filter((r) => r.folder).length;', rot: 'Ordner: nach dem Anlegen sofort 1' },
   { name: 'Pille auch bei 0', datei: APP, alt: 'const mitZahl = (knopf, n) => (n ? ', neu: 'const mitZahl = (knopf, n) => (true ? ', rot: 'Ordner: ohne Ordner keine Pille' },
   { name: 'Notizbuch zählt nur die fälligen', datei: NB, alt: 'const n = liste().length, t =', neu: 'const n = faellig(app.Z().notizen).length, t =', rot: 'Notizbuch: nach dem Speichern sofort 1' },
