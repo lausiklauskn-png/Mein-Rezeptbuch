@@ -42,8 +42,9 @@ export function notizbuch(app) {
     else if (d.length > platz) melde(fuelle(L('Höchstens {0} Fotos je Notiz', 'At most {0} photos per note'), NOTIZ_FOTOS_MAX));
   });
 
-  /* Kopf: der Knopf „Notiz“; die Zahl sagt, wie viele Notizen heute fällig sind. */
-  const kopfKnopf = (breit = false) => { const n = faellig(app.Z().notizen).length, t = L('Notizbuch', 'Notebook'), z = n ? `<span class="zahl nz-zahl" aria-label="${esc(fuelle(L('{0} heute', '{0} today'), n))}">${n}</span>` : '';
+  /* Kopf: der Knopf „Notiz“; die Zahl sagt, wie viele Einträge im Notizbuch stehen (Klaus 08.12.2026: „wie im alten Rezeptbuch“).
+     Bis 0.28 zählte sie nur die heute fälligen; was fällig ist, sagt weiter die Meldung beim Öffnen (beimStart). */
+  const kopfKnopf = (breit = false) => { const n = liste().length, t = L('Notizbuch', 'Notebook'), z = n ? `<span class="zahl nz-zahl" aria-label="${esc(n === 1 ? L('1 Eintrag', '1 entry') : fuelle(L('{0} Einträge', '{0} entries'), n))}">${n}</span>` : '';
     return breit ? `<button class="rail-n nz-kopf" data-a="notiz" title="${t}">${ic('notiz')}<span class="t">${t}</span>${z}</button>` : `<button class="rund nz-kopf" data-a="notiz" aria-label="${t}" title="${t}">${ic('notiz')}${z}</button>`; };
 
   /* ── Das Fenster: oben das Feld (Mikrofon im Feld, daneben Kamera und Haken), darunter der erkannte Tag, darunter die Liste. ── */
@@ -70,7 +71,7 @@ export function notizbuch(app) {
   }
   function html() {
     const l = notizenSortiert(app.Z().notizen);
-    return `<div id="nz"><h2 class="imp-kopf">${ic('notiz')}<span>${L('Notizbuch', 'Notebook')}</span></h2>
+    return `<div id="nz"><h2 class="imp-kopf">${ic('notiz')}<span>${L('Notizbuch', 'Notebook')}</span><button class="rund nz-zu" data-a="fenster-zu" aria-label="${L('Schließen', 'Close')}" title="${L('Schließen', 'Close')}">${ic('x')}</button></h2>
      <div class="nz-feld"><span class="mitmik"><textarea class="feld" id="nz-text" rows="3" placeholder="${L('Was war lecker? Was gibt es morgen?', 'What was tasty? What is for tomorrow?')}" aria-label="${L('Notiz', 'Note')}">${esc(entwurf.text)}</textarea><button type="button" class="nz-leer" data-a="nz-leeren" ${entwurf.text ? '' : 'hidden'} aria-label="${L('Text löschen und neu anfangen', 'Clear the text and start again')}" title="${L('Text löschen und neu anfangen', 'Clear the text and start again')}">${ic('x')}</button>${app.mik('#nz-text')}</span>
       <button class="rund nz-kamera" data-a="nz-foto" aria-label="${L('Foto aufnehmen', 'Take a photo')}" title="${L('Foto aufnehmen', 'Take a photo')}" ${entwurf.fotos.length >= NOTIZ_FOTOS_MAX ? 'disabled' : ''}>${ic('kamera')}${entwurf.fotos.length ? `<i class="nz-zahl-foto">${entwurf.fotos.length}</i>` : ''}</button>
       <button class="rund akz nz-speichern" data-a="nz-speichern" aria-label="${L('Notiz speichern', 'Save note')}" title="${L('Speichern', 'Save')}">${ic('haken')}</button></div>
