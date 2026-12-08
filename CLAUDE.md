@@ -2086,3 +2086,24 @@ APK“: „Drucken als PDF ist in der APK nicht angefasst“.
   `npm test` 535 · 0; Nachbarn grün (notiz 71, doppel 41, erste 20, menue 27, smoke_neu 188); `smoke_neu_bedienung` 3 ROT wie auf main.
   Lighthouse Handy (5 Läufe abwechselnd, Median): vorher 69 · FCP 3,15 s · LCP 9,61 s · TBT 29 ms, nachher 69 · 3,15 s · 9,61 s · 29 ms.
 - ⚠ Am Gerät nicht gemessen. Mixarium: nichts nachzuziehen (eigene Zahlen `navZahl`; kein Ordner, Notizbuch, Merkmal-Knopf, Text-Knopf).
+## 🖼 Viele Fotos ins Kreativbuch ohne Absturz (Klaus 08.12.2026, PWA 0.29.2, Kern 0.44.1)
+
+Klaus (APK 0.28.2, Tab S6): über 30 Fotos (je ~2 MB) in „Aus Bildern“ → App abgestürzt; in der alten App (Chrome) ging es.
+- Kern `bildGroessen` (`oberflaeche/bild.mjs`): größte Kante zuerst, danach ist das dekodierte Foto sofort zu, kleinere Kanten entstehen aus der
+  Leinwand davor, jede Leinwand wird 0 × 0 gesetzt (auch bei einem Fehler). `bildAusDatei` gibt seine Leinwand frei (Platz sparen läuft über alle Bilder).
+  `atempause()` zwischen den Bildern (Kreativbuch, Food-Zine-Sammlung). PDF-Seiten: Leinwand nach jeder Seite frei, `seite.cleanup()`.
+- ⚠ **Beim Dekodieren gleich verkleinern hilft in Chromium nicht** (gemessen, 30 Fotos 4000 × 3000): `createImageBitmap(…, { resizeWidth, resizeHeight })`
+  73 MB Zuwachs gegen 70 MB ohne, und langsamer; die Seitenmaße vorher über ein `<img>` lesen kostete +200 MB. Beides ist nicht drin.
+- Mehr gewählt, als Platz ist: „25 gewählt – nur die ersten 20 werden genommen (höchstens 30)“ steht, **bevor** ein Foto dekodiert wird; volles Buch: „Das Buch ist voll“.
+- Merker `mrzbildlauf<endung>` (Muttis: `…9`): steht beim Öffnen der Dateiwahl („wahl“) und während des Verkleinerns („verkleinern“). Startet die App
+  in der Zeit neu (Android beendet sie hinter der Dateiwahl, oder der Speicher reicht nicht), sagt sie es beim nächsten Start (`KB.beimStart`, höchstens
+  30 Minuten alt). Abbrechen der Dateiwahl (`cancel`) und die Rückkehr ohne Wahl (`focus`) räumen ihn.
+- Gemessen (Summe RSS des Browsers, 30 Fotos 4000 × 3000, je zwei Läufe): Zuwachs **253/254 MB → 111/112 MB**. Start (Playwright statt Lighthouse,
+  das hier nicht installiert ist; CPU ×4, 4 Runden, abwechselnd): FCP und LCP innerhalb der Streuung, die Mediane kippen hin und her.
+- Proben: `test/kern-bild-groessen.test.js` (8; auf main 3 ROT), `tests/smoke_neu_bilder_viele.mjs` (24 grün; auf main 13 grün · 11 ROT; 36 gestellte
+  Fotos mit Rauschen, Selbst-Riegel > 1,5 MB und 4000 × 3000), Gegenprobe `tests/gegenprobe_bilder_viele.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`):
+  **16 gefangen · 0 · 0 · 0**. Nachbarn: `smoke_neu_kreativbuch` 101 grün · 1 ROT (Permissions-Meldung „focus-without-user-activation“, auf main genauso;
+  PDF-Teil mit `WFPDF_KLON` grün), `smoke_neu_zinebsp` 22 grün, `npm test` grün.
+- ⚠ **Benannte Grenzen:** am Tablet nicht gemessen; ob der Absturz am Speicher oder an der Dateiwahl lag, ist nicht belegt – der Merker sagt es beim
+  nächsten Mal. Ein dekodiertes Foto braucht kurz weiterhin seine volle Größe (12 MP ≈ 48 MB). Ohne Gegenprobe-Fall: die freigegebene PDF-Leinwand und
+  die Atempause der Food-Zine-Sammlung. Die gewählten Bilder überleben einen Neustart nicht (sie liegen bis zum Projekt nur im Speicher der Seite).

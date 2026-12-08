@@ -1202,4 +1202,8 @@ export default {
   'Nichts zugeordnet.': 'Nada atribuído.',
   'Bons': 'Talões',
   'Aus „Tresor/Bons“, neueste zuerst. Einen Bon antippen, dann das Rezept wählen.': 'De «Tresor/Bons», os mais recentes primeiro. Toca num talão e depois escolhe a receita.',
+  'Beim Verkleinern von {0} Bildern wurde die App neu gestartet – wohl zu wenig Speicher. Die Bilder sind nicht angekommen. Bitte weniger auf einmal wählen, etwa 10.': 'A app reiniciou ao reduzir {0} imagens – provavelmente falta de memória. As imagens não chegaram. Escolhe menos de cada vez, umas 10.',
+  'Die App wurde während der Bildauswahl neu gestartet – Android hat sie im Hintergrund beendet. Die Bilder sind nicht angekommen. Bitte noch einmal, mit weniger Bildern auf einmal.': 'A app reiniciou enquanto escolhias as imagens – o Android fechou-a em segundo plano. As imagens não chegaram. Tenta de novo com menos imagens de cada vez.',
+  'Das Buch ist voll (höchstens {0} Bilder).': 'O livro está cheio (no máximo {0} imagens).',
+  '{0} gewählt – nur die ersten {1} werden genommen (höchstens {2}).': '{0} escolhidas – só as primeiras {1} são usadas (no máximo {2}).',
 };

@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.29.1';
+const FASSUNG = '0.29.2';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2260,6 +2260,7 @@ async function start() {
     if (e.bytes || (text && !/^\s*[{[]/.test(text) && (/\.txt$/i.test(e.name || '') || /^text\/plain/.test(e.typ || '')))) { kostenUi().then((k) => k.bonEingang(e)).catch((f) => melde(fehlerText(f, L('Der Bon konnte nicht gelesen werden.', 'The receipt could not be read.')))); return; }
     try { dateiFrage(lies(text)); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
   NB.beimStart();   /* heute fällige Notizen: eine Meldung beim Öffnen */
+  KB.beimStart();   /* kam die App aus einer abgebrochenen Bildwahl im Kreativbuch zurück? */
   ZI.laden(); ZI.nachziehen();   /* die Sammlung „Meine Food-Zine-Bilder“; alte Seiten am Rezept wandern einmal hinein */
   lager.dauerhaft();
   ZU.altTresor().catch(() => {});   /* Tresor-Stände der bisherigen App, einmal */

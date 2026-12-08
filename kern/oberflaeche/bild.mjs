@@ -13,7 +13,7 @@ export async function bildAusDatei(datei, kante = BILD_SPEICHER.kante, guete = B
   const f = Math.min(1, kante / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * f); c.height = Math.round(bmp.height * f);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  return alsDatenAdresse(c, guete);
+  try { return alsDatenAdresse(c, guete); } finally { c.width = 0; c.height = 0; }   /* „Platz sparen“ läuft über alle Bilder: Leinwand gleich frei */
 }
 /** Ungefähre Größe einer data-URL in Bytes. */
 export const datenGroesse = (u) => Math.round(String(u || '').replace(/^data:[^,]*,/, '').length * 3 / 4);
@@ -34,17 +34,34 @@ export function aufloesung(naturBreite, angezeigt, dpr = 1) {
 }
 /** Ein Bild in mehreren Größen auf einmal (Kreativbuch aus Bildern: Buch und Vorschau): je Kante eine data-URL, JPEG, ohne Metadaten.
  *  quelle: Datei/Blob (wird einmal dekodiert) oder eine fertige Leinwand bzw. ImageBitmap (eine gezeichnete PDF-Seite).
- *  Durchsichtiges wird weiß, nicht schwarz (JPEG kennt keine Durchsicht). */
+ *  Durchsichtiges wird weiß, nicht schwarz (JPEG kennt keine Durchsicht).
+ *  Speicher (Klaus 08.12.2026: über 30 Fotos in der APK → Absturz): die größte Kante wird zuerst gezeichnet, danach ist das dekodierte
+ *  Foto (12 MP ≈ 48 MB) sofort zu und jede kleinere Kante entsteht aus der Leinwand davor. Jede Leinwand wird nach Gebrauch auf 0 × 0
+ *  gesetzt: sonst hält sie ihren Speicher (in der WebView oft Grafikspeicher), bis die Speicherbereinigung irgendwann kommt.
+ *  Gemessen in Chromium (30 Fotos 4000 × 3000, nur diese Funktion): Zuwachs des Browsers 99 → 70 MB; im Kreativbuch samt Atempause
+ *  (tests/smoke_neu_bilder_viele.mjs) 253 → 112 MB. Beim Dekodieren gleich zu verkleinern
+ *  (createImageBitmap mit resizeWidth/resizeHeight) brachte dort nichts (73 MB, langsamer), die Seitenmaße vorher über ein <img> zu
+ *  lesen kostete +200 MB – beides ist deshalb nicht drin. Eine fremde Leinwand (quelle) wird nicht angefasst. */
 export async function bildGroessen(quelle, kanten, guete = 0.84) {
-  const eigen = typeof Blob !== 'undefined' && quelle instanceof Blob, bmp = eigen ? await createImageBitmap(quelle) : quelle;
+  const eigen = typeof Blob !== 'undefined' && quelle instanceof Blob;
+  let bmp = eigen ? await createImageBitmap(quelle) : quelle;
+  const W = bmp.width, H = bmp.height, aus = new Array(kanten.length), leinen = [];
+  let vorlage = bmp;
   try {
-    return kanten.map((k) => {
-      const f = Math.min(1, k / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * f)); c.height = Math.max(1, Math.round(bmp.height * f));
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', guete);
-    });
-  } finally { if (eigen) bmp.close?.(); }
+    for (const i of kanten.map((_, j) => j).sort((a, b) => kanten[b] - kanten[a])) {
+      const f = Math.min(1, kanten[i] / Math.max(W, H)), c = document.createElement('canvas'); leinen.push(c);
+      c.width = Math.max(1, Math.round(W * f)); c.height = Math.max(1, Math.round(H * f));
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(vorlage, 0, 0, c.width, c.height);
+      aus[i] = c.toDataURL('image/jpeg', guete);
+      if (eigen && bmp) { bmp.close?.(); bmp = null; }   /* das große Foto wird nicht mehr gebraucht */
+      if (leinen.includes(vorlage)) { vorlage.width = 0; vorlage.height = 0; }   /* die größere Leinwand davor */
+      vorlage = c;
+    }
+    return aus;
+  } finally { if (eigen && bmp) bmp.close?.(); for (const c of leinen) { c.width = 0; c.height = 0; } }
 }
+/** Eine kurze Atempause zwischen zwei schweren Schritten (Bilder nacheinander): die Seite zeichnet, und die Speicherbereinigung kommt dran. */
+export const atempause = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(() => ok(), { timeout: 120 }) : setTimeout(ok, 16)));
 
 /** Klaus 27.11.: welcher Teil des Bildes in einem Rahmen mit dem Seitenverhältnis `ziel` zu sehen ist (object-fit: cover,
  *  object-position x% y%, Zoom z um denselben Punkt). Ergebnis in Bruchteilen des ganzen Bildes: { l, t, w, h }.

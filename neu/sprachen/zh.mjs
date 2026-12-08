@@ -1202,4 +1202,8 @@ export default {
   'Nichts zugeordnet.': '没有对应任何内容。',
   'Bons': '小票',
   'Aus „Tresor/Bons“, neueste zuerst. Einen Bon antippen, dann das Rezept wählen.': '来自“Tresor/Bons”，最新的在前。点一张小票，然后选择菜谱。',
+  'Beim Verkleinern von {0} Bildern wurde die App neu gestartet – wohl zu wenig Speicher. Die Bilder sind nicht angekommen. Bitte weniger auf einmal wählen, etwa 10.': '缩小 {0} 张图片时应用已重新启动——可能是内存不足。图片没有导入。请一次少选一些，大约 10 张。',
+  'Die App wurde während der Bildauswahl neu gestartet – Android hat sie im Hintergrund beendet. Die Bilder sind nicht angekommen. Bitte noch einmal, mit weniger Bildern auf einmal.': '选择图片时应用已重新启动——Android 在后台关闭了它。图片没有导入。请重试，一次少选一些。',
+  'Das Buch ist voll (höchstens {0} Bilder).': '书已满（最多 {0} 张图片）。',
+  '{0} gewählt – nur die ersten {1} werden genommen (höchstens {2}).': '已选择 {0} 张——只取前 {1} 张（最多 {2} 张）。',
 };

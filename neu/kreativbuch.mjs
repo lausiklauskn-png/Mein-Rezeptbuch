@@ -19,7 +19,7 @@ import { drucke } from '../kern/ausgabe/druck.mjs';
 import { kiAnweisungen } from '../kern/pruefung/datei.mjs';
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
 import { EB_MAX, EB_KANTE, EB_KLEIN, EB_GUETE, EB_DATEI_MAX, EB_ENDUNG, ebDazu, ebVerschiebe, ebDateienTeilen, ebBlaettern, ebPdf, kbProjekt, kbProjekte, kbProjektDatei, kbProjektAusDatei, kbAbgewaehlt } from '../kern/ausgabe/eigenbuch.mjs';
-import { bildGroessen } from '../kern/oberflaeche/bild.mjs';
+import { bildGroessen, atempause } from '../kern/oberflaeche/bild.mjs';
 import { pdfjsLaden } from '../kern/ki/reinigung.mjs';
 import { istPdf, istBild } from '../kern/import/scan.mjs';
 
@@ -194,7 +194,15 @@ export function kreativbuch(app) {
      <div class="reihe"><button class="knopf" data-a="kb-auf">${L('Zurück', 'Back')}</button></div>`);
   }
   A['eb-auf'] = () => { merkEigen(); ebFenster(); };
-  A['eb-dazu'] = () => $('eb-datei')?.click();
+  /* Klaus 08.12.2026 (APK): über 30 Fotos gewählt → die App „stürzte ab“. Stirbt die Seite, während die Dateiwahl offen ist (Android beendet
+     die App im Hintergrund) oder während die Bilder verkleinert werden (zu wenig Speicher), startet die App neu, und die Bilder sind fort.
+     Ein Merker im Gerät sagt es beim nächsten Start, statt eines stillen Neustarts (beimStart). Eigener Schlüssel je Buch (Muttis: …9). */
+  const LAUF = () => 'mrzbildlauf' + (app.ausgabe()?.speicher?.endung || '');
+  const lauf = (w) => { try { if (w) localStorage.setItem(LAUF(), JSON.stringify({ ...w, zeit: Date.now() })); else localStorage.removeItem(LAUF()); } catch { /* ohne Speicher eben ohne Merker */ } };
+  const laufArt = () => { try { return JSON.parse(localStorage.getItem(LAUF()) || 'null')?.art || ''; } catch { return ''; } };
+  A['eb-dazu'] = () => { lauf({ art: 'wahl' }); $('eb-datei')?.click(); };
+  document.addEventListener('cancel', (ev) => { if (ev.target?.id === 'eb-datei') lauf(null); }, true);
+  window.addEventListener('focus', () => setTimeout(() => { if (laufArt() === 'wahl') lauf(null); }, 1500));
   A['eb-wahl'] = (e) => { const i = +e.dataset.i; gew = gew === i ? -1 : i; ebFenster(); };
   const schiebe = (d) => { if (gew < 0) return; const z = Math.max(0, Math.min(bilder.length - 1, gew + d)); bilder = ebVerschiebe(bilder, gew, z); gew = z; ebFenster(); };
   A['eb-links'] = () => schiebe(-1);
@@ -214,24 +222,40 @@ export function kreativbuch(app) {
         const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
         await seite.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         const [gross, klein] = await bildGroessen(c, [EB_KANTE, EB_KLEIN], EB_GUETE);
+        c.width = 0; c.height = 0; seite.cleanup?.();   /* die Leinwand der Seite gleich freigeben, nicht erst bei der Speicherbereinigung */
         aus.push({ name: pdf.numPages > 1 ? fuelle(L('{0} S. {1}', '{0} p. {1}'), basis, i) : d.name, gross, klein });
       }
     } finally { pdf.destroy?.(); }
     return aus;
   }
+  /** Beim Start: kam die App aus einer abgebrochenen Bildwahl zurück? Dann sagen, was geschah (höchstens 30 Minuten alt). */
+  function beimStart() {
+    let w = null; try { w = JSON.parse(localStorage.getItem(LAUF()) || 'null'); } catch { /* nichts */ } lauf(null);
+    if (!w || !(Date.now() - w.zeit < 30 * 60000)) return;
+    setTimeout(() => melde(w.art === 'verkleinern'
+      ? fuelle(L('Beim Verkleinern von {0} Bildern wurde die App neu gestartet – wohl zu wenig Speicher. Die Bilder sind nicht angekommen. Bitte weniger auf einmal wählen, etwa 10.', 'The app restarted while reducing {0} pictures – probably not enough memory. The pictures did not arrive. Please choose fewer at once, about 10.'), w.n || '')
+      : L('Die App wurde während der Bildauswahl neu gestartet – Android hat sie im Hintergrund beendet. Die Bilder sind nicht angekommen. Bitte noch einmal, mit weniger Bildern auf einmal.', 'The app restarted while choosing pictures – Android closed it in the background. The pictures did not arrive. Please try again with fewer pictures at once.')), 600);
+  }
   document.addEventListener('change', async (ev) => {
     if (ev.target.id !== 'eb-datei') return;
-    const alle = [...ev.target.files]; ev.target.value = ''; if (!alle.length) return;
+    const alle = [...ev.target.files]; ev.target.value = ''; if (!alle.length) { lauf(null); return; }
     const { gut, zuGross } = ebDateienTeilen(alle.filter((d) => istBild(d) || istPdf(d))), fremd = alle.filter((d) => !istBild(d) && !istPdf(d)).length;
     let neue = [], kaputt = 0, keinPlatz = 0;
+    /* Mehr gewählt, als Platz ist: das steht SOFORT da, bevor ein einziges Bild dekodiert wird – nicht erst in der Meldung danach. */
+    const frei0 = EB_MAX - bilder.length;
+    if (frei0 <= 0) { lauf(null); melde(fuelle(L('Das Buch ist voll (höchstens {0} Bilder).', 'The book is full (at most {0} pictures).'), EB_MAX)); return; }
+    if (gut.length > frei0) melde(fuelle(L('{0} gewählt – nur die ersten {1} werden genommen (höchstens {2}).', '{0} chosen – only the first {1} are taken (at most {2}).'), gut.length, frei0, EB_MAX));
+    lauf({ art: 'verkleinern', n: Math.min(gut.length, frei0) });
     await W.mit(L('Bilder werden verkleinert …', 'Reducing the pictures …'), async (w) => {
       for (let i = 0; i < gut.length; i++) {
         const frei = EB_MAX - bilder.length - neue.length; if (frei <= 0) { keinPlatz += gut.length - i; break; }
         w.anteil(i / gut.length);
         try { const d = gut[i]; if (istPdf(d)) neue.push(...await pdfBilder(d, frei)); else { const [gross, klein] = await bildGroessen(d, [EB_KANTE, EB_KLEIN], EB_GUETE); neue.push({ name: d.name, gross, klein }); } }
         catch { kaputt++; }
+        await atempause();   /* eins nach dem anderen, mit Luft dazwischen */
       }
     });
+    lauf(null);
     const e = ebDazu(bilder, neue); bilder = e.liste; keinPlatz += e.uebrig;
     if ($('eb-gitter')) ebFenster();
     melde([e.dazu === 1 ? L('+1 Bild', '+1 picture') : fuelle(L('+{0} Bilder', '+{0} pictures'), e.dazu), zuGross.length ? fuelle(L('{0} über {1} MB', '{0} over {1} MB'), zuGross.length, EB_DATEI_MAX / 1048576) : '',
@@ -317,5 +341,5 @@ export function kreativbuch(app) {
 
   /** Die Zeile im Thema „Buch“ der Einstellungen. */
   const zeileHtml = (zeile) => zeile('kreativ', 'funken', L('Kreativbuch', 'Creative book'), kbStilName(K().stil, spr()));
-  return { zeile: zeileHtml, fenster: kbFenster };
+  return { zeile: zeileHtml, fenster: kbFenster, beimStart };
 }

@@ -13,7 +13,7 @@ import { ZINE_FORMATE, ZINE_FORMAT_VORGABE, zineFormat, ZINE_EXTRAS, zinePoster,
 import { ebBlaettern, ebPdf } from '../kern/ausgabe/eigenbuch.mjs';
 import { buchGroesse, buchGroesseText } from '../kern/ausgabe/buch.mjs';
 import { drucke } from '../kern/ausgabe/druck.mjs';
-import { bildGroessen } from '../kern/oberflaeche/bild.mjs';
+import { bildGroessen, atempause } from '../kern/oberflaeche/bild.mjs';
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
 import { bytesMitAnteil } from '../kern/oberflaeche/warten.mjs';
 
@@ -191,6 +191,7 @@ export function zine(app) {
         w.anteil(i / gut.length); const d = gut[i];
         try { const [gross, klein] = await bildGroessen(d, [ZS_KANTE, ZS_KLEIN], ZS_GUETE); neue.push({ name: d.name.replace(/\.[^.]+$/, ''), gross, klein, orig: /^image\/(jpeg|png|webp|gif)$/.test(d.type) ? d : null }); }
         catch { kaputt++; }
+        await atempause();   /* eins nach dem anderen, mit Luft dazwischen (wie im Kreativbuch) */
       }
     });
     let dazu = [];
