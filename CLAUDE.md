@@ -1938,6 +1938,19 @@ Klaus: „der JSON-Export hat keine Datei gespeichert, sondern 0 Kilobyte“. Im
 
 Klaus: „Siehst du den weißen Rand im ersten Icon? … nicht ganz so groß … gefährlich nah am Rand … notfalls das Strich-Icon aus der PWA-App und einen neuen Hintergrund.“ `paket/zeichen/rezeptbuch/` neu aus `tools/zeichen-bauen.py`: Hintergrund als warme Wasserfarbe ohne inneres Feld (vorher Kachel mit weißen Ecken), Vordergrund = `icons/rezeptbuch-neu-512.png`, Umkreis 300 px von 341 (88 % der runden Maske, vorher 339), Einzelbild (Windows, ältere Starter) abgerundet ohne Rand, Zeichnung 76 % der Kante. Mixarium dasselbe (Bauer byte-gleich). ⚠ Am Gerät nicht gesehen; wirkt erst mit der neuen APK bzw. dem neuen Installer. Favicons der PWA unverändert (Strichzeichnung füllt 92 % der Breite).
 
+## 📱 App-Zeichen größer: nach dem Rahmen gesetzt, 56 % der Kante (Klaus 08.12.2026)
+
+Klaus mit Foto vom Tab S6 (APK 0.28.2): neuer Hintergrund gut, die Zeichnung aber winzig neben anderen Apps. Gemessen: 484×417 px von 1024
+(47 % der Kante). Ursache: `tools/zeichen-bauen.py` setzte nach dem **Umkreis** (Radius 300); eine breite, flache Zeichnung bleibt dabei klein.
+Jetzt nach dem **Rahmen**: die längere Seite füllt `ANTEIL` = 56 % (573 px). Klaus hat aus einer Vorschau gewählt (A alt · **B 56 %** · C 63 %,
+jeweils unter Kreis-, Squircle- und abgerundeter Maske). C lief in Samsungs Squircle an den Rand, im Kreis wurden die Buchecken abgeschnitten.
+Bei B streifen im Kreis (Pixel) nur die Buchecken (Umkreis 355 von 341); das Mixarium bleibt drin (340).
+- Nur `icon-foreground.png` neu, Hintergrund und Einzelbild (Windows, 76 %) bytegleich. Striche nicht verdickt: es sind schattierte Röhren, eine
+  Dilatation würde die Schattierung zerstören; mit der Vergrößerung werden sie anteilig dicker. Bauer bytegleich mit dem Mixarium
+  (`ZEICHEN_ANTEIL=0.63 python3 tools/zeichen-bauen.py …` nur zum Vergleichen).
+- Probe `test/paket-zeichen-mass.test.js` (PNG in Node gelesen, 56 % ± 1,5 %, mittig). Gegenprobe von Hand: altes Bild (47,3 %) rot, 63 % rot.
+- ⚠ Am Gerät nicht gesehen; wirkt erst mit der neuen APK bzw. dem neuen Installer.
+
 ## 🗄 Gemeinsamer Tresor-Ordner (Klaus 07.12.2026, PWA 0.27.0, Kern 0.42.0)
 
 Klaus: *„Die Sicherungen können als JSON gemacht werden, aber das Backup der App, und das soll alles im Prinzip alles an einem Ort sein.

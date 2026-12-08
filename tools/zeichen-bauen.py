@@ -27,9 +27,9 @@ def setze(leinwand, faktor):
     z = L.resize((round(L.width*faktor), round(L.height*faktor)), Image.LANCZOS)
     leinwand.alpha_composite(z, ((N-z.width)//2, (N-z.height)//2)); return leinwand
 # Android: sichtbar sind 683 px (72 von 108 dp). Gesetzt wird nach dem Rahmen der Zeichnung, nicht nach ihrem Umkreis:
-# die längere Seite füllt 63 % der Kante (645 px, 94 % des Sichtbaren). Nach dem Umkreis (Radius 300) blieb eine breite,
-# flache Zeichnung bei 47 % der Kante – auf dem Startbildschirm winzig neben anderen Apps (Klaus 08.12.2026).
-ANTEIL = float(__import__('os').environ.get('ZEICHEN_ANTEIL', '0.63'))   # zum Vergleichen überschreibbar
+# die längere Seite füllt 56 % der Kante (573 px, 84 % des Sichtbaren; Klaus' Wahl B aus der Vorschau, 08.12.2026). Nach dem Umkreis
+# (Radius 300) blieb eine breite, flache Zeichnung bei 47 % der Kante – winzig neben anderen Apps; 63 % lief in der Squircle-Maske an den Rand.
+ANTEIL = float(__import__('os').environ.get('ZEICHEN_ANTEIL', '0.56'))   # zum Vergleichen überschreibbar
 vg = setze(Image.new('RGBA', (N, N), (0, 0, 0, 0)), ANTEIL * N / max(L.size))
 # Einzelbild (Windows, ältere Android-Starter): abgerundetes Quadrat ohne Rand, die Zeichnung füllt höchstens 76 % der Kante.
 maske = Image.new('L', (N, N), 0); ImageDraw.Draw(maske).rounded_rectangle((0, 0, N-1, N-1), radius=200, fill=255)
