@@ -2107,3 +2107,27 @@ Klaus (APK 0.28.2, Tab S6): über 30 Fotos (je ~2 MB) in „Aus Bildern“ → A
 - ⚠ **Benannte Grenzen:** am Tablet nicht gemessen; ob der Absturz am Speicher oder an der Dateiwahl lag, ist nicht belegt – der Merker sagt es beim
   nächsten Mal. Ein dekodiertes Foto braucht kurz weiterhin seine volle Größe (12 MP ≈ 48 MB). Ohne Gegenprobe-Fall: die freigegebene PDF-Leinwand und
   die Atempause der Food-Zine-Sammlung. Die gewählten Bilder überleben einen Neustart nicht (sie liegen bis zum Projekt nur im Speicher der Seite).
+
+## 🥫 „Quanto costa?“: Dose = Packung, Früchte nach Kilopreis, nicht mitrechnen (Klaus 08.12.2026, PWA 0.30.0, Kern 0.45.0)
+
+Klaus nach dem Test am Tab S6: *„bei Dosen die Füllmenge oder das Abtropfgewicht und bei Früchten den Kilopreis und dann teilen durch die Menge …
+Geschätzte Werte. Man kann es auch genau eingeben … Minze kann man weglassen für den Preis (Garten, Tee).“* Gemessen vorher: „1 Dose Mango“ gegen
+„425 g“ ergab `fehlt:'umrechnung'` (Dose = Stück, Mango nicht in `STUECK_G`) – keine Kosten, nur „Packung in Stück angeben“.
+- **Kern `modell/kosten.mjs`:** Packungswort im Rezept (`istPackungswort`: Dose, Glas, Becher, Packung, Flasche, Tüte, Beutel …) gegen eine Packung
+  in g/ml = die ganze Packung, **genau** (kein „ca.“). Füllmenge oder Abtropfgewicht trägt man als Packung ein; gerechnet wird mit dem, was dasteht.
+  `STUECK_G` + Mango 200, Ananas 600, Maracuja 20, Papaya 300, Kiwi 80, Pfirsich 150 g (verwertbares Gewicht, immer „ca.“). Kräuter: Bund ≈ 25 g,
+  Blatt ≈ 0,5 g – „6 Blatt Minze“ aus „1 Bund“ wird über Gramm gerechnet (vorher 1 Blatt = 1 Bund). Eigenes Gewicht je Stück `r.kosten.stueck`
+  (`stueckSetzen`) schlägt die Liste. `r.kosten.ohne` (`ohneSetzen`): „nicht mitrechnen“ = 0 €, `vorrat: true`, **nicht** in `fehlen`.
+  Beides liegt in `r.kosten`: in Sicherung und Tresor, nicht im QR-Code.
+- **Fenster `neu/kosten.mjs`:** fehlt die Umrechnung, steht an der Zutat „1 Stück ≈ ___ g“ (statt der Sackgasse); je Zutat „nicht mitrechnen“ („aus
+  dem Vorrat“, Summe „· 1 aus dem Vorrat“); bei Dose/Glas/Becher ein kurzer Hinweis zur Füllmenge. Wert am Rezept, Druck und Wochenplan lesen den
+  Verlauf – eine Änderung an `ohne`/`stueck` zählt beim Schließen als neue Berechnung (sonst bliebe „1 Zutat ohne Preis“ stehen; eigener Gegenprobe-Fall).
+- ⚠ **Hier stand gar kein QR-Wächter für die Kosten** (das Mixarium meinte, er lese `ausTeilLink`). Er steht jetzt in `test/kern-kosten.test.js` und
+  entpackt den Link selbst. Die Sicherung als `.txt`/`text/plain` (WhatsApp) ist jetzt geprobt (`smoke_neu_kosten` L) – sie bleibt eine Sicherung.
+- ⚠ Zwei eigene Fehler in der ersten Fassung der Kern-Probe, keiner im Code: „Granatäpfel“ faltet zu `granataepfel` (anderer Schlüssel als
+  „Granatapfel“), und `schluessel('Minze')` ist `minz`. Und die Browser-Probe stürzte auf main am fehlenden Feld ab, statt rot mit Namen zu melden –
+  jetzt wird jedes neue Feld vor dem Zugriff gezählt.
+- Proben: @PROBEN@
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Gewichte sind Schätzungen (Frucht ohne Schale/Kern), Kräuter nur für die Liste in `KRAUT`
+  · ein eigenes Stückgewicht gilt als genau (vom Nutzer eingegeben), die Liste als „ca.“ · Zehe gegen Knolle und andere Stück-Wörter außer Bund/Blatt
+  werden weiter 1 : 1 gerechnet · „Becher“ als Maß (2 Becher Mehl) gilt jetzt gegen eine Packung in g/ml als ganze Packung.
