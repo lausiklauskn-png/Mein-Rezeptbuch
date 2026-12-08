@@ -4,7 +4,7 @@
 // Geprüft:
 //  A · Computer-Browser (Chrome): der Ordner ist ein echter Ordner der Dateisystem-API (Origin Private File System), showDirectoryPicker
 //      gibt ihn zurück. Satz vor der Wahl · Sichern legt in <Ordner>/Mein Rezeptbuch/Sicherungen ab, kein Download · automatisch im
-//      Leerlauf, zehn bleiben, von Hand gespeicherte bleiben · einzelne Rezepte je Datei, Doppelte mit Zusatz · „Sicherung einlesen“ zeigt
+//      Leerlauf, fünf bleiben (bis Kern 0.44 zehn; Klaus 08.12.2026, Bibliothek), von Hand gespeicherte bleiben · einzelne Rezepte je Datei, Doppelte mit Zusatz · „Sicherung einlesen“ zeigt
 //      die Dateien, neueste zuerst, getrennt · nach dem Neuladen gemerkt · ohne Ordner lädt der Start den Kern-Baustein nicht.
 //  B · Frisches Gerät: „Erste Schritte“ → Tresor-Ordner wählen → neueste Sicherung einlesen → Ersetzen.
 //  C · Handy-Browser (ohne showDirectoryPicker): die Einstellungen sagen es, kein Knopf in „Erste Schritte“, Sichern bleibt ein Download.
@@ -68,12 +68,12 @@ try {
     ok((await p.locator('#to-stand').innerText()).includes('„Tresor“'), 'der Name des Ordners steht da', await p.locator('#to-stand').innerText());
     /* fertig ist die automatische erst, wenn sie Inhalt hat und das Aufräumen durch ist (die Datei entsteht leer, der Inhalt kommt beim Schließen).
        Gewartet wird hier in Node: ein waitForFunction mit async-Prüfung ist sofort „wahr“ (eine Zusage ist ein Objekt) – so war es zuerst blind. */
-    const autoFertig = async (ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await warte(300)) { const i = await ordnerInhalt(p), a = Object.keys(i).filter((x) => x.startsWith(S) && /\(auto\)(?: \(\d+\))?\.json$/.test(x)); if (a.some((x) => !x.includes('2026-01-') && i[x].length > 0) && a.length <= 10) return true; } return false; };
+    const autoFertig = async (ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await warte(300)) { const i = await ordnerInhalt(p), a = Object.keys(i).filter((x) => x.startsWith(S) && /\(auto\)(?: \(\d+\))?\.json$/.test(x)); if (a.some((x) => !x.includes('2026-01-') && i[x].length > 0) && a.length <= 5) return true; } return false; };
     ok(await autoFertig(15000), 'kurz nach der Wahl: eine automatische Sicherung im Leerlauf');
     let inh = await ordnerInhalt(p); const n = await p.locator('.karte').count().catch(() => 0);
     const AUTO = /\(auto\)(?: \(\d+\))?\.json$/; const auto = Object.keys(inh).filter((x) => x.startsWith(S) && AUTO.test(x));
-    ok(auto.length === 10, 'zehn automatische bleiben', String(auto.length) + ' ' + auto.map((x) => x.slice(S.length) + ':' + inh[x].length).join(', '));
-    ok(!(S + 'Mein Rezeptbuch 2026-01-01 12-00 (auto).json' in inh) && !(S + 'Mein Rezeptbuch 2026-01-02 12-00 (auto).json' in inh) && (S + 'Mein Rezeptbuch 2026-01-03 12-00 (auto).json' in inh), 'die zwei ältesten automatischen sind gelöscht');
+    ok(auto.length === 5, 'fünf automatische bleiben', String(auto.length) + ' ' + auto.map((x) => x.slice(S.length) + ':' + inh[x].length).join(', '));
+    ok(!(S + 'Mein Rezeptbuch 2026-01-01 12-00 (auto).json' in inh) && !(S + 'Mein Rezeptbuch 2026-01-07 12-00 (auto).json' in inh) && (S + 'Mein Rezeptbuch 2026-01-08 12-00 (auto).json' in inh), 'die sieben ältesten automatischen sind gelöscht');
     ok(S + 'Mein Rezeptbuch 2025-12-24 18-00.json' in inh, 'die von Hand gespeicherte bleibt, auch wenn sie älter ist');
     ok('Mein Mixarium/Sicherungen/fremd.json' in inh, 'der Ordner der anderen App bleibt unberührt');
     const neuAuto = auto.find((x) => !x.includes('2026-01-')); let a = null; try { a = JSON.parse(inh[neuAuto]); } catch { /* bleibt null */ }
@@ -106,7 +106,7 @@ try {
     console.log('   Sicherung einlesen');
     await einstellungen(p); await p.click('.gruppe[data-g=sichern] [data-a=einlesen]'); await p.waitForSelector('[data-teil=sicherungen]', { timeout: 5000 }).catch(() => {});
     const sl = await p.locator('[data-teil=sicherungen] [data-a=to-lesen]').evaluateAll((l) => l.map((x) => x.dataset.name));
-    ok(sl.length === 12 && sl[0] === hand[0].slice(S.length), 'Sicherungen: alle zwölf, die neueste zuerst', sl[0]);
+    ok(sl.length === 7 && sl[0] === hand[0].slice(S.length), 'Sicherungen: alle sieben, die neueste zuerst', sl[0]);
     ok(!sl.includes('fremd.json'), 'die Sicherungen der anderen App stehen nicht darin');
     const rl = await p.locator('[data-teil=rezepte] [data-a=to-lesen]').count();
     ok(rl === 3, 'einzelne Rezepte getrennt darunter', String(rl));

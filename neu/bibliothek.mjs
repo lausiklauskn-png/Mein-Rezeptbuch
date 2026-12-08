@@ -1,0 +1,186 @@
+// Mein Rezeptbuch · Bibliothek (Klaus 08.12.2026: „aha, das sind meine Rezepte, ich muss nicht lange suchen“).
+// Die Rezeptbücher liegen als JSON im Tresor-Ordner, immer an derselben Stelle: <Tresor>/<App>/Bibliothek/<Buch>.json.
+// In der Navi (Seitenleiste und fliegende Leiste) steht ein aufklappbarer Eintrag „Bibliothek“; darin schmale Knöpfe je Buch.
+//  - Ein Tipp auf ein anderes Buch fragt JEDES Mal: „Wechseln“ (das offene Buch wird in seine Datei gespeichert, dann öffnet das
+//    andere an seiner Stelle) · „Dazunehmen“ (die Rezepte kommen zum offenen Buch, Doppel nur einmal) · „Abbrechen“.
+//  - Das offene Buch wird automatisch in SEINE Datei geschrieben – überschrieben, nie „ (2)“ und nie „(1)“ –, gebündelt im Leerlauf
+//    und beim Verlassen der App. Sicherheitskopien macht der Kern (vor der ersten Änderung nach dem Öffnen, dann höchstens alle 30 min,
+//    die 5 neuesten bleiben).
+//  - Ziehen sortiert um (am Griff sofort, an der Zeile nach langem Drücken); die Folge steht in E.bibFolge (app-eigener Speicher).
+// Wird erst geladen, wenn die Bibliothek aufgeklappt wird oder ein Buch offen ist – nichts davon liegt auf dem Startweg.
+import { fuelle } from '../kern/oberflaeche/sprache.mjs';
+
+/** app: { L, esc, ic, s, E(), t() (Tresor-Ordner des Kerns oder null), m() (Kern-Modul tresorordner), tresor() → Promise<t>, bereit(), stand(),
+ *         klar(wahlAnbieten), waehlen(), satz(), navNeu(), fenster, fensterZu, melde, sichern(ohneBuch), W, text(), leerText(), lies(text),
+ *         ersetzeBuch(eingang), dazu(eingang), tresorAuto(), anzahl() } */
+export function bibliothek(app) {
+  const { L, esc, ic, melde } = app;
+  const E = () => app.E();
+  const $ = (id) => document.getElementById(id);
+  let liste = null, gelesen = false, kette = Promise.resolve(), gezogenZeit = 0;
+  /* Alle Arbeiten an Buch-Dateien laufen nacheinander: ein Wechsel wartet, bis ein Speichern fertig ist. */
+  const reihe = (f) => (kette = kette.then(f, f));
+
+  async function neuLesen() {
+    try { const t = await app.tresor(); liste = t.kann && app.bereit() ? await t.bibliothekListe() : null; }
+    catch { liste = []; }
+    app.navNeu();
+  }
+  const neu = () => { gelesen = false; liste = null; app.navNeu(); };
+  const geordnet = () => app.m().folgeOrdnen(liste || [], E().bibFolge || []);
+
+  /** Der Inhalt unter „Bibliothek“ (aufgeklappt). */
+  function html() {
+    const t = app.t();
+    if (!t) return `<p class="bib-satz">…</p>`;
+    if (!t.kann) return `<p class="bib-satz" data-bib="keiner">${L('In diesem Browser gibt es keinen festen Ordner. In der App und am Computer (Chrome, Edge) liegen hier deine Rezeptbücher.', 'This browser has no fixed folder. In the app and on a computer (Chrome, Edge) your recipe books are here.')}</p>`;
+    const st = app.stand() || {};
+    if (!st.gewaehlt) return `<p class="bib-satz" data-bib="frei">${esc(app.satz())}</p><button class="bib-k" data-a="bib-ordner">${ic('ordner')}<span>${L('Tresor-Ordner wählen', 'Choose vault folder')}</span></button>`;
+    if (st.erlaubnis === 'fragen') return `<button class="bib-k" data-a="bib-bestaetigen">${ic('schild')}<span>${L('Zugriff auf den Tresor-Ordner bestätigen', 'Confirm access to the vault folder')}</span></button>`;
+    if (!gelesen) { gelesen = true; neuLesen(); }
+    const offen = E().buch?.name || '';
+    const b = liste == null ? `<p class="bib-satz">…</p>`
+      : liste.length ? `<div class="bib-liste" role="list" aria-label="${L('Rezeptbücher', 'Recipe books')}">${geordnet().map((x) => `<div class="bib-buch" role="listitem" data-buch="${esc(x.name)}"><span class="bib-griff" aria-hidden="true" title="${L('Ziehen zum Umsortieren', 'Drag to reorder')}"></span><button class="bib-b" data-a="bib-buch" data-buch="${esc(x.name)}"${x.name === offen ? ' aria-current="true"' : ''} title="${esc(x.name)}">${esc(x.name)}</button></div>`).join('')}</div>`
+        : `<p class="bib-satz" data-bib="leer">${L('Noch kein Buch. „＋ Neues Buch“ legt eines an.', 'No book yet. “＋ New book” creates one.')}</p>`;
+    return b + `<div class="bib-fuss"><button class="bib-k" data-a="bib-neu">${ic('plus')}<span>${L('Neues Buch', 'New book')}</span></button><button class="bib-k" data-a="bib-ordner" title="${esc(fuelle(L('Tresor-Ordner „{0}“', 'Vault folder “{0}”'), st.ort || ''))}">${ic('ordner')}<span>${L('Ordner ändern', 'Change folder')}</span></button></div>`;
+  }
+
+  /* ---------- ein Buch antippen: jedes Mal fragen ---------- */
+  function buchTipp(name) {
+    if (Date.now() - gezogenZeit < 400) return;   /* das Loslassen nach dem Ziehen ist kein Tipp */
+    const offen = E().buch?.name || '';
+    if (offen === name) { melde(fuelle(L('„{0}“ ist schon offen', '“{0}” is already open'), name)); return; }
+    app.fenster(`<h2 class="imp-kopf">${ic('bibliothek')}<span>${esc(name)}<small>${L('Bibliothek', 'Library')}</small></span></h2>
+     <p class="ftext" id="bib-frage">${esc(offen
+      ? fuelle(L('Offen ist „{0}“. Wechseln: „{0}“ wird in seine Datei gespeichert, dann öffnet „{1}“ an seiner Stelle. Dazunehmen: die Rezepte aus „{1}“ kommen zu „{0}“ dazu, doppelte nur einmal.', '“{0}” is open. Switch: “{0}” is saved to its file, then “{1}” opens in its place. Add: the recipes from “{1}” are added to “{0}”, duplicates only once.'), offen, name)
+      : fuelle(L('Die Rezepte, die jetzt da sind, gehören zu keinem Buch. Öffnen: „{0}“ tritt an ihre Stelle (vorher kommt ein Stand in den Tresor der App). Dazunehmen: die Rezepte aus „{0}“ kommen dazu, doppelte nur einmal.', 'The recipes here now belong to no book. Open: “{0}” takes their place (a state goes into the app’s vault first). Add: the recipes from “{0}” are added, duplicates only once.'), name))}</p>
+     <div class="reihe"><button class="knopf akz" data-a="bib-wechseln" data-buch="${esc(name)}">${offen ? L('Wechseln', 'Switch') : L('Öffnen', 'Open')}</button><button class="knopf" data-a="bib-dazu" data-buch="${esc(name)}">${L('Dazunehmen', 'Add')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
+  }
+
+  const fehlerText = (f) => String(f?.message || f || '');
+  async function wechseln(name) {
+    app.fensterZu(); if (!(await app.klar(false))) return;
+    return reihe(async () => {
+      const t = app.t(), offen = E().buch?.name || null;
+      if (!offen) await app.tresorAuto();
+      let r, eingang;
+      try { r = await app.W.mit(L('Buch wird geöffnet …', 'Opening the book …'), () => t.buchWechseln(offen, offen ? app.text() : '', E().buch, name)); eingang = app.lies(r.text); }
+      catch (f) { melde(fuelle(L('Das Buch ließ sich nicht öffnen: {0}', 'The book could not be opened: {0}'), fehlerText(f))); return; }
+      E().buch = r.merker;   /* VOR dem Ersetzen: was danach gespeichert wird, gehört zum neuen Buch */
+      app.ersetzeBuch(eingang);
+      E().buch = { ...E().buch, pruef: await app.m().inhaltPruef(app.text()) };
+      app.sichern(true); app.navNeu();
+      melde(fuelle(L('Buch „{0}“ · {1} Rezepte', 'Book “{0}” · {1} recipes'), r.merker.name, app.anzahl()));
+    });
+  }
+  async function dazu(name) {
+    app.fensterZu(); if (!(await app.klar(false))) return;
+    let eingang;
+    try { eingang = app.lies(await app.W.mit(L('Buch wird gelesen …', 'Reading the book …'), () => app.t().buchLies(name))); }
+    catch (f) { melde(fuelle(L('Das Buch ließ sich nicht lesen: {0}', 'The book could not be read: {0}'), fehlerText(f))); return; }
+    app.dazu(eingang);   /* der Zusammenführen-Weg der App: Doppel-Erkennung, „Rückgängig“; gespeichert wird ins offene Buch */
+  }
+
+  /* ---------- neues Buch ---------- */
+  function neuFenster(vorschlag = '') {
+    const n = app.anzahl();
+    app.fenster(`<h2 class="imp-kopf">${ic('bibliothek')}<span>${L('Neues Buch', 'New book')}<small>${L('Bibliothek', 'Library')}</small></span></h2>
+     <label class="feld">${L('Name', 'Name')}<input id="bib-name" maxlength="80" value="${esc(vorschlag)}" placeholder="${L('zum Beispiel: Torten & Backwaren', 'for example: Cakes & baking')}"></label>
+     <div class="liste" style="margin-top:8px"><label class="zeile"><input type="radio" name="bib-inhalt" value="jetzt" checked><span>${L('mit den Rezepten, die jetzt da sind', 'with the recipes that are here now')}<small>${esc(n === 1 ? L('1 Rezept', '1 recipe') : fuelle(L('{0} Rezepte', '{0} recipes'), n))}</small></span></label>
+     <label class="zeile"><input type="radio" name="bib-inhalt" value="leer"><span>${L('leer', 'empty')}<small>${L('das offene Buch wird vorher gespeichert', 'the open book is saved first')}</small></span></label></div>
+     <div class="reihe" style="margin-top:12px"><button class="knopf akz" data-a="bib-neu-los">${L('Anlegen', 'Create')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
+    setTimeout(() => $('bib-name')?.focus(), 30);
+  }
+  async function neuLos() {
+    const name = ($('bib-name')?.value || '').trim(), leer = document.querySelector('input[name="bib-inhalt"]:checked')?.value === 'leer';
+    if (!name) { melde(L('Bitte einen Namen eingeben.', 'Please enter a name.')); return; }
+    app.fensterZu(); if (!(await app.klar())) return;
+    return reihe(async () => {
+      const t = app.t(), offen = E().buch;
+      try {
+        if (offen) { const r0 = await t.buchSpeichern(offen.name, app.text(), offen); E().buch = r0.merker; }
+        else await app.tresorAuto();
+        const r = await t.buchNeu(name, leer ? app.leerText() : app.text());
+        if (r.art === 'da') {
+          app.fenster(`<h2>${esc(fuelle(L('„{0}“ gibt es schon', '“{0}” already exists'), r.name))}</h2><p class="ftext" id="bib-da">${L('Ein Buch mit diesem Namen liegt schon in der Bibliothek. Es wird nicht überschrieben.', 'A book with this name is already in the library. It is not overwritten.')}</p>
+           <div class="reihe"><button class="knopf akz" data-a="bib-buch" data-buch="${esc(r.name)}">${L('Dieses Buch öffnen …', 'Open this book …')}</button><button class="knopf" data-a="bib-neu" data-vorschlag="${esc(name)}">${L('Anderer Name', 'Other name')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
+          return;
+        }
+        E().buch = r.merker;
+        if (leer) app.ersetzeBuch(app.lies(app.leerText()));
+        E().buch = { ...E().buch, pruef: await app.m().inhaltPruef(app.text()) };
+        app.sichern(true); neu();
+        melde(fuelle(L('Neues Buch „{0}“ angelegt und geöffnet', 'New book “{0}” created and opened'), r.name));
+      } catch (f) { melde(fuelle(L('Das Buch ließ sich nicht anlegen: {0}', 'The book could not be created: {0}'), fehlerText(f))); }
+    });
+  }
+
+  /* ---------- das offene Buch speichern (Leerlauf, Verlassen der App) ---------- */
+  let gemeldet = false;
+  function speichern() {
+    return reihe(async () => {
+      const b = E().buch; if (!b) return;
+      const t = await app.tresor(); if (!t.kann) return;
+      if (!app.bereit()) return;   /* Browser nach einem Neustart: erst nach einem Tipp „Zugriff bestätigen“ */
+      try {
+        const r = await t.buchSpeichern(b.name, app.text(), b);
+        if (r.art === 'geschrieben' && E().buch?.name === b.name) { E().buch = r.merker; app.sichern(true); }
+        gemeldet = false;
+      } catch (f) { if (!gemeldet) { gemeldet = true; melde(fuelle(L('Das Buch „{0}“ ließ sich nicht speichern: {1}', 'The book “{0}” could not be saved: {1}'), b.name, fehlerText(f))); } }
+    });
+  }
+
+  /* „Erste Schritte → Tresor-Ordner wählen und wiederherstellen“: liegt ein Buch in der Bibliothek, wird es angeboten. Zurück true, wenn ja. */
+  async function angebot() {
+    const t = app.t(); let l = []; try { l = await t.bibliothekListe(); } catch { l = []; }
+    if (!l.length) return false;
+    liste = l; gelesen = true; app.s.bibAuf = true; app.navNeu();
+    const g = geordnet();
+    app.fenster(`<h2 class="imp-kopf">${ic('bibliothek')}<span>${L('Bibliothek', 'Library')}<small>${esc(t.ordner.bibliothek)}</small></span></h2><p class="ftext">${L('Welches Buch soll offen sein?', 'Which book should be open?')}</p>
+     <div class="liste" id="bib-angebot">${g.map((x) => `<button class="zeile" data-a="bib-buch" data-buch="${esc(x.name)}">${ic('buch')}<span>${esc(x.name)}<small>${esc(app.groesse(x.groesse))}</small></span>${ic('rechts', 'pf')}</button>`).join('')}</div>
+     <div class="reihe" style="margin-top:12px"><button class="knopf" data-a="to-liste">${L('Lieber eine Sicherung einlesen …', 'Rather read a backup …')}</button><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
+    return true;
+  }
+
+  /* ---------- Ziehen zum Umsortieren: am Griff sofort (Maus und Finger), an der Zeile nach langem Drücken ---------- */
+  let zug = null;
+  const zeileUnter = (x, y) => document.elementFromPoint(x, y)?.closest?.('.bib-buch');
+  const markenWeg = () => document.querySelectorAll('.bib-buch.davor, .bib-buch.dahinter, .bib-buch.zieht').forEach((el) => el.classList.remove('davor', 'dahinter', 'zieht'));
+  const losZiehen = () => { if (!zug || zug.an) return; zug.an = true; zug.el.classList.add('zieht'); try { navigator.vibrate?.(15); } catch { /* ohne */ } };
+  document.addEventListener('pointerdown', (ev) => {
+    const el = ev.target.closest?.('.bib-buch'); if (!el || ev.button > 0) return;
+    const griff = !!ev.target.closest('.bib-griff');
+    zug = { el, von: el.dataset.buch, x: ev.clientX, y: ev.clientY, an: false, uhr: griff ? 0 : setTimeout(losZiehen, 450) };
+    if (griff) { losZiehen(); ev.preventDefault(); try { ev.target.setPointerCapture(ev.pointerId); } catch { /* geht auch ohne */ } }
+  });
+  document.addEventListener('pointermove', (ev) => {
+    if (!zug) return;
+    if (!zug.an) { if (Math.hypot(ev.clientX - zug.x, ev.clientY - zug.y) > 10) { clearTimeout(zug.uhr); zug = null; } return; }
+    ev.preventDefault();
+    document.querySelectorAll('.bib-buch.davor, .bib-buch.dahinter').forEach((el) => el.classList.remove('davor', 'dahinter'));
+    const z = zeileUnter(ev.clientX, ev.clientY); if (!z || z === zug.el) return;
+    const r = z.getBoundingClientRect(); z.classList.add(ev.clientY > r.top + r.height / 2 ? 'dahinter' : 'davor');
+  }, { passive: false });
+  const loslassen = (ev) => {
+    if (!zug) return; const z0 = zug; zug = null; clearTimeout(z0.uhr); if (!z0.an) return;
+    gezogenZeit = Date.now();
+    const z = ev && ev.type !== 'pointercancel' ? zeileUnter(ev.clientX, ev.clientY) : null; markenWeg();
+    if (!z || z.dataset.buch === z0.von) return;
+    const r = z.getBoundingClientRect(), nach = ev.clientY > r.top + r.height / 2;
+    E().bibFolge = app.m().folgeVerschieben(geordnet().map((x) => x.name), z0.von, z.dataset.buch, nach);   /* die ganze Folge, nicht nur ein Stück */
+    app.sichern(true); app.navNeu();
+  };
+  document.addEventListener('pointerup', loslassen); document.addEventListener('pointercancel', loslassen);
+  document.addEventListener('contextmenu', (ev) => { if (ev.target.closest?.('.bib-buch')) ev.preventDefault(); });
+
+  const A = {
+    'bib-buch': (e) => buchTipp(e.dataset.buch),
+    'bib-wechseln': (e) => wechseln(e.dataset.buch),
+    'bib-dazu': (e) => dazu(e.dataset.buch),
+    'bib-neu': (e) => neuFenster(e?.dataset?.vorschlag || ''),
+    'bib-neu-los': () => neuLos(),
+    'bib-ordner': async () => { if (await app.waehlen()) neu(); },
+    'bib-bestaetigen': async () => { await app.klar(false); neu(); },
+  };
+  return { html, A, speichern, angebot, neu };
+}

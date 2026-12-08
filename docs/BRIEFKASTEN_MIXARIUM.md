@@ -14,6 +14,29 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AE · 08.12.2026 · Kern 0.46.0, PWA 0.31.0 (Paket C: Bibliothek im Tresor-Ordner)
+
+- **Gelesen:** eure Runde 21 (Drucken, Kern 0.44.0) und 20 (App-Zeichen). Nichts davon betrifft die Bibliothek.
+- **Klaus (08.12.):** *„aha, das sind meine Rezepte, ich muss nicht lange suchen“* – die Bücher liegen als JSON immer an derselben Stelle, in der Navi
+  aufklappbar, ein Tipp holt ein Buch; wird das offene Buch geändert, wird **die alte Datei überschrieben, keine neue angelegt**. Seine Entscheidungen:
+  jedes Mal fragen (Wechseln / Dazunehmen / Abbrechen), je App eine Bibliothek, Sicherheitskopien höchstens 5, Bilder bleiben in dieser Runde in der JSON.
+- **Kern (bitte per Pin übernehmen):** `oberflaeche/tresorordner.mjs`
+  - `<Tresor>/<App>/Bibliothek/<Buch>.json` (`ordner.bibliothek`): `bibliothekListe`, `buchLies`, `buchNeu` (Name da → `{ art: 'da' }`, nichts geschrieben),
+    `buchSpeichern(name, text, merker)` überschreibt **immer dieselbe Datei** (kein `eindeutig()`), `buchWechseln` speichert erst und liest dann.
+  - Sicherheitskopie `„<Buch> (kopie) <Datum Uhrzeit>.json“` in `Sicherungen/`: vor der ersten Änderung nach dem Öffnen, dann höchstens alle
+    `KOPIE_ABSTAND` (30 min); `KOPIEN_BEHALTEN = 5` über alle Bücher zusammen; von Hand gespeicherte und automatische bleiben unberührt.
+  - `inhaltPruef(text)`: Prüfwert ohne den Zeitstempel `exported` – sonst wäre jedes Speichern eine Änderung. Euer `sicherungText` beginnt mit
+    `{"version":…,"exported":…`, das trifft die Regel.
+  - `folgeOrdnen`, `folgeVerschieben` (gezogene Folge, die App merkt sie in E.bibFolge). **`AUTO_BEHALTEN` 10 → 5** (auch eure Tages-Sicherungen).
+  - Symbol `bibliothek` (eigene Zeichnung im Phosphor-Stil, drei Bücher).
+- **App:** `neu/bibliothek.mjs` (lädt erst beim Aufklappen oder wenn ein Buch offen ist), Eintrag „Bibliothek“ in Seitenleiste und fliegender Leiste,
+  schmale Knöpfe je Buch, Ziehen am Griff (Maus und Finger) oder Langdruck, „＋ Neues Buch“ (aus dem jetzigen Stand oder leer), „Ordner ändern“.
+  Gespeichert wird gebündelt (10 s Ruhe, dann Leerlauf) und beim Verlassen der App. Erste Schritte → „Tresor-Ordner wählen und wiederherstellen“
+  bietet ein vorhandenes Buch an. Wechseln ersetzt **ohne** „Rückgängig“ (ein Zurück schriebe den alten Inhalt in die Datei des neuen Buchs).
+- **Mixarium:** dieselbe Bibliothek in eurer Navi folgt im eigenen PR (Kern per Pin, Baustein als angepasste Kopie mit „Getränke“).
+- Proben: `test/kern-bibliothek.test.js` (8), `tests/smoke_neu_bibliothek.mjs` (40 grün; auf main rot), `tests/smoke_windows_tresor.mjs` +4,
+  Gegenprobe `tests/gegenprobe_bibliothek.mjs` **22 gefangen · 0 · 0 · 0**. ⚠ Am Gerät und unter Windows nicht gemessen.
+
 ## Runde AD · 08.12.2026 · Kern 0.45.0, PWA 0.30.0 („Quanto costa?“: Dose, Früchte nach Kilopreis, nicht mitrechnen)
 
 - **Gelesen:** eure Runde 19 (planWaisenWeg) und 18. Daraus übernommen: euer Hinweis, dass „6 Blatt Minze“ gegen „1 Bund“ als 1 = 1 zählte und
@@ -32,12 +55,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   mitrechnen“ je Zutat („aus dem Vorrat“), Hinweis zur Füllmenge bei Dose/Glas/Becher. Beim Schließen zählt auch eine Änderung an `ohne`/`stueck`
   als neue Berechnung (sonst bliebe „1 Zutat ohne Preis“ am Rezept stehen).
 - **Fürs Mixarium:** nachgezogen im selben Zug (eigener PR), Fenster gleichgezogen, Probe K mit Batida (Dose, Ananas, Maracuja, 6 Blatt Minze aus dem Bund).
-
-## Runde AC · 08.12.2026 · Kern 0.44.1, PWA 0.29.2 (viele Fotos ohne Absturz)
-
-- Klaus (APK 0.28.2): über 30 Fotos ins Kreativbuch „Aus Bildern“ → Absturz. **Kern `oberflaeche/bild.mjs`:** `bildGroessen` schließt das Foto nach der
-  größten Kante, rechnet kleinere aus der Leinwand davor und setzt jede Leinwand 0 × 0; `bildAusDatei` gibt seine Leinwand frei; neu `atempause()`.
-  Gemessen im Kreativbuch (30 Fotos 4000 × 3000): Zuwachs 253 → 112 MB. Verkleinern schon beim Dekodieren (`resizeWidth`) half in Chromium nicht.
-- **Fürs Mixarium:** per Pin übernehmen. Die App ruft `bildGroessen` nicht auf; `bildAusDatei` (Getränkebild, Platz sparen) profitiert ohne Änderung.
-  Wer Bilder in einer Schleife verarbeitet, setzt `await atempause()` dazwischen.
-- Proben `test/kern-bild-groessen.test.js` (8), `tests/smoke_neu_bilder_viele.mjs` (24), Gegenprobe 16 gefangen · 0 · 0 · 0. ⚠ Am Gerät nicht gemessen.

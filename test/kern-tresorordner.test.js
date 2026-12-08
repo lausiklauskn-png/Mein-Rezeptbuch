@@ -42,13 +42,14 @@ test('Sicherungsname trägt App, Datum, Uhrzeit; automatische sind erkennbar', (
   assert.ok(!istAuto('Mein Rezeptbuch 2026-12-07 09-05.json') && !istAuto('auto.json'));
 });
 
-test('Aufräumen: nur automatische, die zehn neuesten bleiben, von Hand gespeicherte nie', () => {
+/* Klaus 08.12.2026 (Bibliothek): fünf statt zehn – eine Sicherung ist mit Bildern ~50 MB. Benannt ersetzt. */
+test('Aufräumen: nur automatische, die fünf neuesten bleiben, von Hand gespeicherte nie', () => {
   const l = [];
   for (let i = 0; i < 14; i++) l.push({ name: `A ${i} (auto).json`, datum: i });
   for (let i = 0; i < 5; i++) l.push({ name: `H ${i}.json`, datum: -i });
   const weg = wegZuRaeumen(l);
-  assert.equal(AUTO_BEHALTEN, 10);
-  assert.deepEqual(weg.sort(), ['A 0 (auto).json', 'A 1 (auto).json', 'A 2 (auto).json', 'A 3 (auto).json']);
+  assert.equal(AUTO_BEHALTEN, 5);
+  assert.deepEqual(weg.sort(), ['A 0 (auto).json', 'A 1 (auto).json', 'A 2 (auto).json', 'A 3 (auto).json', 'A 4 (auto).json', 'A 5 (auto).json', 'A 6 (auto).json', 'A 7 (auto).json', 'A 8 (auto).json']);
   assert.ok(!weg.some((n) => n.startsWith('H')));
 });
 
@@ -67,7 +68,7 @@ test('Prüfwert: gleich bei gleichem Text, anders bei anderem', async () => {
 
 test('Komplett-Sicherung von Hand landet in <App>/Sicherungen, zweimal in derselben Minute → Zusatz', async () => {
   const n = gestellt(), t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n }), d = new Date(2026, 11, 7, 14, 30);
-  assert.deepEqual(t.ordner, { app: 'Mein Rezeptbuch', sicherungen: 'Mein Rezeptbuch/Sicherungen', rezepte: 'Mein Rezeptbuch/Rezepte' });
+  assert.deepEqual(t.ordner, { app: 'Mein Rezeptbuch', sicherungen: 'Mein Rezeptbuch/Sicherungen', rezepte: 'Mein Rezeptbuch/Rezepte', bibliothek: 'Mein Rezeptbuch/Bibliothek' });
   assert.equal((await t.sicherungSpeichern('{"a":1}', d)).name, 'Mein Rezeptbuch 2026-12-07 14-30.json');
   assert.equal((await t.sicherungSpeichern('{"a":2}', d)).name, 'Mein Rezeptbuch 2026-12-07 14-30 (2).json');
   assert.equal(n.dateien.get('Mein Rezeptbuch/Sicherungen/Mein Rezeptbuch 2026-12-07 14-30.json').text, '{"a":1}');
@@ -75,7 +76,7 @@ test('Komplett-Sicherung von Hand landet in <App>/Sicherungen, zweimal in dersel
   await assert.rejects(t.lies('sicherungen', '../x.json'));
 });
 
-test('Automatisch: einmal am Tag, nur nach Änderung, zehn bleiben, von Hand gespeicherte bleiben', async () => {
+test('Automatisch: einmal am Tag, nur nach Änderung, fünf bleiben, von Hand gespeicherte bleiben', async () => {
   const n = gestellt(), t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n });
   await t.sicherungSpeichern('hand', new Date(2026, 0, 1, 8));
   let merker = null;
@@ -86,10 +87,10 @@ test('Automatisch: einmal am Tag, nur nach Änderung, zehn bleiben, von Hand ges
   }
   assert.equal((await t.autoSichern('stand 13', merker, new Date(2026, 0, 14, 12))).art, 'nicht-faellig', 'ohne Änderung');
   const l = await t.liste();
-  assert.equal(l.sicherungen.filter((x) => x.auto).length, 10);
+  assert.equal(l.sicherungen.filter((x) => x.auto).length, 5);
   assert.ok(l.sicherungen.some((x) => !x.auto), 'die von Hand gespeicherte bleibt');
   assert.equal(l.sicherungen[0].name, 'Mein Rezeptbuch 2026-01-13 12-00 (auto).json', 'neueste zuerst');
-  assert.ok(!l.sicherungen.some((x) => x.name.includes('2026-01-03')), 'die älteste automatische ist weg');
+  assert.ok(!l.sicherungen.some((x) => x.name.includes('2026-01-08')), 'die älteren automatischen sind weg');
 });
 
 test('Ohne Ordner oder ohne bestätigten Zugriff wird nichts geschrieben', async () => {
