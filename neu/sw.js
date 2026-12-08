@@ -93,6 +93,7 @@ const VORRAT = [
  "./kreativbuch.mjs",
  "./notizbuch.mjs",
  "./kosten.mjs",
+ "./bibliothek.mjs",
  "../kern/modell/kosten.mjs",
  "../kern/import/bon.mjs",
  "./handbuch.mjs",

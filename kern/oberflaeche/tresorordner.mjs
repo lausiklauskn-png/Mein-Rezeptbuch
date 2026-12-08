@@ -5,6 +5,11 @@
 //                                       „… (auto).json“: automatisch, höchstens einmal am Tag, nur wenn sich etwas geändert hat;
 //                                       die letzten AUTO_BEHALTEN bleiben, ältere automatische werden gelöscht – von Hand gespeicherte NIE.
 //   <Tresor>/<App-Titel>/Rezepte/       je Rezept eine Datei unter seinem Namen (Sicherungsformat mit einem Rezept)
+//   <Tresor>/<App-Titel>/Bibliothek/    die Rezeptbücher (Klaus 08.12.2026, „aha, das sind meine Rezepte, ich muss nicht lange suchen“):
+//                                       je Buch EINE Datei „<Buch>.json“ (Komplett-Sicherung ohne KI-Schlüssel). Das offene Buch wird in
+//                                       seine Datei ÜBERSCHRIEBEN – nie „ (2)“, nie „(1)“. Vor der ersten Änderung nach dem Öffnen und danach
+//                                       höchstens alle KOPIE_ABSTAND kommt der alte Inhalt als „<Buch> (kopie) <Datum Uhrzeit>.json“ nach
+//                                       Sicherungen/; von diesen Kopien bleiben die KOPIEN_BEHALTEN neuesten (über alle Bücher zusammen).
 // App-neutral: Titel und Name des Rezepte-Ordners kommen von der App (Mein Rezeptbuch, Muttis Rezeptbuch, Mein Mixarium).
 // Der In-App-Tresor (kern/speicher/tresor.mjs) bleibt davon unberührt.
 //
@@ -28,7 +33,11 @@
 export const SICHERUNGEN = 'Sicherungen';
 export const BONS = 'Bons', BONS_ERLEDIGT = 'Bons/erledigt', BON_ENDUNGEN = ['pdf', 'txt'];
 const istBonDatei = (n) => /\.(pdf|txt)$/i.test(String(n || ''));
-export const AUTO_BEHALTEN = 10;
+/* Klaus 08.12.2026: eine Sicherung ist mit Bildern ~50 MB; zehn wären 500 MB. Bis Kern 0.44 standen hier 10 – ersetzt, nicht still getauscht. */
+export const AUTO_BEHALTEN = 5;
+export const BIBLIOTHEK = 'Bibliothek';
+export const KOPIEN_BEHALTEN = 5;
+export const KOPIE_ABSTAND = 30 * 60 * 1000;   /* höchstens alle 30 min Arbeit eine Sicherheitskopie des offenen Buchs */
 export const SATZ = {
   de: 'Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.',
   en: 'Create a folder “Tresor” and choose it. All apps choose the same one.',
@@ -58,6 +67,37 @@ export function sicherungsName(titel, jetzt = new Date(), auto = false) {
   const d = `${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())} ${zwei(jetzt.getHours())}-${zwei(jetzt.getMinutes())}`;
   return `${dateiName(titel, 'Sicherung')} ${d}${auto ? ' (auto)' : ''}`;
 }
+/** Name einer Sicherheitskopie des Buchs: „Torten & Backwaren (kopie) 2026-12-08 10-15“. */
+export function kopieName(buch, jetzt = new Date()) {
+  return `${dateiName(buch, 'Buch')} (kopie) ${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())} ${zwei(jetzt.getHours())}-${zwei(jetzt.getMinutes())}`;
+}
+export const istKopie = (name) => / \(kopie\) \d{4}-\d\d-\d\d \d\d-\d\d(?: \(\d+\))?\.json$/i.test(String(name));
+/** Die Datei eines Buchs: sein Name, bereinigt, mit .json. Derselbe Name ergibt IMMER dieselbe Datei (kein „ (2)“). */
+export const buchDatei = (name) => dateiName(name, 'Buch') + '.json';
+/** Welche Sicherheitskopien weg dürfen: alle außer den `behalten` neuesten. Automatische und von Hand gespeicherte stehen nie darin. */
+export function kopienWeg(liste, behalten = KOPIEN_BEHALTEN) {
+  return neuesteZuerst(liste.filter((x) => istKopie(x.name))).slice(behalten).map((x) => x.name);
+}
+/** Ist eine Sicherheitskopie fällig? Noch keine seit dem Öffnen (merker.kopie leer), oder die letzte ist KOPIE_ABSTAND alt. */
+export function kopieFaellig(merker, jetzt = new Date()) {
+  const k = Number(merker?.kopie) || 0;
+  return !k || jetzt.getTime() - k >= KOPIE_ABSTAND;
+}
+/** Die Bücher in der Folge, die der Mensch gezogen hat; Bücher, die (noch) nicht in der Folge stehen, behalten ihren Platz nach Namen dahinter. */
+export function folgeOrdnen(buecher, folge = []) {
+  const pos = new Map((Array.isArray(folge) ? folge : []).map((n, i) => [String(n).toLowerCase(), i]));
+  return [...buecher].sort((a, b) => {
+    const pa = pos.get(String(a.name).toLowerCase()), pb = pos.get(String(b.name).toLowerCase());
+    if (pa != null && pb != null) return pa - pb; if (pa != null) return -1; if (pb != null) return 1;
+    return String(a.name).localeCompare(String(b.name), 'de');
+  });
+}
+/** Ein Buch in der Folge verschieben: `von` vor (nach=false) oder hinter (nach=true) `zu`. Zurück die VOLLSTÄNDIGE neue Folge (alle Namen). */
+export function folgeVerschieben(namen, von, zu, nach = false) {
+  const l = namen.filter((n) => n !== von); if (von === zu || !namen.includes(von)) return [...namen];
+  const i = l.indexOf(zu); if (i < 0) return [...namen];
+  l.splice(nach ? i + 1 : i, 0, von); return l;
+}
 export const istAuto = (name) => / \(auto\)(?: \(\d+\))?\.json$/i.test(String(name));
 const tagVon = (jetzt) => `${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())}`;
 
@@ -82,18 +122,22 @@ export async function pruefwert(text) {
   catch { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'fnv' + h.toString(16) + ':' + s.length; }
 }
 
+/** Prüfwert des INHALTS einer Sicherung: der Zeitstempel „exported“ oben (schreibe() setzt ihn bei jedem Aufruf neu) zählt nicht mit –
+ *  sonst wäre jedes Speichern eine Änderung, und das offene Buch würde ohne Grund geschrieben und kopiert. */
+export const inhaltPruef = (text) => pruefwert(String(text).replace(/^(\{"version":[^,{}]*,)"exported":"[^"]*",/, '$1'));
+
 /**
  * Der Tresor-Ordner einer App.
  * @param {{ titel: string, rezepte?: string, nativ: object|null }} o  titel = Unterordner der App („Mein Rezeptbuch“), rezepte = Name des
  *        Ordners für einzelne Rezepte (Vorgabe „Rezepte“; das Mixarium kann „Getränke“ nehmen).
  */
 export function tresorOrdner({ titel, rezepte = 'Rezepte', nativ }) {
-  const app = dateiName(titel, 'App'), ordS = `${app}/${SICHERUNGEN}`, ordR = `${app}/${dateiName(rezepte, 'Rezepte')}`;
+  const app = dateiName(titel, 'App'), ordS = `${app}/${SICHERUNGEN}`, ordR = `${app}/${dateiName(rezepte, 'Rezepte')}`, ordB = `${app}/${BIBLIOTHEK}`;
   const nur = (l) => (Array.isArray(l) ? l : []).filter((x) => x && /\.json$/i.test(String(x.name || '')));
   const t = {
     art: nativ?.art || '',
     kann: !!nativ,
-    ordner: { app, sicherungen: ordS, rezepte: ordR },
+    ordner: { app, sicherungen: ordS, rezepte: ordR, bibliothek: ordB },
     /** { gewaehlt, ort, erlaubnis } – ohne Tür { gewaehlt:false } */
     async stand() { if (!nativ) return { gewaehlt: false, ort: '', erlaubnis: '' }; try { const s = await nativ.stand(); return { gewaehlt: !!s?.gewaehlt, ort: String(s?.ort || ''), erlaubnis: s?.erlaubnis === 'fragen' ? 'fragen' : s?.gewaehlt ? 'ja' : '' }; } catch { return { gewaehlt: false, ort: '', erlaubnis: '' }; } },
     /** Ordner wählen: { ort } oder null (abgebrochen). */
@@ -103,7 +147,7 @@ export function tresorOrdner({ titel, rezepte = 'Rezepte', nativ }) {
     /** Was im Tresor dieser App liegt, neueste zuerst: { sicherungen:[{name, datum, groesse, auto}], rezepte:[…] } */
     async liste() {
       const [s, r] = await Promise.all([nativ.liste(ordS).catch(() => []), nativ.liste(ordR).catch(() => [])]);
-      const form = (x) => ({ name: String(x.name), datum: Number(x.datum) || 0, groesse: Number(x.groesse) || 0, auto: istAuto(x.name) });
+      const form = (x) => ({ name: String(x.name), datum: Number(x.datum) || 0, groesse: Number(x.groesse) || 0, auto: istAuto(x.name), kopie: istKopie(x.name) });
       return { sicherungen: neuesteZuerst(nur(s).map(form)), rezepte: neuesteZuerst(nur(r).map(form)) };
     },
     /** Eine Datei aus dem Tresor lesen. art: 'sicherungen' | 'rezepte'. */
@@ -147,6 +191,48 @@ export function tresorOrdner({ titel, rezepte = 'Rezepte', nativ }) {
       const da = (await nativ.liste(BONS_ERLEDIGT, BON_ENDUNGEN).catch(() => [])).map((x) => x.name), i = name.lastIndexOf('.'), neu = eindeutig(name.slice(0, i), da, name.slice(i));
       if (!(await nativ.verschiebe(`${BONS}/${name}`, `${BONS_ERLEDIGT}/${neu}`))) throw new Error('Der Bon ließ sich nicht verschieben.');
       return { name: neu };
+    },
+    /* ---------- Bibliothek (Klaus 08.12.2026) ---------- */
+    /** Die Bücher: [{ name, datei, datum, groesse }], nach Namen. Die Folge des Menschen legt folgeOrdnen() darüber. */
+    async bibliothekListe() {
+      const l = nur(await nativ.liste(ordB).catch(() => []));
+      return l.map((x) => ({ name: String(x.name).replace(/\.json$/i, ''), datei: String(x.name), datum: Number(x.datum) || 0, groesse: Number(x.groesse) || 0 }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    },
+    /** Ein Buch lesen (Text). Wirft, wenn es nicht mehr da ist. */
+    async buchLies(name) { const x = await nativ.lies(`${ordB}/${buchDatei(name)}`); if (x == null) throw new Error('Das Buch ist nicht mehr da.'); return x; },
+    /** Ein neues Buch anlegen. Gibt es den Namen schon (Groß/Klein egal), wird NICHTS geschrieben: { art: 'da', name } – die App fragt. */
+    async buchNeu(name, text) {
+      const datei = buchDatei(name), da = nur(await nativ.liste(ordB).catch(() => [])).some((x) => String(x.name).toLowerCase() === datei.toLowerCase());
+      if (da) return { art: 'da', name: datei.slice(0, -5) };
+      await nativ.schreibe(`${ordB}/${datei}`, text); return { art: 'angelegt', name: datei.slice(0, -5), merker: { name: datei.slice(0, -5), kopie: 0, pruef: await inhaltPruef(text) } };
+    },
+    /** Das offene Buch speichern: ÜBERSCHREIBT seine Datei. Vorher, wenn fällig, der alte Inhalt als Sicherheitskopie (die 5 neuesten bleiben).
+     *  merker = { name, kopie (Zeit der letzten Kopie seit dem Öffnen, 0 = noch keine), pruef }. Zurück { art: 'geschrieben'|'unveraendert',
+     *  merker, kopie (Name oder null), geloescht }. Den merker danach bei der App speichern. */
+    async buchSpeichern(name, text, merker, jetzt = new Date()) {
+      const datei = buchDatei(name), b = datei.slice(0, -5), m = merker && merker.name === b ? merker : { name: b, kopie: 0, pruef: '' };
+      const pruef = await inhaltPruef(text);
+      if (m.pruef === pruef) return { art: 'unveraendert', merker: m, kopie: null, geloescht: [] };
+      let kopie = null, kopieZeit = m.kopie || 0; const geloescht = [];
+      if (kopieFaellig(m, jetzt)) {
+        const alt = await nativ.lies(`${ordB}/${datei}`).catch(() => null);
+        if (alt != null && alt.length && alt !== text) {
+          const da = nur(await nativ.liste(ordS).catch(() => [])); kopie = eindeutig(kopieName(b, jetzt), da.map((x) => x.name));
+          await nativ.schreibe(`${ordS}/${kopie}`, alt);
+          for (const n of kopienWeg([...da, { name: kopie, datum: jetzt.getTime() + 1 }])) { try { if (await nativ.loesche(`${ordS}/${n}`)) geloescht.push(n); } catch { /* nächstes Mal */ } }
+        }
+        kopieZeit = jetzt.getTime();
+      }
+      await nativ.schreibe(`${ordB}/${datei}`, text);
+      return { art: 'geschrieben', merker: { name: b, kopie: kopieZeit, pruef }, kopie, geloescht };
+    },
+    /** Zu einem anderen Buch wechseln: ERST das offene Buch speichern (wenn eines offen ist), DANN das andere lesen.
+     *  Zurück { text, merker (für das neue Buch, frisch geöffnet), gespeichert (Ergebnis von buchSpeichern oder null) }. */
+    async buchWechseln(offen, textOffen, merkerOffen, ziel, jetzt = new Date()) {
+      const gespeichert = offen ? await t.buchSpeichern(offen, textOffen, merkerOffen, jetzt) : null;
+      const text = await t.buchLies(ziel);
+      return { text, merker: { name: buchDatei(ziel).slice(0, -5), kopie: 0, pruef: await inhaltPruef(text) }, gespeichert };
     },
     /** Einzelne Rezepte: dateien = [{ name (Rezeptname), text }]. Je Rezept eine Datei, Doppelte bekommen „ (2)“. Zurück { namen }. */
     async rezepteSpeichern(dateien) {

@@ -90,7 +90,7 @@ function verwaisteWeg() { const da = new Set(Z.rezepte.map((r) => r.uid)), vor =
 
 /* ---------- Speichern ---------- */
 let schreibUhr = null;
-function sichern() { if (Z.rezepte.some((r) => r && 'zine' in r)) ZI.nachziehen(); /* alte Food-Zine-Seiten am Rezept (bis 0.15, auch aus einer Sicherung) → Sammlung */ clearTimeout(schreibUhr); schreibUhr = setTimeout(() => lager.schreibe({ fassung: 1, zustand: Z, einstellungen: E }).catch(() => melde(L('Speichern ist fehlgeschlagen. Bitte eine Sicherung als Datei anlegen.', 'Saving failed. Please make a backup file.'))), 150); }
+function sichern(ohneBuch) { if (E.buch && ohneBuch !== true) bibPlanen(); /* Bibliothek: das offene Buch wird gebündelt in seine Datei geschrieben */ if (Z.rezepte.some((r) => r && 'zine' in r)) ZI.nachziehen(); /* alte Food-Zine-Seiten am Rezept (bis 0.15, auch aus einer Sicherung) → Sammlung */ clearTimeout(schreibUhr); schreibUhr = setTimeout(() => lager.schreibe({ fassung: 1, zustand: Z, einstellungen: E }).catch(() => melde(L('Speichern ist fehlgeschlagen. Bitte eine Sicherung als Datei anlegen.', 'Saving failed. Please make a backup file.'))), 150); }
 const rezept = (uid) => Z.rezepte.find((r) => r.uid === uid);
 /* Klaus 25.11.: „Übersetzt: Italiano“, aber es stand weiter Deutsch da – gezeigt wurde nur die Fassung in der Sprache der Oberfläche.
    Seitdem gilt je Rezept eine Lesesprache: nach dem Übersetzen die neue Fassung, umschaltbar an den Sprach-Chips im Kopf. */
@@ -114,6 +114,36 @@ function kostenUi() {
   }));
 }
 const euro = (v) => new Intl.NumberFormat(geb(), { style: 'currency', currency: 'EUR' }).format(v);
+/* ---------- Bibliothek (Klaus 08.12.2026): die Rezeptbücher als JSON im Tresor-Ordner, <Tresor>/<App>/Bibliothek/<Buch>.json, aufklappbar in
+   der Navi. Fenster und Ziehen in neu/bibliothek.mjs, Dateiarbeit im Kern (oberflaeche/tresorordner.mjs). Beides lädt erst, wenn die
+   Bibliothek aufgeklappt wird oder ein Buch offen ist (E.buch): der Start bleibt, wie er war. E.buch = { name, kopie, pruef } ist der
+   Merker des offenen Buchs, E.bibFolge die gezogene Reihenfolge (beides im Speicher DIESER App). ---------- */
+const BIB = { ui: null, laedt: null, uhr: 0 };
+function bibUi() {
+  return (BIB.laedt ||= tresorOrdnerBereit().then(() => import('./bibliothek.mjs')).then((m) => {
+    BIB.ui = m.bibliothek({ L, esc, ic, s, E: () => E, t: () => TO.t, m: () => TO.m, tresor: tresorOrdnerBereit, bereit: toBereit, stand: () => TO.stand, klar: toKlar, waehlen: toWaehlen, satz: toSatz,
+      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, text: () => JSON.stringify(schreibe(Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
+      lies, ersetzeBuch, dazu: (e) => einfuegen(e), tresorAuto, anzahl: () => Z.rezepte.filter(istInhalt).length });
+    Object.assign(A, BIB.ui.A); return BIB.ui;
+  }));
+}
+/* Gebündelt: nach der letzten Änderung 10 s Ruhe, dann im Leerlauf. Beim Verlassen der App sofort (visibilitychange/pagehide unten). */
+function bibPlanen() { clearTimeout(BIB.uhr); BIB.uhr = setTimeout(() => (globalThis.requestIdleCallback || ((f) => setTimeout(f, 50)))(() => bibUi().then((u) => u.speichern()).catch(() => {}), { timeout: 10000 }), 10000); }
+/** Der Eintrag „Bibliothek“ in der Navi, aufgeklappt mit den Büchern. ort: 'rail' (Seitenleiste) | 'fl' (fliegende Leiste). */
+function bibNavi(ort) {
+  const auf = !!s.bibAuf, kopf = ort === 'rail'
+    ? `<button class="rail-n bib-kopf" data-a="bib-auf" aria-expanded="${auf}" title="${L('Bibliothek', 'Library')}">${ic('bibliothek')}<span class="t">${L('Bibliothek', 'Library')}</span>${ic('hoch', 'bib-pf t')}</button>`
+    : `<button role="menuitem" class="bib-kopf" data-a="bib-auf" aria-expanded="${auf}">${ic('bibliothek')}${L('Bibliothek', 'Library')}${ic('hoch', 'bib-pf')}</button>`;
+  if (!auf) return `<div class="bib bib-${ort}">${kopf}</div>`;
+  if (!BIB.ui) bibUi().then(() => { kopfZeichnen(); leisteZeichnen(); }).catch(() => {});
+  return `<div class="bib bib-${ort} auf" id="bib-${ort}">${kopf}<div class="bib-inhalt">${BIB.ui ? BIB.ui.html() : '<p class="bib-satz">…</p>'}</div></div>`;
+}
+/* Ein Buch öffnen (Wechseln): wie „Ersetzen“, aber ohne „Rückgängig“ – das offene Buch ist schon das neue, ein Zurück schriebe den alten
+   Inhalt in die Datei des neuen. Der alte Stand liegt in seiner eigenen Datei. */
+function ersetzeBuch(eingang) {
+  Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null;
+  ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(true); geh('start', { uid: null }, true);
+}
 const monatText = (d) => { const x = new Date(String(d) + 'T12:00:00'); return Number.isNaN(+x) ? String(d) : x.toLocaleDateString(geb(), { month: 'long', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };   /* „vorher 2,60 € (März)“ wie in Klaus’ Beispiel; ein anderes Jahr steht dabei */
 /** Werte für `n` Portionen, oder null (nie berechnet; Kern noch nicht geladen – dann wird er geholt und neu gezeichnet). */
 function kostenWert(r, n) { if (!r?.kosten?.verlauf?.length) return null; if (!KOS.m) { kostenKern().then(() => zeichne()).catch(() => {}); return null; } return KOS.m.kostenWerte(r.kosten, n); }
@@ -168,7 +198,7 @@ function kopfZeichnen() {
   if (breit()) {
     const n = (zu, i, t) => `<button class="rail-n" data-a="geh" data-zu="${zu}" ${(zu === 'start' ? ['start', 'rezept', 'kochen'].includes(s.ansicht) : zu === 'kreativ' ? ['kreativ', 'zine'].includes(s.ansicht) : s.ansicht === zu) ? 'aria-current="page"' : ''} title="${t}">${ic(i)}<span class="t">${t}</span></button>`;
     k.innerHTML = `<div class="rail-oben"><img class="logo" src="${esc(seitenZeichen())}" alt="" width="42" height="42"><span class="name t">${esc(ausgabe.titel)}${kopfFassung()}</span>${kopfInstall()}<button class="rail-klapp" data-a="rail" aria-label="${E.railZu ? L('Leiste ausklappen', 'Expand bar') : L('Leiste einklappen', 'Collapse bar')}">${ic((E.railZu ? 'rechts' : 'links') === 'links' ? (E.railSeite === 'r' ? 'rechts' : 'links') : (E.railSeite === 'r' ? 'links' : 'rechts'))}</button><button class="rail-griff" data-a="rail-seite" aria-label="${L('Leiste verschieben: lange drücken und zur anderen Seite ziehen; ein Tipp wechselt die Seite', 'Move the bar: long-press and drag to the other side; a tap switches sides')}" title="${L('Leiste verschieben', 'Move the bar')}">${ic('pfeile')}</button></div>
-     <button class="knopf akz rail-neu" data-a="neu" aria-label="${L('Neues Rezept', 'New recipe')}">${ic('plus')}<span class="t">${L('Rezept', 'Recipe')}</span></button>${NB.kopfKnopf(true)}${mitZahl(n('start', 'buch', L('Rezepte', 'Recipes')), rezeptZahl())}${mitZahl(n('baum', 'ordner', L('Ordner', 'Folders')), ordnerZahl())}${n('plan', 'plan', L('Planer', 'Planner'))}${mitZahl(n('einkauf', 'einkauf', L('Einkauf', 'Shopping')), ekOffen())}${n('kreativ', 'zine', L('Kreativbuch', 'Creative book'))}${n('werkstatt', 'einst', L('Einstellungen', 'Settings'))}
+     <button class="knopf akz rail-neu" data-a="neu" aria-label="${L('Neues Rezept', 'New recipe')}">${ic('plus')}<span class="t">${L('Rezept', 'Recipe')}</span></button>${NB.kopfKnopf(true)}${mitZahl(n('start', 'buch', L('Rezepte', 'Recipes')), rezeptZahl())}${mitZahl(n('baum', 'ordner', L('Ordner', 'Folders')), ordnerZahl())}${n('plan', 'plan', L('Planer', 'Planner'))}${mitZahl(n('einkauf', 'einkauf', L('Einkauf', 'Shopping')), ekOffen())}${n('kreativ', 'zine', L('Kreativbuch', 'Creative book'))}${n('werkstatt', 'einst', L('Einstellungen', 'Settings'))}${bibNavi('rail')}
      <button class="rail-n" data-a="farbe" title="${L('Farbe', 'Colour')}"><span class="farbknopf"></span><span class="t">${L('Farbe', 'Colour')}</span></button>`;
     return;
   }
@@ -1331,7 +1361,7 @@ const frag = (t) => `<details class="frag"><summary aria-label="${L('Erklärung'
 function werkstattHtml() {
   const n = Z.rezepte.filter(istInhalt).length, b = Z.rezepte.filter((r) => r.beispiel).length, bilder = Z.rezepte.filter((r) => istInhalt(r) && r.img).length;
   const themen = [
-    ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. Mit einem Tresor-Ordner liegen alle Sicherungen an einem Ort, den alle Apps teilen: von Hand gespeicherte, einmal am Tag eine automatische (die letzten zehn bleiben) und einzelne Rezepte. KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. With a vault folder all backups are in one place that all apps share: those saved by hand, one automatic backup a day (the last ten stay) and single recipes. AI keys never go into a backup.'),
+    ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. Mit einem Tresor-Ordner liegen alle Sicherungen an einem Ort, den alle Apps teilen: von Hand gespeicherte, einmal am Tag eine automatische (die letzten fünf bleiben), einzelne Rezepte und die Rezeptbücher der Bibliothek. KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. With a vault folder all backups are in one place that all apps share: those saved by hand, one automatic backup a day (the last five stay), single recipes and the recipe books of the library. AI keys never go into a backup.'),
       zeile('sichern', 'laden', toBereit() ? L('Sicherung in den Tresor-Ordner', 'Backup to the vault folder') : L('Sicherung als Datei', 'Backup as a file')) + toZeilen() + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('qr-paket', 'qr', L('Mehrere Rezepte per QR-Code', 'Several recipes by QR code'), L('ohne Bilder, etwa 4 bis 8 je Code', 'without pictures, about 4 to 8 per code')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
     ['ki', 'funken', WF.violett, L('KI-Schlüssel', 'AI keys'), L('KI läuft nur mit deinem eigenen Schlüssel und nur, wenn du es auslöst. Anthropic (Claude) liest Fotos und Webseiten, OpenAI malt Bilder, Mistral liest Text (EU). Ein Schlüssel bleibt in diesem Gerät und kommt in keine Sicherung; die Kosten rechnet der Anbieter direkt mit dir ab.', 'AI runs only with your own key and only when you start it. Anthropic (Claude) reads photos and web pages, OpenAI draws pictures, Mistral reads text (EU). A key stays on this device and is in no backup; the provider bills you directly.'),
       `<div id="schl-liste">${Object.keys(ANBIETER).map((a) => zeile('schluessel', 'schluessel', ANBIETER[a].name, SK[a] ? L('gespeichert', 'saved') : L('noch keiner', 'none yet'), `data-anbieter="${a}"`)).join('')}</div>` + kiZeile('alle-uebersetzen', 'welt', L('Alle übersetzen', 'Translate all'), helferHinaus('uebersetzung', Z.rezepte.find(istInhalt) || { name: '–' }, spr()))],
@@ -1530,7 +1560,7 @@ async function toRezepteLos() {
   try { const r = await W.mit(L('Rezepte werden gespeichert …', 'Saving the recipes …'), () => TO.t.rezepteSpeichern(rz.map((x) => ({ name: x.name, text: JSON.stringify(schreibeEinzeln(Z, x)) })))); fensterZu(); melde(r.namen.length === 1 ? fuelle(L('Gespeichert: {0}', 'Saved: {0}'), r.namen[0]) : fuelle(L('{0} Rezepte im Tresor-Ordner gespeichert', '{0} recipes saved in the vault folder'), r.namen.length)); }
   catch (f) { melde(fuelle(L('Speichern ging nicht: {0}', 'Saving failed: {0}'), String(f?.message || f))); }
 }
-/* Automatische Sicherung: höchstens einmal am Tag, nur nach einer Änderung, die letzten zehn bleiben (Kern). Läuft im Leerlauf, frühestens
+/* Automatische Sicherung: höchstens einmal am Tag, nur nach einer Änderung, die letzten fünf bleiben (Kern; bis 0.44 zehn). Läuft im Leerlauf, frühestens
    einige Sekunden nach dem Start, und beim Verlassen der App – nie auf dem Weg zum ersten Bild. Ohne gewählten Ordner geschieht nichts
    (der Kern wird dann gar nicht erst geladen). */
 let toAutoUhr = 0, toAutoLaeuft = false;
@@ -1555,6 +1585,7 @@ async function tresorAutoOrdner() {
 /* Leiste „Erste Schritte“ auf einem frischen Gerät: Ordner wählen und die neueste Komplett-Sicherung einlesen. */
 async function toWiederherstellen() {
   if (!(await toKlar())) return;
+  if (await bibUi().then((u) => u.angebot()).catch(() => false)) return;   /* Bibliothek (08.12.2026): liegt dort ein Buch, wird es angeboten */
   let l; try { l = await TO.t.liste(); } catch { l = { sicherungen: [] }; }
   const neu = l.sicherungen.find((x) => x.groesse > 0);   /* eine leere Datei (Schreiben unterbrochen) ist keine Sicherung */
   if (!neu) { melde(fuelle(L('Im Tresor-Ordner liegt noch keine Sicherung von {0}.', 'There is no backup of {0} in the vault folder yet.'), TO.t.ordner.app)); return toListeFenster(); }
@@ -1699,7 +1730,7 @@ function leisteZeichnen() {
   const k = (a, i, t, x = '') => `<button role="menuitem" data-a="${a}" ${x}>${i}${t}</button>`;
   o.innerHTML = `<div class="fl-knoepfe" role="menu"><button class="fl-zu" data-a="leiste-zu" aria-label="${L('Schließen', 'Close')}">${ic('x')}</button>`
     + k('geh', ic('buch'), L('Rezepte', 'Recipes') + zahlPille(rezeptZahl()), `data-zu="start" ${s.ansicht === 'start' ? 'aria-current="page"' : ''}`) + k('geh', ic('ordner'), L('Ordner', 'Folders') + zahlPille(ordnerZahl()), `data-zu="baum" ${s.ansicht === 'baum' ? 'aria-current="page"' : ''}`) + k('geh', ic('plan'), L('Planer', 'Planner'), `data-zu="plan" ${s.ansicht === 'plan' ? 'aria-current="page"' : ''}`)
-    + k('geh', ic('einkauf'), L('Einkauf', 'Shopping') + zahlPille(ekOffen()), `data-zu="einkauf" ${s.ansicht === 'einkauf' ? 'aria-current="page"' : ''}`) + k('geh', ic('zine'), L('Kreativbuch', 'Creative book'), `data-zu="kreativ" ${s.ansicht === 'kreativ' || s.ansicht === 'zine' ? 'aria-current="page"' : ''}`) + k('geh', ic('einst'), L('Einstellungen', 'Settings'), `data-zu="werkstatt" ${s.ansicht === 'werkstatt' ? 'aria-current="page"' : ''}`)
+    + k('geh', ic('einkauf'), L('Einkauf', 'Shopping') + zahlPille(ekOffen()), `data-zu="einkauf" ${s.ansicht === 'einkauf' ? 'aria-current="page"' : ''}`) + k('geh', ic('zine'), L('Kreativbuch', 'Creative book'), `data-zu="kreativ" ${s.ansicht === 'kreativ' || s.ansicht === 'zine' ? 'aria-current="page"' : ''}`) + k('geh', ic('einst'), L('Einstellungen', 'Settings'), `data-zu="werkstatt" ${s.ansicht === 'werkstatt' ? 'aria-current="page"' : ''}`) + bibNavi('fl')
     + '<hr>' + k('nach-oben', ic('hoch'), L('Nach oben', 'To top')) + k('zurueck', ic('zurueck'), L('Zurück', 'Back'))
     + k('fl-pos', ic('pfeile'), L('Leiste verschieben', 'Move the bar'), `aria-expanded="${!!s.flPos}"`)
 
@@ -1725,7 +1756,7 @@ document.addEventListener('contextmenu', (ev) => { if (ev.target.closest?.('.fl-
 let rz = null, railGezogen = 0;
 const railZiel = (x) => { let z = $('rail-ziel'); if (!z) { z = document.createElement('div'); z.id = 'rail-ziel'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); } z.className = 'rail-ziel ' + (x > innerWidth / 2 ? 'r' : 'l') + (E.railZu ? ' zu' : ''); };
 const railZiehtAn = () => { if (!rz || rz.weit) return; rz.weit = true; document.body.classList.add('rail-zieht'); railZiel(rz.lx ?? rz.x); };
-document.addEventListener('pointerdown', (ev) => { if (!breit()) return; const k = ev.target.closest?.('#kopf'); if (!k || ev.button > 0) return; rz = { x: ev.clientX, y: ev.clientY, griff: !!ev.target.closest('.rail-griff'), maus: ev.pointerType === 'mouse', weit: false, uhr: setTimeout(railZiehtAn, 450) }; });
+document.addEventListener('pointerdown', (ev) => { if (!breit()) return; const k = ev.target.closest?.('#kopf'); if (!k || ev.button > 0 || ev.target.closest('.bib-inhalt')) return;   /* in der Bibliothek zieht man Bücher, nicht die Leiste */ rz = { x: ev.clientX, y: ev.clientY, griff: !!ev.target.closest('.rail-griff'), maus: ev.pointerType === 'mouse', weit: false, uhr: setTimeout(railZiehtAn, 450) }; });
 document.addEventListener('pointermove', (ev) => {
   if (!rz) return; rz.lx = ev.clientX;
   if (!rz.weit) { if (Math.hypot(ev.clientX - rz.x, ev.clientY - rz.y) < 8) return; if (rz.griff && rz.maus) railZiehtAn(); else { clearTimeout(rz.uhr); rz = null; return; } }
@@ -2043,6 +2074,8 @@ const A = {
   'to-keine': () => { document.querySelectorAll('.to-wahl').forEach((x) => { x.checked = false; }); TR.wahl.clear(); $('to-anzahl').textContent = toAnzahl(); },
   'to-lesen': (e) => toLesen(e.dataset.art, e.dataset.name),
   'erste-tresor': () => toWiederherstellen(),
+  'bib-auf': () => { s.bibAuf = !s.bibAuf; if (s.bibAuf && E.railZu && breit()) { E.railZu = false; sichern(true); } if (s.bibAuf) BIB.ui?.neu(); kopfZeichnen(); leisteZeichnen(); },   /* aufklappen liest den Ordner neu */
+  'to-liste': () => { fensterZu(); toListeFenster(); },
   'datei-dazu': () => { const e = dateiEingang; fensterZu(); if (e) einfuegen(e); },
   'datei-ersetzen': () => { const e = dateiEingang; fensterZu(); if (!e) return; if (!e.rezepte.length) { melde(L('Keine Rezepte in der Datei, nichts ersetzt', 'No recipes in the file, nothing replaced')); return; } ersetze(e, L('Ersetzt: {0} Rezepte', 'Replaced: {0} recipes')); },
   beispiel: () => beispielLaden(),
@@ -2267,7 +2300,9 @@ async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});   // Offline-Vorrat; ohne ihn läuft die App genauso, nur nicht ohne Netz
   bilderNachladenPlanen();
   tresorAutoPlanen();   /* Tresor-Ordner: höchstens einmal am Tag, im Leerlauf nach dem Start – nur wenn einer gewählt ist */
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tresorAutoOrdner(); else if (E.tresorOrdner) setTimeout(bonsPruefen, 1500); });   /* und beim Verlassen der App; zurück: neue Bons? */
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { tresorAutoOrdner(); if (E.buch) bibUi().then((u) => u.speichern()).catch(() => {}); } else if (E.tresorOrdner) setTimeout(bonsPruefen, 1500); });
+  addEventListener('pagehide', () => { if (E.buch && BIB.ui) BIB.ui.speichern(); });   /* Bibliothek: das offene Buch beim Verlassen in seine Datei */
+  if (E.buch) (globalThis.requestIdleCallback || ((f) => setTimeout(f, 3000)))(() => bibUi().catch(() => {}), { timeout: 15000 });   /* ein Buch ist offen: Baustein im Leerlauf bereitlegen */   /* und beim Verlassen der App; zurück: neue Bons? */
   (globalThis.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => katalogHolen().then((k) => { if (!k) return; katalog = katalog || k; if (s.ansicht === 'start' || s.ansicht === 'werkstatt') zeichne(); }).catch(() => {}));   /* erst nach dem Start: der Katalog nennt nur die Größe des Beispielbuchs (PageSpeed 26.11.: er stand am Ende der Ladekette) */
 }
 /* Bis der Bestand gelesen ist, steht der Wartesatz der Seite da (index.html, deutsch); er folgt gleich der Sprache des Geräts. */

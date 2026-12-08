@@ -77,6 +77,24 @@ try {
   ok((await p.locator('#datei-inhalt').innerText().catch(() => '')).includes(`${sich?.recipes?.length} Rezepte`), 'ein Tipp liest die Datei');
   await p.click('.fenster [data-a=fenster-zu]').catch(() => {});
 
+  console.log('3b · Bibliothek (08.12.2026): das offene Buch wird überschrieben, keine zweite Datei');
+  { const BIB = join(VORGABE, 'Mein Rezeptbuch', 'Bibliothek');
+    const leiste = async () => { if (await p.locator('#leiste .fl-griff').isVisible().catch(() => false)) await p.click('#leiste .fl-griff'); if ((await p.locator('#leiste .bib-kopf').getAttribute('aria-expanded')) !== 'true') await p.click('#leiste .bib-kopf'); };
+    await leiste(); await p.waitForSelector('#leiste [data-bib=leer]', { timeout: 8000 }).catch(() => {});
+    await p.click('#leiste [data-a=bib-neu]'); await p.fill('#bib-name', 'Brot'); await p.click('.fenster [data-a=bib-neu-los]');
+    ok(await bisDa(() => ls(BIB).includes('Brot.json')), 'Neues Buch: Mein Rezeptbuch/Bibliothek/Brot.json', ls(BIB).join(' · '));
+    const n0 = JSON.parse(readFileSync(join(BIB, 'Brot.json'), 'utf8')).recipes.length;
+    /* eine Änderung, die die Karten stehen lässt (Teil 5 braucht sie): ein zweites Buch von außen, „Dazunehmen“ */
+    { const t = JSON.parse(readFileSync(join(BIB, 'Brot.json'), 'utf8')); writeFileSync(join(BIB, 'Suppen.json'), JSON.stringify({ ...t, recipes: [{ ...t.recipes[0], uid: 'suppe-x', name: 'Suppe X', steps: ['Kochen'] }] })); }
+    await leiste(); await p.click('#leiste .bib-kopf'); await leiste(); await p.waitForSelector('#leiste .bib-b[data-buch=Suppen]', { timeout: 8000 }).catch(() => {});
+    await p.click('#leiste .bib-b[data-buch=Suppen]'); await p.click('.fenster [data-a=bib-dazu]'); await warte(300);
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    const n1 = () => { try { return JSON.parse(readFileSync(join(BIB, 'Brot.json'), 'utf8')).recipes.length; } catch { return -1; } };
+    ok(await bisDa(() => n1() !== n0, 8000), 'beim Verlassen in seine Datei geschrieben', `${n0} → ${n1()}`);
+    ok(n1() === n0 + 1 && ls(BIB).join(' · ') === 'Brot.json · Suppen.json', 'überschrieben: eine Datei je Buch, kein „ (2)“, keine halbe Nebendatei', ls(BIB).join(' · '));
+    ok(ls(S).filter((x) => x.includes(' (kopie) ')).length === 1, 'genau eine Sicherheitskopie in Sicherungen', ls(S).join(' · '));
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true }); }); }
+
   console.log('4 · Nichts außerhalb des Ordners');
   symlinkSync(DRAUSSEN, join(VORGABE, 'weg'));
   const st = await p.evaluate(async () => { const f = (a, o) => fetch(a, o).then((r) => r.status); return {
