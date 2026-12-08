@@ -42,3 +42,12 @@ export function portionenListe(p) {
     for (const [uid, n] of Object.entries(t)) if (ganz(n)) (aus[tag] ||= {})[uid] = ganz(n); }
   return aus;
 }
+/** Nimmt Kennungen ohne Rezept aus Plan und Portionen (Klaus 08.12.2026: „gar nicht erst Konflikte erzeugen“). `da`: Set der
+ *  vorhandenen Rezept-Kennungen. Gibt neue Objekte und die Zahl der entfernten Einträge zurück; ohne Treffer dieselben Objekte. */
+export function planAufraeumen(plan, portionen, da) {
+  let weg = 0; const p = {}, q = {};
+  for (const [tag, l] of Object.entries(plan || {})) { const b = (l || []).filter((u) => da.has(u)); weg += (l || []).length - b.length; if (b.length) p[tag] = b; }
+  for (const [tag, t] of Object.entries(portionen || {})) { const b = Object.fromEntries(Object.entries(t || {}).filter(([u]) => da.has(u))); if (Object.keys(b).length) q[tag] = b; }
+  return weg || Object.keys(q).length !== Object.keys(portionen || {}).length || Object.entries(q).some(([t, b]) => Object.keys(b).length !== Object.keys(portionen[t]).length)
+    ? { plan: p, portionen: q, weg } : { plan, portionen, weg: 0 };
+}

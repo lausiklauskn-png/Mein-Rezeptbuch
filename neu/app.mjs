@@ -35,7 +35,7 @@ import { zine } from './zine.mjs';
 import { kreativbuch } from './kreativbuch.mjs';
 import { notizbuch } from './notizbuch.mjs';
 import { ladeBausteine, korpus as semKorpus, sucheBedeutung, passage as semPassage } from '../kern/suche/bedeutung.mjs';
-import { woche, planen, ausAltemMenu, tagIso, portionenIm, portionenSetzen, entplanenMit } from '../kern/modell/plan.mjs';
+import { woche, planen, ausAltemMenu, tagIso, portionenIm, portionenSetzen, entplanenMit, planAufraeumen } from '../kern/modell/plan.mjs';
 import { text as spText, fuelle, sprache as sprWahl, kennt as sprKennt, sprachName, SPRACHEN, gebiet, ladeTabelle } from '../kern/oberflaeche/sprache.mjs';
 import { schluessel as schluesselLager, ANBIETER, erklaerung as schlErklaerung, formPasst, pruefeSchluessel, schluesselAdresse } from '../kern/ki/schluessel.mjs';
 import { STUFEN } from '../kern/ki/claude.mjs';
@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.28.1';
+const FASSUNG = '0.28.2';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -81,7 +81,12 @@ let Z = leererZustand();                     // Rezepte, Wochenplan, Ordner, Kat
 let E = { sprache: null, farbe: 'braun', leiste: { seite: 'r', pos: 64 }, zuletzt: null, ton: 'geraet', schrift: 100, railZu: false, sinn: false };   // Einstellungen dieses Geräts
 const s = { ansicht: 'start', uid: null, frage: '', kat: 'alle', portion: {}, werkzeug: false, leisteAuf: false, form: null, nurDies: false, planTag: new Date(), bilder: { gross: false, filter: 'alle', wahl: new Set() }, bildZiel: null, rleiste: false, scan: null, web: null, scanMehr: false, werkAuf: new Set(), original: null, baum: { q: '', auf: new Set(), wahl: null, teilAuf: new Set() } };
 const LEER_EINKAUF = () => ({ posten: [], haken: {}, eigene: [], laeden: { Supermarkt: [] }, laden: 'Supermarkt' });
-function ergaenze() { Z.einkauf = { ...LEER_EINKAUF(), ...(Z.einkauf || {}) }; if (!Z.einkauf.laeden[Z.einkauf.laden]) Z.einkauf.laden = Object.keys(Z.einkauf.laeden)[0] || 'Supermarkt'; if (!Z.einkauf.laeden[Z.einkauf.laden]) Z.einkauf.laeden[Z.einkauf.laden] = []; if (!Z.plan) Z.plan = ausAltemMenu(Z.menu, Z.rezepte); if (!Z.planPortionen || typeof Z.planPortionen !== 'object') Z.planPortionen = {}; }
+function ergaenze() { Z.einkauf = { ...LEER_EINKAUF(), ...(Z.einkauf || {}) }; if (!Z.einkauf.laeden[Z.einkauf.laden]) Z.einkauf.laden = Object.keys(Z.einkauf.laeden)[0] || 'Supermarkt'; if (!Z.einkauf.laeden[Z.einkauf.laden]) Z.einkauf.laeden[Z.einkauf.laden] = []; if (!Z.plan) Z.plan = ausAltemMenu(Z.menu, Z.rezepte); if (!Z.planPortionen || typeof Z.planPortionen !== 'object') Z.planPortionen = {}; return verwaisteWeg(); }
+/* Klaus 08.12.2026: ein gelöschtes Rezept bleibt nicht als unsichtbare Kennung in Wochenplan, Portionen und Einkaufsliste liegen. */
+const standVorher = () => ({ r: Z.rezepte, p: Z.plan, pp: Z.planPortionen, e: Z.einkauf });
+const standZurueck = (v) => { Z.rezepte = v.r; Z.plan = v.p; Z.planPortionen = v.pp; Z.einkauf = v.e; };
+function umhaengen(tag, von, nach) { const n = portionenIm(Z.planPortionen, tag, von); ({ plan: Z.plan, portionen: Z.planPortionen } = entplanenMit(Z.plan, Z.planPortionen, tag, von)); Z.plan = planen(Z.plan, tag, nach); if (n && !portionenIm(Z.planPortionen, tag, nach)) Z.planPortionen = portionenSetzen(Z.planPortionen, tag, nach, n); if (Z.einkauf.posten.some((x) => x.uid === von)) Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.some((x) => x.uid === nach) ? Z.einkauf.posten.filter((x) => x.uid !== von) : Z.einkauf.posten.map((x) => (x.uid === von ? { ...x, uid: nach } : x)) }; }
+function verwaisteWeg() { const da = new Set(Z.rezepte.map((r) => r.uid)), vor = [Z.plan, Z.planPortionen, Z.einkauf]; ({ plan: Z.plan, portionen: Z.planPortionen } = planAufraeumen(Z.plan, Z.planPortionen, da)); if (Z.einkauf.posten.some((x) => !da.has(x.uid))) Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((x) => da.has(x.uid)) }; return vor[0] !== Z.plan || vor[1] !== Z.planPortionen || vor[2] !== Z.einkauf; }
 
 /* ---------- Speichern ---------- */
 let schreibUhr = null;
@@ -1604,16 +1609,17 @@ function doppelFenster(paare, imBuch = false) {
   zuTun = () => { dopp = null; };
 }
 function doppelAnwenden() {
-  if (!dopp) return; const vorher = Z.rezepte; let n = 0; const neuUeb = [];
+  if (!dopp) return; const vorher = standVorher(); let n = 0; const neuUeb = [];
   for (const p of dopp.paare) {
     const w = dopp.wahl.get(p.neu), alt = rezept(p.alt), neu = rezept(p.neu); if (!alt || !neu || w === 'beide') continue;
     const zus = wendeAn(alt, neu, w); if (w !== 'meins') delete zus.beispiel;
     Z.rezepte = Z.rezepte.filter((r) => r.uid !== neu.uid).map((r) => (r.uid === alt.uid ? zus : r)); n++;
+    for (const tag of Object.keys(Z.plan)) if (Z.plan[tag].includes(neu.uid)) umhaengen(tag, neu.uid, alt.uid);   /* der Wochenplan zeigt danach auf das bleibende Rezept */
     if (w === 'text' || w === 'ganz') neuUeb.push([alt, zus]);
   }
   dopp = null; fensterZu(); if (!n) return;
   sichern(); zeichne(true); neuUeb.forEach(([a, b]) => neuUebersetzen(a, b));
-  melde(n === 1 ? L('1 Doppel zusammengeführt', '1 duplicate merged') : fuelle(L('{0} Doppel zusammengeführt', '{0} duplicates merged'), n), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(true); });
+  melde(n === 1 ? L('1 Doppel zusammengeführt', '1 duplicate merged') : fuelle(L('{0} Doppel zusammengeführt', '{0} duplicates merged'), n), L('Rückgängig', 'Undo'), () => { standZurueck(vorher); sichern(); zeichne(true); });
 }
 function formDoppelBand(f) {
   const p = f.doppel, alt = p && rezept(p.alt); if (!alt) return '';
@@ -1803,7 +1809,7 @@ const A = {
   'baum-wahl': () => { s.baum.wahl = s.baum.wahl ? null : new Set(); zeichne(); },
   /* Klaus 26.11.: ein kleines Viereck „Alle“ neben „Auswählen“ – Haken rein: alle gewählt, Haken raus: keins. Einzeln geht weiter. */
   'baum-alle-haken': () => { const w = s.baum.wahl; if (!w) return; const alle = baumAlleUids(); if (alle.length && alle.every((u) => w.has(u))) w.clear(); else alle.forEach((u) => w.add(u)); zeichne(); },
-  'baum-wahl-weg': () => { const w = s.baum.wahl; if (!w?.size) return; const n = w.size, weg = new Set(w); frage(fuelle(L('{0} Rezepte löschen?', 'Delete {0} recipes?'), n), L('Die gewählten Rezepte werden aus dem Buch entfernt. Gleich danach lässt es sich rückgängig machen.', 'The selected recipes are removed from the book. You can undo it right afterwards.'), L('Löschen', 'Delete'), () => { const vorher = Z.rezepte; Z.rezepte = Z.rezepte.filter((r) => !weg.has(r.uid)); w.clear(); if (weg.has(s.uid)) s.uid = null; sichern(); zeichne(); melde(fuelle(L('{0} Rezepte gelöscht', '{0} recipes deleted'), n), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); }); }); },
+  'baum-wahl-weg': () => { const w = s.baum.wahl; if (!w?.size) return; const n = w.size, weg = new Set(w); frage(fuelle(L('{0} Rezepte löschen?', 'Delete {0} recipes?'), n), L('Die gewählten Rezepte werden aus dem Buch entfernt. Gleich danach lässt es sich rückgängig machen.', 'The selected recipes are removed from the book. You can undo it right afterwards.'), L('Löschen', 'Delete'), () => { const vorher = standVorher(); Z.rezepte = Z.rezepte.filter((r) => !weg.has(r.uid)); verwaisteWeg(); w.clear(); if (weg.has(s.uid)) s.uid = null; sichern(); zeichne(); melde(fuelle(L('{0} Rezepte gelöscht', '{0} recipes deleted'), n), L('Rückgängig', 'Undo'), () => { standZurueck(vorher); sichern(); zeichne(); }); }); },
   'baum-haken': (e) => { const w = s.baum.wahl; if (!w) return; if (w.has(e.dataset.uid)) w.delete(e.dataset.uid); else w.add(e.dataset.uid); zeichne(); },
   'baum-verschieben': () => { const w = s.baum.wahl; if (w?.size) baumZielFenster([...w]); },
   'baum-ziel': (e) => { const w = [...(s.baum.wahl || [])]; fensterZu(); baumAblegen(w, e.dataset.art, e.dataset.id); },
@@ -1877,7 +1883,7 @@ const A = {
   'bv-werk': (e) => { const w = e.dataset.w, uid = s.uid; zs = null; if (w === 'bild-dazu') { s.bildZiel = uid; $('datei-bild').click(); } const tun = () => { if (w !== 'bild-dazu' && A[w]) A[w]({ dataset: { uid } }); };
     if (history.state?.voll) { nachZurueck = tun; history.back(); } else { fensterZu(); tun(); } },
   'rail-seite': () => { E.railSeite = E.railSeite === 'r' ? 'l' : 'r'; sichern(); zeichne(); },
-  loeschen: () => { const r = rezept(s.uid); if (!r) return; const vorher = Z.rezepte; Z.rezepte = Z.rezepte.filter((x) => x.uid !== r.uid); sichern(); geh('start', { uid: null }, true); melde(fuelle(L('„{0}“ gelöscht', '“{0}” deleted'), r.name), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(true); }); },
+  loeschen: () => { const r = rezept(s.uid); if (!r) return; const vorher = standVorher(); Z.rezepte = Z.rezepte.filter((x) => x.uid !== r.uid); verwaisteWeg(); sichern(); geh('start', { uid: null }, true); melde(fuelle(L('„{0}“ gelöscht', '“{0}” deleted'), r.name), L('Rückgängig', 'Undo'), () => { standZurueck(vorher); sichern(); zeichne(true); }); },
   kochen: () => { K.i = 0; K.kopf = true; geh('kochen', { uid: s.uid }); wachAn(); },
   'k-schritt': (e) => { const r = rezept(s.uid); K.i = Math.min(r.steps.length - 1, Math.max(0, K.i + +e.dataset.d)); weckerAus(); kochZeichnen(); $('k-inhalt')?.classList.add('k-neu'); },
   'k-kopf': () => { K.kopf = !K.kopf; kochZeichnen(); },
@@ -2044,7 +2050,7 @@ const A = {
   'erste-zeigen': () => { E.erste = 'zeigen'; sichern(); s.kat = 'alle'; s.frage = ''; geh('start'); },
   /* Klaus 26.11.: gefallen die Beispiele, werden sie zu eigenen Rezepten – die Marke „Beispiel“ fällt weg, „Eigene“ und die Sicherung zeigen sie wie alle anderen. */
   'beispiele-uebernehmen': () => { const n = Z.rezepte.filter((r) => r.beispiel).length; if (!n) return; frage(L('Beispiele übernehmen?', 'Keep the examples?'), fuelle(L('{0} Beispiel-Rezepte werden zu deinen eigenen. Danach lassen sie sich nicht mehr gesammelt als Beispiele entfernen.', '{0} example recipes become your own. Afterwards they can no longer be removed together as examples.'), n), L('Übernehmen', 'Keep'), () => { const vorher = Z.rezepte; Z.rezepte = Z.rezepte.map((r) => { if (!r.beispiel) return r; const { beispiel, ...rest } = r; return rest; }); sichern(); zeichne(); melde(fuelle(L('{0} Beispiele übernommen', '{0} examples kept'), n), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); });  }, false); },
-  'beispiele-weg': () => { const n = Z.rezepte.filter((r) => r.beispiel).length; frage(L('Beispiele entfernen?', 'Remove examples?'), fuelle(L('{0} Beispiel-Rezepte werden entfernt. Deine eigenen Rezepte bleiben.', '{0} example recipes will be removed. Your own recipes stay.'), n), L('Entfernen', 'Remove'), () => { tresorAuto(); const vorher = Z.rezepte; Z.rezepte = Z.rezepte.filter((r) => !r.beispiel); sichern(); zeichne(); melde(fuelle(L('−{0} Beispiele', '−{0} examples'), n), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); }); }); },
+  'beispiele-weg': () => { const n = Z.rezepte.filter((r) => r.beispiel).length; frage(L('Beispiele entfernen?', 'Remove examples?'), fuelle(L('{0} Beispiel-Rezepte werden entfernt. Deine eigenen Rezepte bleiben.', '{0} example recipes will be removed. Your own recipes stay.'), n), L('Entfernen', 'Remove'), () => { tresorAuto(); const vorher = standVorher(); Z.rezepte = Z.rezepte.filter((r) => !r.beispiel); verwaisteWeg(); sichern(); zeichne(); melde(fuelle(L('−{0} Beispiele', '−{0} examples'), n), L('Rückgängig', 'Undo'), () => { standZurueck(vorher); sichern(); zeichne(); }); }); },
   'alles-weg': () => { const n = Z.rezepte.filter(istInhalt).length; frage(L('Alle Rezepte löschen?', 'Delete all recipes?'), fuelle(L('{0} Rezepte werden gelöscht. Der jetzige Stand kommt vorher in den Tresor.', '{0} recipes will be deleted. The current state goes into the vault first.'), n), L('Alle löschen', 'Delete all'), () => { tresorAuto(); const vorher = Z; Z = { ...leererZustand(), kategorien: leereKategorien() }; ergaenze(); E.zuletzt = null; sichern(); geh('start', {}, true); melde(L('Alle Rezepte gelöscht', 'All recipes deleted'), L('Rückgängig', 'Undo'), () => { Z = vorher; sichern(); zeichne(true); }); }); },
   farbe: () => farbFenster(),
   hinweise: () => { E.hinweiseAus = !E.hinweiseAus; sichern(); zeichne(); melde(E.hinweiseAus ? L('Hinweis-Blasen aus', 'Tooltips off') : L('Hinweis-Blasen an', 'Tooltips on')); },
@@ -2227,7 +2233,8 @@ async function start() {
     else if (teilAdresse && !suche.has('leer')) leerFuerTeil = true;   /* Klaus 07.12.2026: kommt die App mit einem geteilten Rezept, beginnt sie nur mit diesem (ohne Startrezepte) */
     else if (!suche.has('leer')) await startRezepte();   /* …/neu/?leer beginnt ohne Startrezepte (für Proben und für alle, die leer anfangen wollen) */
   }
-  ergaenze(); E.scan = { anbieter: 'anthropic', stufe: 'schnell', ...(E.scan || {}) };
+  if (ergaenze() && da?.zustand) sichern();   /* alte Waisen im Wochenplan: aufgeräumt wird beim Start, gespeichert gleich mit */
+  E.scan = { anbieter: 'anthropic', stufe: 'schnell', ...(E.scan || {}) };
   if (!sprKennt(E.sprache)) E.sprache = null;   /* leer heißt „wie das Gerät“ */
   if (E.ton !== 'hell' && E.ton !== 'dunkel') E.ton = matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell';   /* „wie das Gerät“ gibt es als Wahl nicht mehr (Klaus 23.11.): beim ersten Start gilt einmal das Gerät, danach Sonne oder Mond */
   farbeSetzen(document.documentElement, E.farbe, E.ton, { kontrast: !!E.kontrast }); E.schrift = schriftSetzen(document.documentElement, E.schrift);
