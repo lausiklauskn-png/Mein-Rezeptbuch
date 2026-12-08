@@ -2215,7 +2215,7 @@ wiederherstellen / die neueste Sicherung einlesen“ über den Kachelrand.
   auf main bei 130 % ROT („wiederherstellen“ ragt 19 px hinaus).
 - Proben: `tests/smoke_neu_navi.mjs` **56 grün** (auf main ROT: kurzer Titel, Überlauf bei 130 %, kein Griff, kein „Drucken“), Gegenprobe
   `tests/gegenprobe_navi.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`) **22 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**.
-  `smoke_neu` benannt nachgezogen (`.rail-n` 8 → 9 mit „Drucken“). Nachbarn grün: bibliothek 40, optik 61, erste 20, menue 27, drucken 17, `npm test` 557.
+  `smoke_neu` benannt nachgezogen (`.rail-n` 8 → 10: die Zusicherung war seit der Bibliothek auf main schon ROT, jetzt mit „Drucken“ 10). Nachbarn grün: bibliothek 40, optik 61, erste 20, menue 27, drucken 17, `npm test` 557.
   Wie auf main: `smoke_neu_bedienung` 3 ROT.
 - ⚠ Zwei Riegel decken einander und haben nur einen gemeinsamen Fall: Umbruch-CSS und kurzer Titel (mit kurzem Titel läuft auch ohne CSS nichts über);
   Obergrenze in JS und CSS (einzeln gemessen: „schmaleres Fenster“ fängt nur das CSS).
