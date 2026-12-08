@@ -127,7 +127,6 @@ h2{font-size:9pt;font-weight:700;letter-spacing:.22em;text-transform:uppercase;c
 .kapitel{break-before:page;page-break-before:always}
 .rezept+.rezept{break-before:page;page-break-before:always}
 .rnr{float:right;margin:6pt 0 0 10pt;font-size:9pt;color:#999}
-table,tr,.bild{break-inside:avoid;page-break-inside:avoid}
 `;
 
 /** Das ganze Buch als druckfertiges HTML-Dokument (A4) für drucke(): Deckblatt (Titel, Untertitel, bis zu vier Rezeptbilder,

@@ -2170,3 +2170,26 @@ geändert, wird **die alte Datei überschrieben, keine neue angelegt** (sein Dat
   „Dazunehmen“ in ein offenes Buch schreibt die Rezepte erst beim nächsten Speichern in seine Datei · „Ordner ändern“ zieht vorhandene Bücher nicht mit
   um, das offene Buch wird beim nächsten Speichern im neuen Ordner angelegt · im Browser nach einem Neustart wird erst nach „Zugriff bestätigen“ gespeichert ·
   ein leeres neues Buch behält Einkaufsliste und Wochenplan der App (wie „Ersetzen“ mit einer Datei ohne beides).
+
+## 📄 Seitenaufteilung beim Drucken (Klaus 08.12.2026, Paket F, PWA 0.32.0, Kern 0.47.0)
+
+Klaus am Tab S6 (APK 0.31.0, „Als PDF speichern“): Einzelrezept „Hühnerfrikassee mit Käse überbacken“ = Seite 1 Titel, Bild, Zutaten und nur Schritt 1,
+Seite 2 der Rest und viel Leere; Buch-PDF mit Restseiten aus 1–4 Schritten, „Zubereitung“ abgetrennt oben auf einer Folgeseite. Seine Regel: **passt ein
+Rezept auf eine Seite, steht es auf einer – notfalls etwas kleiner. Braucht es zwei, Bild und Zutaten auf Seite 1, die Zubereitung geschlossen auf Seite 2.**
+- Kern `ausgabe/druck.mjs`: Rezeptblatt in `<article class="rezept">` (Marke `REZEPT_MARKE`), Zubereitung in `<div class="zubereitung">` mit
+  `break-inside:avoid`; Name, Kopfzeile, Bild `break-after:avoid`; die Zutatentabelle hält nur Zeile für Zeile. ⚠ **Ersetzt:** im Buch stand
+  `table,tr,.bild{break-inside:avoid}` – bei einer langen Zutatenliste stand der Name allein auf einer Seite (gemessen: „Muttis Gulasch“).
+- `druckSetzen(html)` misst **vor** dem Druck in einem unsichtbaren Rahmen (17 cm, A4-Fläche 255 mm × 0,97) und setzt `eng1`–`eng3` (`zoom` .94/.88/.82,
+  `DRUCK_ENGER`), wenn es erst etwas kleiner auf eine Seite passt; bei zwei Seiten ebenso, wenn erst dann Seite 1 (bis zur Zubereitung) bzw. Seite 2
+  passt; `lang`, wenn die Zubereitung selbst länger als eine Seite ist (dann läuft sie weiter, kein Schritt reißt). Im Druck-Dokument läuft kein Skript
+  (Richtlinie, Rahmen ohne `allow-scripts`, Android-WebView ohne JS) – darum entscheidet die App vorher. `drucke()` ruft es selbst, auch vor dem Plugin.
+- Gemessen (Chromium, page.pdf): Frikassee 2 → **1 Seite** (Stufe 2); 42 Rezepte einzeln: 31 auf einer Seite (24 etwas kleiner), 11 auf zwei, alle
+  nach der Regel; Buch 74 → **55 Seiten**, jedes Rezept oben auf einer neuen Seite, keine Seite unter 4 Zeilen; `druckSetzen` für beide Teile ~0,3 s.
+- Proben: `tests/smoke_druck_seiten.mjs` **17 grün** (auf main 9 grün · 8 ROT), Gegenprobe `tests/gegenprobe_druck_seiten.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`)
+  **8 gefangen · 0 · 0 · 0**; `test/kern-druck.test.js` +1, benannt nachgezogen: `article` in der Element-Liste, `kern-buch` (Tabellen-Regel),
+  `smoke_neu_drucken` und `smoke_kern_buch` (gesetztes Dokument trägt die Klassen).
+- ⚠ Eine Regel ist wieder raus: `.fuss{break-before:avoid}` war von ihrem Fehlen nicht zu unterscheiden (Gegenprobe „nicht gefangen“).
+  ⚠ Ein eigener Fehler in der Probe: zwei Namen mit gleichem Anfang („Würziger Pfirsich-Punsch …“) – die Erkennung sucht jetzt 30 Zeichen weit, nach dem vorigen.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen; die Android-WebView druckt in eigener WebView mit eigenem Rand – passt ein „eine Seite“-Rezept dort
+  doch nicht, greift die Zwei-Seiten-Regel (Zubereitung auf Seite 2), nicht ein Rest-Schritt · kleiner als 82 % wird nie gesetzt · ohne Browser (Node)
+  bleibt das Dokument ungesetzt · die App zeigt beim Messen keine eigene Warteanzeige (gemessen ~0,3 s für 42 Rezepte am Rechner, am Tablet länger).

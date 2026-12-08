@@ -11,7 +11,7 @@ const REZEPT = { id: 3, uid: 'r-probe', name: 'Kartoffelsuppe', cat: 'suppe', se
   translations: { en: { name: 'Potato soup', ingredients: ['potatoes', 'stock', 'cream', 'nutmeg', 'salt'], steps: ['Peel and dice the potatoes.', 'Boil in the stock for 20 minutes.', 'Purée and season.'] } } };
 const FEST = { datum: '23. November 2026', fuss: 'Mein Rezeptbuch' };
 const rumpf = (html) => html.slice(html.indexOf('<body>'));
-const ELEMENTE = new Set(['html', 'head', 'meta', 'title', 'style', 'body', 'h1', 'h2', 'p', 'div', 'span', 'img', 'table', 'tr', 'td', 's', 'ol', 'ul', 'li', 'section']);
+const ELEMENTE = new Set(['article', 'html', 'head', 'meta', 'title', 'style', 'body', 'h1', 'h2', 'p', 'div', 'span', 'img', 'table', 'tr', 'td', 's', 'ol', 'ul', 'li', 'section']);   /* article: Rezeptblatt für druckSetzen (Paket F, 08.12.2026) */
 const ATTRIBUTE = new Set(['lang', 'charset', 'http-equiv', 'content', 'class', 'src', 'alt']);
 /** Das Dokument trägt kein Skript und keine Adresse im Netz: JEDES „<…>“ außerhalb des Stils ist ein bekanntes Element in fester
  *  Form mit bekannten Attributen, jedes src ist ein eingebettetes Bild, und der Stil lädt nichts nach. Text bleibt Text. */
@@ -172,4 +172,17 @@ test('Notizen zum ganzen Rezept stehen im Druck, entschärft und mit ihren Zeile
   assert.ok(druckRezept({ uid: 'x', name: 'Mojito', ings: [], steps: [{ txt: 'Rühren.' }], notes: 'x' }, { sprache: 'en' }).includes('>Notes<'));
   assert.ok(!druckRezept({ uid: 'y', name: 'Ohne', ings: [], steps: [{ txt: 'Rühren.' }] }).includes('>Notizen<'));
   assert.ok(!druckRezept({ uid: 'z', name: 'Leer', ings: [], steps: [{ txt: 'Rühren.' }], notes: '   ' }).includes('>Notizen<'));
+});
+
+// ───────────── Paket F: Seitenaufteilung (druckSetzen) ─────────────
+test('Druck · Seiten: jedes Rezeptblatt trägt die Marke für druckSetzen, die Zubereitung hält geschlossen; ohne Browser bleibt das Dokument, wie es ist', async () => {
+  const { druckSetzen, REZEPT_MARKE, DRUCK_ENGER } = await import('../kern/ausgabe/druck.mjs');
+  const h = druckRezept(REZEPT, FEST);
+  assert.equal(h.split(REZEPT_MARKE).length, 2, 'genau ein Rezeptblatt');
+  assert.ok(h.includes('<div class="zubereitung">\n<h2>Zubereitung</h2>'), 'Überschrift und Schritte in einem Block');
+  for (const r of ['.zubereitung{break-inside:avoid', '.rezept.lang .zubereitung{break-inside:auto', '.rezept.eng1{zoom:.94}', '.rezept.eng3{zoom:.82}']) assert.ok(h.includes(r), 'Stil: ' + r);
+  assert.deepEqual(DRUCK_ENGER, [0.94, 0.88, 0.82], 'drei Stufen, nie kleiner als 82 %');
+  assert.equal(await druckSetzen(h), h, 'in Node (kein Browser) unverändert');
+  assert.equal(await druckSetzen(h, { dokument: { body: {}, createElement: () => ({}) } }), h, 'ein Dokument ohne Fenster misst nicht');
+  const liste = druckListe('Einkauf', ['Mehl']); assert.ok(!liste.includes(REZEPT_MARKE), 'eine Liste ist kein Rezeptblatt (drucke() setzt sie nicht)');
 });
