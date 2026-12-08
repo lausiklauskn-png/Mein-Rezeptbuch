@@ -26,11 +26,14 @@ r0 = umkreis(L)
 def setze(leinwand, faktor):
     z = L.resize((round(L.width*faktor), round(L.height*faktor)), Image.LANCZOS)
     leinwand.alpha_composite(z, ((N-z.width)//2, (N-z.height)//2)); return leinwand
-# Android: sichtbar ist ein Kreis mit Radius 341 (72 von 108 dp). Die Zeichnung bleibt bei 88 % davon: 300 px.
-vg = setze(Image.new('RGBA', (N, N), (0, 0, 0, 0)), 300 / r0)
+# Android: sichtbar sind 683 px (72 von 108 dp). Gesetzt wird nach dem Rahmen der Zeichnung, nicht nach ihrem Umkreis:
+# die längere Seite füllt 63 % der Kante (645 px, 94 % des Sichtbaren). Nach dem Umkreis (Radius 300) blieb eine breite,
+# flache Zeichnung bei 47 % der Kante – auf dem Startbildschirm winzig neben anderen Apps (Klaus 08.12.2026).
+ANTEIL = float(__import__('os').environ.get('ZEICHEN_ANTEIL', '0.63'))   # zum Vergleichen überschreibbar
+vg = setze(Image.new('RGBA', (N, N), (0, 0, 0, 0)), ANTEIL * N / max(L.size))
 # Einzelbild (Windows, ältere Android-Starter): abgerundetes Quadrat ohne Rand, die Zeichnung füllt höchstens 76 % der Kante.
 maske = Image.new('L', (N, N), 0); ImageDraw.Draw(maske).rounded_rectangle((0, 0, N-1, N-1), radius=200, fill=255)
 einzeln = Image.new('RGBA', (N, N), (0, 0, 0, 0)); einzeln.paste(hg, (0, 0), maske)
 einzeln = setze(einzeln, 0.76 * N / max(L.size))
 hg.save(f'{ziel}/icon-background.png'); vg.save(f'{ziel}/icon-foreground.png'); einzeln.save(f'{ziel}/icon-only.png')
-print(art, 'Umkreis', round(r0), '→ 300 · Einzelbild', round(0.76*N), 'px')
+print(art, 'Rahmen', L.size, '→', round(ANTEIL*N), 'px (Umkreis', round(r0*ANTEIL*N/max(L.size)), 'von 341) · Einzelbild', round(0.76*N), 'px')
