@@ -27,9 +27,21 @@ const FAELLE = [
   { name: 'Bon: Rabatt nicht abgezogen', datei: 'kern/import/bon.mjs', alt: 'p.preis = rund2(p.preis + preis);', neu: 'p.preis = p.preis;', probe: 'kern-bon', rot: 'REWE-Bon' },
   { name: 'Kern: Bon-Liste nimmt alles', datei: 'kern/oberflaeche/tresorordner.mjs', alt: '.filter((x) => x && istBonDatei(x.name))', neu: '.filter((x) => x)', probe: 'kern-tresor', rot: 'Bons: Liste nur .pdf/.txt' },
   { name: 'Android: jede Endung', datei: 'paket/android/TresorOrdnerPlugin.java.vorlage', alt: '(x.equals("json") || x.equals("pdf") || x.equals("txt"))', neu: '(true)', probe: 'android', rot: 'Bons: intent-filter' },
+  /* Paket D (Klaus 08.12.2026): Dosen, Früchte nach Kilopreis, eigenes Stückgewicht, nicht mitrechnen, QR, Sicherung als .txt */
+  { name: 'Packungs-Regel weg', datei: 'kern/modell/kosten.mjs', alt: "if (istPackungswort(zutat && zutat.unit) && pe.basis !== 'stk') {", neu: 'if (false) {', probe: 'kern-kosten', rot: 'Packungswort: „1 Dose Mango“' },
+  { name: 'Mango weg', datei: 'kern/modell/kosten.mjs', alt: '  mango: 200, ', neu: '  ', probe: 'kern-kosten', rot: 'Früchte nach Kilopreis' },
+  { name: 'Bund gleich Blatt', datei: 'kern/modell/kosten.mjs', alt: 'if (uz !== up && ((uz in KRAUT_G)', neu: 'if (false && uz !== up && ((uz in KRAUT_G)', probe: 'kern-kosten', rot: 'Bund ist nicht Blatt' },
+  { name: 'Liste schlägt eigenes Gewicht', datei: 'kern/modell/kosten.mjs', alt: 'const gZutat = () => eigen ?? gewichtJe(zutat.unit, zutat.name)', neu: 'const gZutat = () => gewichtJe(zutat.unit, zutat.name) ?? eigen', probe: 'kern-kosten', rot: 'Eigenes Stückgewicht schlägt die Liste' },
+  { name: 'Schalter zählt als ohne Preis', datei: 'kern/modell/kosten.mjs', alt: 'if (ohne.has(k)) { vorrat++;', neu: 'if (false) { vorrat++;', probe: 'kern-kosten', rot: 'Nicht mitrechnen (Vorrat, Garten)' },
+  { name: 'Kosten im QR-Code', datei: 'kern/teilen/qr.mjs', alt: '  if (z) d.t = z;\n', neu: '  if (z) d.t = z;\n  if (rezept && rezept.kosten) d.k = rezept.kosten;\n', probe: 'kern-kosten', rot: 'im QR-Code nicht' },
+  { name: 'Fenster: kein Hinweis zur Dose', datei: 'neu/kosten.mjs', alt: '${r.ings.some((z) => istPackungswort(z.unit)) ?', neu: '${false ?', probe: 'browser', rot: 'kurzer Hinweis auf Füllmenge' },
+  { name: 'Fenster: kein Gewichtsfeld', datei: 'neu/kosten.mjs', alt: 'const stueckNoetig = (zeile, z) => !zeile.vorrat &&', neu: 'const stueckNoetig = (zeile, z) => false &&', probe: 'browser', rot: 'statt Sackgasse das Feld' },
+  { name: 'Fenster: Schalter ohne Wirkung', datei: 'neu/kosten.mjs', alt: 'K.kosten = ohneSetzen(K.kosten, z.name, el.checked); nachrechnen();', neu: 'nachrechnen();', probe: 'browser', rot: '„nicht mitrechnen“: die Zeile zeigt' },
+  { name: 'Schalter ohne neue Berechnung', datei: 'neu/kosten.mjs', alt: 'JSON.stringify([preiseJetzt(kosten), (kosten && kosten.ohne) || [], (kosten && kosten.stueck) || {}])', neu: 'JSON.stringify([preiseJetzt(kosten)])', probe: 'browser', rot: 'nach dem Schließen auch so' },
+  { name: 'Sicherung als .txt wird Bon', datei: 'neu/app.mjs', alt: "(text && !/^\\s*[{[]/.test(text) && (/\\.txt$/i", neu: "(text && (/\\.txt$/i", probe: 'browser', rot: 'eine Sicherung als text/plain' },
   { name: 'Windows: Verschieben ohne Endungsprüfung', datei: 'paket/windows/pfad.cjs', alt: "  if (!TRESOR_ENDUNGEN.includes(endungVon(von)) || endungVon(von) !== endungVon(nach)) return 'Endung abgelehnt';\n", neu: '', probe: 'windows', rot: 'Tresor-Bons' },
 ];
-const PROBE = { browser: ['node', ['tests/smoke_neu_kosten.mjs']], 'kern-bon': ['node', ['--test', 'test/kern-bon.test.js']], 'kern-tresor': ['node', ['--test', 'test/kern-tresorordner.test.js']],
+const PROBE = { browser: ['node', ['tests/smoke_neu_kosten.mjs']], 'kern-kosten': ['node', ['--test', 'test/kern-kosten.test.js']], 'kern-bon': ['node', ['--test', 'test/kern-bon.test.js']], 'kern-tresor': ['node', ['--test', 'test/kern-tresorordner.test.js']],
   android: ['node', ['--test', 'test/paket-android-teilen.test.js']], windows: ['node', ['--test', 'test/paket-windows-dateien.test.js']] };
 const nur = process.env.NUR_FALL || '', faelle = FAELLE.filter((f) => !nur || f.name.includes(nur));
 
