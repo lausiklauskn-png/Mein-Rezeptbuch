@@ -71,7 +71,7 @@ try {
     const r = await p.evaluate(() => window.__rufe), html = await p.evaluate(() => window.__gedruckt || '');
     ok(r.map((x) => x.m).join(',').startsWith('beginne,teil') && r.at(-1)?.m === 'drucke', 'Buch-Teil: beginne → teil … → drucke', r.map((x) => x.m).join(','));
     ok(r.at(-1)?.name === 'Mein Rezeptbuch – Teil 1/2', 'der Druckauftrag heißt „… – Teil 1/2“', r.at(-1)?.name);
-    ok((html.match(/<article class="rezept"/g) || []).length === 25, 'beim Plugin kommt der ganze Teil an (25 Rezepte)');
+    ok((html.match(/<article class="rezept[" ]/g) || []).length === 25, 'beim Plugin kommt der ganze Teil an (25 Rezepte)');   /* Paket F: gesetzt, also mit eng1–eng3 (benannt) */
     ok(!(await p.locator('iframe[data-kern-druck]').count()), 'kein Rahmen, kein window.print() in der APK');
     ok(/^✓/.test(await p.locator('[data-buch-teil="0"]').innerText()), 'der Teil ist als gedruckt markiert');
     await p.evaluate(() => { window.__rufe = []; }); const name = await rezeptDrucken(p); await warte(600);

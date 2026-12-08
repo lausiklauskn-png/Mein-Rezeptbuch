@@ -4,8 +4,8 @@
  "dateien": {
   "kern/README.md": "89a11f9fb028e18cdf730f46b9689b1d979bdf54c3b95eb62ddd1dad0acf39c9",
   "kern/ausgabe/ausgabe.mjs": "56d01a3a8b5855af233956c5ecf83d66df138ddc0896cede65a74192fd626ecf",
-  "kern/ausgabe/buch.mjs": "a355dc0130dea07a6921d82a7dd229ded5e57afe865c4f3a9906db95428939dd",
-  "kern/ausgabe/druck.mjs": "e859faafb25b7ab3054c54b58b9e6ebf851c60e3b21ae13c94cc2f9732428603",
+  "kern/ausgabe/buch.mjs": "716a0fe84ceef5e3f9984d2e42af427d61fc5110ee9f45130d1a504055f23f6b",
+  "kern/ausgabe/druck.mjs": "8753dc61dbcee7932e297812c53d473f9ecb3b10f8ca06d78d1d1ebfa7359559",
   "kern/ausgabe/eigenbuch.mjs": "3a02fa4474c9194da9ee7037806c1c681b2ddfb0467f6fdd8ae0e801bbbf993d",
   "kern/ausgabe/ics.mjs": "695e976d3b67d40ff334db9252108ce4cd98e6f2bcccca9a0ef668b145dcc67c",
   "kern/ausgabe/kreativbuch.mjs": "383bf4289d104b806754a6a49a6c272c15cec7678d10480f52eacc916b19d3bd",

@@ -35,7 +35,7 @@ const grund = (kopf, abschnitt) => `@page{size:A4;margin:2cm 2cm 2.2cm}
 *{box-sizing:border-box}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:Georgia,'Times New Roman',serif;color:#2a1a0a;background:#fff;max-width:16cm;margin:0 auto;font-size:10pt;line-height:1.4}
-${kopf}{font-size:20pt;color:var(--f);margin:0 0 4pt;line-height:1.2}
+${kopf}{font-size:20pt;color:var(--f);margin:0 0 4pt;line-height:1.2;break-after:avoid;page-break-after:avoid}
 ${abschnitt}{font-size:7.5pt;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--f);border-bottom:1pt solid var(--f);padding-bottom:4pt;margin:14pt 0 8pt;break-after:avoid;page-break-after:avoid}
 .kasten{display:inline-block;width:10pt;height:10pt;border:1.5pt solid var(--f);border-radius:2pt}
 .fuss{margin-top:20pt;padding-top:8pt;border-top:1pt solid #e8ddd0;font-size:7.5pt;color:#777;display:flex;justify-content:space-between;gap:12pt}
@@ -64,7 +64,19 @@ ol li{display:flex;gap:10pt;margin-bottom:10pt;break-inside:avoid;page-break-ins
 .nr{background:var(--f);color:#fff;min-width:22pt;height:22pt;border-radius:50%;font-size:8pt;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .st{font-size:9.5pt;line-height:1.6;padding-top:3pt}
 .wort{margin-top:14pt;padding:8pt 10pt;background:#f5efe8;border-left:3pt solid var(--f);font-size:8.5pt;font-style:italic;color:#5a3a20}
+.meta,.bild{break-after:avoid;page-break-after:avoid}
+.bild,tr{break-inside:avoid;page-break-inside:avoid}
+.zubereitung{break-inside:avoid;page-break-inside:avoid}
+.rezept.lang .zubereitung{break-inside:auto;page-break-inside:auto}
+.rezept.eng1{zoom:.94}
+.rezept.eng2{zoom:.88}
+.rezept.eng3{zoom:.82}
 `;
+/* Seitenaufteilung (Klaus 08.12.2026, Paket F): passt ein Rezept auf eine Seite, steht es auf einer – notfalls etwas kleiner
+   (eng1–eng3, gesetzt von druckSetzen, das VOR dem Druck misst; im Druck selbst läuft kein Skript). Passt es nicht, steht die
+   Zubereitung geschlossen auf der nächsten Seite (.zubereitung zusammenhalten) und Bild und Zutaten auf der ersten. Ist die
+   Zubereitung selbst länger als eine Seite, läuft sie weiter, aber kein Schritt reißt (ol li). Die Zutatentabelle hält NICHT als
+   Ganzes zusammen (nur Zeile für Zeile): sonst stand bei langen Listen der Name allein auf einer Seite. */
 /** Der Stil eines Rezeptblatts für ein Dokument, das mehrere Rezepte trägt (das Buch, buch.mjs): derselbe Text wie hier,
  *  nur stehen Rezeptname und Abschnitts-Überschrift dort unter anderen Elementen (stufe 3: h3 und h4). So gibt es EINE Anmutung. */
 export const rezeptStil = (stufe = 1) => grund('h' + stufe, 'h' + (stufe + 1)) + REZEPT_STIL;
@@ -104,7 +116,7 @@ const fussZeile = (fuss, datum, sprache) => { const t = druckDatum(datum, sprach
  *  datum: steht unten rechts; Date, fertiger Text oder null für „kein Datum“ (ohne Angabe heute). */
 export function druckRezept(rezept, { portionen, sprache = 'de', mitBild = true, kategorieName = '', farbe, fuss = '', datum = new Date(), kosten = '' } = {}) {
   const t = rezeptTeile(rezept, { portionen, sprache, mitBild, kategorieName, kosten });
-  return dokument(t.name, sprache, farbe, REZEPT_STIL + (t.ausschnitt ? `.bild img{${t.ausschnitt}}\n` : ''), [...t.teile, fussZeile(fuss, datum, sprache)].filter(Boolean).join('\n'));
+  return dokument(t.name, sprache, farbe, REZEPT_STIL + (t.ausschnitt ? `.bild img{${t.ausschnitt}}\n` : ''), `<article class="rezept">\n${[...t.teile, fussZeile(fuss, datum, sprache)].filter(Boolean).join('\n')}\n</article>`);
 }
 
 /** Bildausschnitt wie in der App als Stil-Text: Lage in Prozent, Vergrößerung 1 bis 3; nur Zahlen in ihren Grenzen. Ohne Ausschnitt ''. */
@@ -147,7 +159,7 @@ export function rezeptTeile(rezept, { portionen, sprache = 'de', mitBild = true,
     kosten ? `<p class="kosten">${esc(String(kosten))}</p>` : '',
     bild ? `<div class="bild"><img src="${esc(bild)}" alt="${esc(name)}"></div>` : '',
     zutaten ? `<${h2}>${esc(text(sprache, 'Zutaten', 'Ingredients'))}</${h2}>\n<table>\n${zutaten}\n</table>` : '',
-    schritte ? `<${h2}>${esc(text(sprache, 'Zubereitung', 'Preparation'))}</${h2}>\n<ol>\n${schritte}\n</ol>` : '',
+    schritte ? `<div class="zubereitung">\n<${h2}>${esc(text(sprache, 'Zubereitung', 'Preparation'))}</${h2}>\n<ol>\n${schritte}\n</ol>\n</div>` : '',
     notizen ? `<${h2}>${esc(text(sprache, 'Notizen', 'Notes'))}</${h2}>\n<p class="notizen">${esc(notizen)}</p>` : '',
     kommentar ? `<div class="wort">${esc('„' + kommentar + '“')}</div>` : '',
   ].filter(Boolean);
@@ -172,6 +184,59 @@ export function druckListe(titel, zeilen, { sprache = 'de', farbe, fuss = '', da
     gruppen.size ? '' : `<p>${esc(text(sprache, 'Die Liste ist leer.', 'The list is empty.'))}</p>`,
     fuss ? fussZeile(fuss, null, sprache) : ''].filter(Boolean).join('\n');
   return dokument(kopf, sprache, farbe, LISTEN_STIL, rumpf);
+}
+
+/** Woran druckSetzen ein Rezeptblatt erkennt: druckRezept und buchPdf setzen jedes Rezept in <article class="rezept">. Rezepttext ist
+ *  entschärft, die Marke kann also nicht aus einem Rezept kommen. */
+export const REZEPT_MARKE = '<article class="rezept"';
+/** Die Stufen „etwas kleiner“ (Klaus: „notfalls mit etwas kleinerer Schrift“): eng1 … eng3 im Stil, kleiner wird es nie. */
+export const DRUCK_ENGER = [0.94, 0.88, 0.82];
+/** Höhe der beschreibbaren Fläche einer A4-Seite (297 mm − 2 cm oben − 2,2 cm unten, @page) und was davon frei bleibt, falls der Druck
+ *  ein wenig anders rechnet als die Messung (Rundung der Schrift, Rand des Geräts). */
+export const DRUCK_SEITE_MM = 255, DRUCK_RESERVE = 0.97;
+const kannMessen = (dok) => { try { return !!(dok && dok.body && typeof dok.createElement === 'function' && dok.defaultView && typeof dok.defaultView.getComputedStyle === 'function'); } catch { return false; } };
+
+/** Setzt ein Druck-Dokument, BEVOR es gedruckt wird (Klaus 08.12.2026, Paket F): misst jedes Rezeptblatt in einem unsichtbaren
+ *  Rahmen in Druckbreite (17 cm) und trägt eng1–eng3 ein, wenn es erst etwas kleiner auf eine Seite passt. Das Druck-Dokument selbst
+ *  darf kein Skript tragen (DRUCK_RICHTLINIE, Rahmen ohne allow-scripts, Android-WebView ohne JavaScript) – darum wird hier, in der
+ *  App, vorher entschieden. Passt ein Rezept auch mit der kleinsten Stufe nicht, bleibt es, wie es ist: der Stil hält dann die
+ *  Zubereitung geschlossen auf der nächsten Seite.
+ *  Zurück: das Dokument mit den Klassen (ohne Rezeptblatt, ohne Browser oder bei einem Fehler: unverändert). frist: ms für das Laden.
+ *  Braucht ein Rezept zwei Seiten und passt Seite 1 (bis zur Zubereitung) oder Seite 2 (die Zubereitung) erst etwas kleiner, wird
+ *  es ebenso etwas kleiner gesetzt.
+ *  wahl (nur zum Nachsehen, z. B. in Proben): bekommt je Rezept { hoehe, seite, stufe, seiten, lang } (Höhen in Pixeln). */
+export async function druckSetzen(html, { dokument: dok = globalThis.document, frist = 20000, wahl } = {}) {
+  const t = String(html ?? '');
+  if (!t.includes(REZEPT_MARKE) || !kannMessen(dok)) return t;
+  const rahmen = dok.createElement('iframe');
+  for (const [k, v] of [['data-kern-druck-mass', ''], ['aria-hidden', 'true'], ['tabindex', '-1'], ['sandbox', 'allow-same-origin'], ['style', 'position:fixed;left:-30000px;top:0;width:17cm;height:600px;border:0;visibility:hidden;pointer-events:none']]) rahmen.setAttribute(k, v);
+  try {
+    await new Promise((fertig, fehl) => { const uhr = setTimeout(() => fehl(new Error('frist')), frist); rahmen.addEventListener('load', () => { clearTimeout(uhr); fertig(); }, { once: true }); rahmen.srcdoc = t; dok.body.appendChild(rahmen); });
+    const d = rahmen.contentDocument; if (!d || !d.body) return t;
+    const mass = d.createElement('div'); mass.style.cssText = `position:absolute;visibility:hidden;height:${DRUCK_SEITE_MM}mm;width:1px`; d.body.appendChild(mass);
+    const seite = mass.getBoundingClientRect().height * DRUCK_RESERVE; mass.remove(); if (!(seite > 0)) return t;
+    const klassen = [];
+    for (const art of d.querySelectorAll('article.rezept')) {
+      /* gemessen wird vom Anfang (im Buch samt Kapitel-Überschrift davor) bis zu einem Merker dahinter – im Koordinatenraum der Seite,
+         also auch mit zoom richtig */
+      const vor = art.previousElementSibling, oben = () => (vor && !vor.matches('article') ? vor : art).getBoundingClientRect().top;
+      const merker = d.createElement('div'); art.after(merker);
+      const hoehe = () => merker.getBoundingClientRect().top - oben();
+      /* zwei Seiten: Kopf (Name, Bild, Zutaten) bis zur Zubereitung auf Seite 1, Zubereitung (samt Notizen dahinter) auf Seite 2 */
+      const zub = art.querySelector('.zubereitung'), teil = () => (zub ? [zub.getBoundingClientRect().top - oben(), merker.getBoundingClientRect().top - zub.getBoundingClientRect().top] : [hoehe(), 0]);
+      const h0 = hoehe(); let stufe = 0, seiten = 1;
+      if (h0 > seite) {
+        for (let i = 0; i < DRUCK_ENGER.length; i++) { art.style.zoom = String(DRUCK_ENGER[i]); if (hoehe() <= seite) { stufe = i + 1; break; } }
+        if (!stufe) { seiten = 2; art.style.zoom = ''; const [k0, z0] = teil();   /* passt Seite 1 oder 2 erst etwas kleiner, dann etwas kleiner */
+          if (zub && (k0 > seite || z0 > seite)) for (let i = 0; i < DRUCK_ENGER.length; i++) { art.style.zoom = String(DRUCK_ENGER[i]); const [k, z] = teil(); if (k <= seite && z <= seite) { stufe = i + 1; break; } } }
+      }
+      /* ist die Zubereitung selbst länger als eine Seite, hält sie nicht zusammen (sonst stünde Seite 1 fast leer da): sie läuft weiter */
+      art.style.zoom = stufe ? String(DRUCK_ENGER[stufe - 1]) : ''; const lang = seiten === 2 && zub && teil()[1] > seite;
+      art.style.zoom = ''; merker.remove(); klassen.push((stufe ? ' eng' + stufe : '') + (lang ? ' lang' : ''));
+      if (typeof wahl === 'function') wahl({ hoehe: Math.round(h0), seite: Math.round(seite), stufe, seiten, lang });
+    }
+    let i = 0; return t.replace(/<article class="rezept"/g, (m) => (klassen[i] ? `<article class="rezept${klassen[i++]}"` : (i++, m)));
+  } catch { return t; } finally { rahmen.remove(); }
 }
 
 /** Die Brücke zum Android-Plugin „Drucken“ (paket/android/DruckenPlugin.java.vorlage, eingesetzt von nachbessern.mjs) oder null.
@@ -212,8 +277,12 @@ async function druckeApk(html, c, { sprache, name }) {
  *  Geräte bauen die Vorschau erst dann fertig), spätestens bis `frist` ms – nur das Aufräumen wartet.
  *  Abgelehnt, wenn kein Browser da ist oder print() scheitert.
  *  dokument: das Dokument der Seite (für Proben ein gestelltes). fenster: das Fenster (für die APK-Erkennung; Proben stellen es).
- *  sprache: Sprache der Fehlermeldung. name: Name des Druckauftrags (sonst der <title>). */
-export function drucke(html, { dokument: dok = globalThis.document, nachlauf = 1000, frist = 600000, sprache = 'de', fenster = globalThis, name } = {}) {
+ *  sprache: Sprache der Fehlermeldung. name: Name des Druckauftrags (sonst der <title>).
+ *  gesetzt: true, wenn druckSetzen schon gelaufen ist (sonst setzt drucke() ein Rezeptblatt vorher selbst). */
+export function drucke(html, opt = {}) {
+  const { dokument: dok = globalThis.document, nachlauf = 1000, frist = 600000, sprache = 'de', fenster = globalThis, name, gesetzt = false } = opt;
+  /* Rezeptblätter werden vorher gesetzt (druckSetzen, Paket F) – auf jedem Weg, auch in der APK; alles andere geht wie bisher sofort */
+  if (!gesetzt && String(html ?? '').includes(REZEPT_MARKE) && kannMessen(dok)) return druckSetzen(html, { dokument: dok }).then((h) => drucke(h, { ...opt, gesetzt: true }));
   const c = druckBruecke(fenster);
   if (c) return druckeApk(html, c, { sprache, name });
   return new Promise((erfuellt, abgelehnt) => {

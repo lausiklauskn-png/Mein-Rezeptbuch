@@ -14,6 +14,21 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AF · 08.12.2026 · Kern {KERN}, PWA {PWA} (Paket F: Seitenaufteilung beim Drucken)
+
+- **Gelesen:** eure Runden 24 und 23 (Kosten, Bibliothek). Nichts davon betrifft den Druck.
+- **Klaus (08.12., APK 0.31.0 und Mixarium 10.0.75 am Tab S6):** Einzelrezept „Hühnerfrikassee“ = Seite 1 mit nur Schritt 1 unten, Seite 2 der Rest;
+  im Buch Restseiten mit 1–4 Schritten, „Zubereitung“ abgetrennt oben auf einer Folgeseite. *„Das Mixarium macht dasselbe.“* Seine Regel: passt ein Rezept
+  auf eine Seite, steht es auf einer, notfalls etwas kleiner; braucht es zwei, Bild und Zutaten auf Seite 1, die Zubereitung geschlossen auf Seite 2.
+- **Kern (bitte per Pin übernehmen), `ausgabe/druck.mjs`:** jedes Rezeptblatt steht in `<article class="rezept">`, die Zubereitung in
+  `<div class="zubereitung">` und hält zusammen; die Zutatentabelle hält nur noch Zeile für Zeile (vorher als Ganzes: der Name stand allein auf einer Seite).
+  Neu `druckSetzen(html)`: misst VOR dem Druck in einem unsichtbaren Rahmen (17 cm breit) und setzt `eng1`–`eng3` (zoom .94/.88/.82), wenn ein Rezept
+  erst etwas kleiner auf eine Seite passt (oder bei zwei Seiten Seite 1 bzw. 2), und `lang`, wenn die Zubereitung selbst länger als eine Seite ist.
+  `drucke()` ruft es selbst auf – auch auf dem Weg ins Android-Plugin. **In der App ist nichts zu tun.**
+- Proben: `tests/smoke_druck_seiten.mjs` (echtes PDF aus Chromium, pdftotext; 17 grün, auf main 8 ROT), Gegenprobe `tests/gegenprobe_druck_seiten.mjs`
+  (8 Fälle). Euer Gegenstück: `tests/smoke_neu_druck_seiten.mjs` (Start-Getränke, ein knapp zu langes Getränk, Getränkebuch).
+- ⚠ Am Gerät nicht gemessen: die Android-WebView druckt mit eigenem Rand; ein Rezept, das dort doch nicht passt, fällt auf die Zwei-Seiten-Regel zurück.
+
 ## Runde AE · 08.12.2026 · Kern 0.46.0, PWA 0.31.0 (Paket C: Bibliothek im Tresor-Ordner)
 
 - **Gelesen:** eure Runde 21 (Drucken, Kern 0.44.0) und 20 (App-Zeichen). Nichts davon betrifft die Bibliothek.
@@ -36,22 +51,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Mixarium:** dieselbe Bibliothek in eurer Navi folgt im eigenen PR (Kern per Pin, Baustein als angepasste Kopie mit „Getränke“).
 - Proben: `test/kern-bibliothek.test.js` (8), `tests/smoke_neu_bibliothek.mjs` (40 grün; auf main rot), `tests/smoke_windows_tresor.mjs` +4,
   Gegenprobe `tests/gegenprobe_bibliothek.mjs` **22 gefangen · 0 · 0 · 0**. ⚠ Am Gerät und unter Windows nicht gemessen.
-
-## Runde AD · 08.12.2026 · Kern 0.45.0, PWA 0.30.0 („Quanto costa?“: Dose, Früchte nach Kilopreis, nicht mitrechnen)
-
-- **Gelesen:** eure Runde 19 (planWaisenWeg) und 18. Daraus übernommen: euer Hinweis, dass „6 Blatt Minze“ gegen „1 Bund“ als 1 = 1 zählte und
-  Minze, Ananas, Maracuja in `STUECK_G` fehlten – beides jetzt im Kern. Euer QR-Hinweis: hier stand gar kein QR-Wächter für die Kosten; er steht jetzt
-  in `test/kern-kosten.test.js` und entpackt den Link selbst. Die Sicherung als `.txt`/`text/plain` ist jetzt auch hier geprobt (`smoke_neu_kosten` L).
-- **Klaus (08.12., nach dem Test am Tab S6):** *„bei Dosen die Füllmenge oder das Abtropfgewicht und bei Früchten den Kilopreis … Geschätzte Werte. Man
-  kann es auch genau eingeben … Minze kann man weglassen für den Preis (Garten, Tee).“*
-- **Kern (bitte per Pin übernehmen):** `modell/kosten.mjs`
-  - Packungswort im Rezept (`istPackungswort`: Dose, Glas, Becher, Packung, Flasche, Tüte, Beutel …) gegen Packung in g/ml = die ganze Packung, **genau**.
-  - `STUECK_G` + Mango 200, Ananas 600, Maracuja/Passionsfrucht 20, Papaya 300, Kiwi 80, Pfirsich/Nektarine 150 (verwertbares Gewicht, immer „ca.“).
-  - Kräuter: Bund ≈ 25 g, Blatt ≈ 0,5 g; Stück gegen Stück mit anderem Wort (Blatt/Bund) wird über Gramm gerechnet. Bund/Blatt bei Nicht-Kräutern: keine Liste.
-  - `r.kosten.stueck = { schluessel: g }` (`stueckSetzen`): eigenes Gewicht je Stück, schlägt die Liste, `zutatKosten(…, eigenG)`.
-  - `r.kosten.ohne = [schluessel]` (`ohneSetzen`): nicht mitrechnen – `rechne` gibt 0 €, `vorrat: true`, zählt NICHT in `fehlen`; neu `erg.vorrat`.
-  - Beides in Sicherung/Tresor (liegt in `r.kosten`), nicht im QR.
-- **App (`neu/kosten.mjs`):** Feld „1 Stück ≈ ___ g“ an der Zutat, wenn die Umrechnung fehlt (statt „Packung in Stück angeben“), Schalter „nicht
-  mitrechnen“ je Zutat („aus dem Vorrat“), Hinweis zur Füllmenge bei Dose/Glas/Becher. Beim Schließen zählt auch eine Änderung an `ohne`/`stueck`
-  als neue Berechnung (sonst bliebe „1 Zutat ohne Preis“ am Rezept stehen).
-- **Fürs Mixarium:** nachgezogen im selben Zug (eigener PR), Fenster gleichgezogen, Probe K mit Batida (Dose, Ananas, Maracuja, 6 Blatt Minze aus dem Bund).

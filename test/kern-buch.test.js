@@ -133,7 +133,10 @@ test('Buch · PDF: Deckblatt, Inhaltsverzeichnis, je Kategorie ein Zwischentitel
   assert.ok(gulasch.includes(`<div class="bild"><img src="${BILD}" alt="Gulasch"></div>`)); assert.ok(gulasch.includes('<span class="sterne">★★★★★</span>')); assert.ok(gulasch.includes('<div class="wort">„Sonntagsessen“</div>'), 'die Notiz am Rezept steht da');
   assert.ok(stil.includes('#r4 .bild img{object-position:20% 80%;transform:scale(2);transform-origin:20% 80%}'), 'der Bildausschnitt gilt je Rezept, nicht für alle');
   assert.ok(!stil.includes('\n.bild img{object-position'), 'kein Ausschnitt, der jedes Bild träfe');
-  for (const regel of ['.deck{', '.kapitel{break-before:page', '.rezept+.rezept{break-before:page', 'table,tr,.bild{break-inside:avoid', 'ol li{display:flex;gap:10pt;margin-bottom:10pt;break-inside:avoid']) assert.ok(stil.includes(regel), 'Seitenumbruch: ' + regel);
+  for (const regel of ['.deck{', '.kapitel{break-before:page', '.rezept+.rezept{break-before:page', '.bild,tr{break-inside:avoid', '.zubereitung{break-inside:avoid', 'ol li{display:flex;gap:10pt;margin-bottom:10pt;break-inside:avoid']) assert.ok(stil.includes(regel), 'Seitenumbruch: ' + regel);
+  /* Paket F (08.12.2026, benannt ersetzt): „table,tr,.bild“ hielt die ganze Zutatentabelle zusammen – bei langen Listen stand der Name allein
+     auf einer Seite. Jetzt hält jede Zeile, und die Zubereitung hält geschlossen (smoke_druck_seiten misst es am PDF). */
+  assert.ok(!stil.includes('table,tr,.bild{break-inside:avoid'), 'die Tabelle hält nicht als Ganzes zusammen');
   assert.ok(!/target-counter|counter\(page/.test(stil), 'keine Seitenzahl, die der Druck nicht ehrlich setzen kann');
 });
 
