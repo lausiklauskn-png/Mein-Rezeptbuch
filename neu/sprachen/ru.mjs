@@ -1202,4 +1202,8 @@ export default {
   'Nichts zugeordnet.': 'Ничего не сопоставлено.',
   'Bons': 'Чеки',
   'Aus „Tresor/Bons“, neueste zuerst. Einen Bon antippen, dann das Rezept wählen.': 'Из «Tresor/Bons», сначала новые. Нажмите на чек, затем выберите рецепт.',
+  'Beim Verkleinern von {0} Bildern wurde die App neu gestartet – wohl zu wenig Speicher. Die Bilder sind nicht angekommen. Bitte weniger auf einmal wählen, etwa 10.': 'Приложение перезапустилось при уменьшении {0} изображений – вероятно, не хватило памяти. Изображения не дошли. Выбирай меньше за раз, около 10.',
+  'Die App wurde während der Bildauswahl neu gestartet – Android hat sie im Hintergrund beendet. Die Bilder sind nicht angekommen. Bitte noch einmal, mit weniger Bildern auf einmal.': 'Приложение перезапустилось во время выбора изображений – Android закрыл его в фоне. Изображения не дошли. Попробуй ещё раз, выбрав меньше за раз.',
+  'Das Buch ist voll (höchstens {0} Bilder).': 'Книга заполнена (не больше {0} изображений).',
+  '{0} gewählt – nur die ersten {1} werden genommen (höchstens {2}).': 'Выбрано {0} – берутся только первые {1} (не больше {2}).',
 };

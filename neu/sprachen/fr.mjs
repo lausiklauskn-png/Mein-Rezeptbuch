@@ -1205,4 +1205,8 @@ export default {
   'Nichts zugeordnet.': 'Rien d’attribué.',
   'Bons': 'Tickets',
   'Aus „Tresor/Bons“, neueste zuerst. Einen Bon antippen, dann das Rezept wählen.': 'De « Tresor/Bons », les plus récents d’abord. Touche un ticket, puis choisis la recette.',
+  'Beim Verkleinern von {0} Bildern wurde die App neu gestartet – wohl zu wenig Speicher. Die Bilder sind nicht angekommen. Bitte weniger auf einmal wählen, etwa 10.': 'L’app a redémarré pendant la réduction de {0} images – sans doute faute de mémoire. Les images ne sont pas arrivées. Choisis-en moins à la fois, environ 10.',
+  'Die App wurde während der Bildauswahl neu gestartet – Android hat sie im Hintergrund beendet. Die Bilder sind nicht angekommen. Bitte noch einmal, mit weniger Bildern auf einmal.': 'L’app a redémarré pendant le choix des images – Android l’a fermée en arrière-plan. Les images ne sont pas arrivées. Réessaie avec moins d’images à la fois.',
+  'Das Buch ist voll (höchstens {0} Bilder).': 'Le livre est plein ({0} images au maximum).',
+  '{0} gewählt – nur die ersten {1} werden genommen (höchstens {2}).': '{0} choisies – seules les {1} premières sont prises ({2} au maximum).',
 };

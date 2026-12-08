@@ -1205,4 +1205,8 @@ export default {
   'Nichts zugeordnet.': 'Nulla assegnato.',
   'Bons': 'Scontrini',
   'Aus „Tresor/Bons“, neueste zuerst. Einen Bon antippen, dann das Rezept wählen.': 'Da «Tresor/Bons», i più recenti prima. Tocca uno scontrino, poi scegli la ricetta.',
+  'Beim Verkleinern von {0} Bildern wurde die App neu gestartet – wohl zu wenig Speicher. Die Bilder sind nicht angekommen. Bitte weniger auf einmal wählen, etwa 10.': 'L’app si è riavviata riducendo {0} immagini – probabilmente memoria insufficiente. Le immagini non sono arrivate. Scegline meno alla volta, circa 10.',
+  'Die App wurde während der Bildauswahl neu gestartet – Android hat sie im Hintergrund beendet. Die Bilder sind nicht angekommen. Bitte noch einmal, mit weniger Bildern auf einmal.': 'L’app si è riavviata durante la scelta delle immagini – Android l’ha chiusa in background. Le immagini non sono arrivate. Riprova con meno immagini alla volta.',
+  'Das Buch ist voll (höchstens {0} Bilder).': 'Il libro è pieno (al massimo {0} immagini).',
+  '{0} gewählt – nur die ersten {1} werden genommen (höchstens {2}).': '{0} scelte – vengono prese solo le prime {1} (al massimo {2}).',
 };

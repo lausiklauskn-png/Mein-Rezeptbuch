@@ -1205,4 +1205,8 @@ export default {
   'Nichts zugeordnet.': 'Nada asignado.',
   'Bons': 'Tiques',
   'Aus „Tresor/Bons“, neueste zuerst. Einen Bon antippen, dann das Rezept wählen.': 'De «Tresor/Bons», los más nuevos primero. Toca un tique y luego elige la receta.',
+  'Beim Verkleinern von {0} Bildern wurde die App neu gestartet – wohl zu wenig Speicher. Die Bilder sind nicht angekommen. Bitte weniger auf einmal wählen, etwa 10.': 'La app se reinició al reducir {0} imágenes – probablemente por falta de memoria. Las imágenes no llegaron. Elige menos a la vez, unas 10.',
+  'Die App wurde während der Bildauswahl neu gestartet – Android hat sie im Hintergrund beendet. Die Bilder sind nicht angekommen. Bitte noch einmal, mit weniger Bildern auf einmal.': 'La app se reinició mientras elegías las imágenes – Android la cerró en segundo plano. Las imágenes no llegaron. Inténtalo de nuevo con menos imágenes a la vez.',
+  'Das Buch ist voll (höchstens {0} Bilder).': 'El libro está lleno (como máximo {0} imágenes).',
+  '{0} gewählt – nur die ersten {1} werden genommen (höchstens {2}).': '{0} elegidas – solo se toman las primeras {1} (como máximo {2}).',
 };
