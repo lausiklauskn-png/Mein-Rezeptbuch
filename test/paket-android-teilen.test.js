@@ -126,7 +126,8 @@ test('TresorOrdner.verschiebe benennt im selben Ordner um (Buch umbenennen), ohn
     const r = lauf(o); assert.equal(r.status, 0, r.stderr);
     const p = readFileSync(join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.'), 'TresorOrdnerPlugin.java'), 'utf8');
     const v = p.slice(p.indexOf('public void verschiebe('), p.indexOf('public void', p.indexOf('public void verschiebe(') + 10));
-    assert.ok(v.indexOf('renameDocument') > 0 && v.indexOf('renameDocument') < v.indexOf('byte[] daten = bytes('), 'erst umbenennen, kopieren nur als Rückfall');
+    const ruf = v.indexOf('bewegt = DocumentsContract.renameDocument(cr(), quelle, zn)');   /* der Aufruf, nicht das Wort im Kommentar */
+    assert.ok(ruf > 0 && ruf < v.indexOf('byte[] daten = bytes('), 'erst umbenennen, kopieren nur als Rückfall');
     assert.match(v, /kind\(b, zielId, zn\) != null\) throw/, 'ein vorhandenes Ziel wird nie überschrieben');
   } finally { rmSync(o, { recursive: true, force: true }); }
 });
