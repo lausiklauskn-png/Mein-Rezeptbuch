@@ -9,7 +9,9 @@
 //    und hält einmal an, wenn darin eine Anweisung an eine KI steht. Ohne Bon und ohne Schlüssel geht alles von Hand.
 //  - Fenster zu → die Berechnung kommt mit Datum in den Verlauf; am Rezept steht nur der Wert („Kosten 15,00 € · 5 Portionen · 3,00 € pro Portion“).
 //  - Ist ein Bon zugeordnet, wandert er nach <Tresor>/Bons/erledigt/.
-import { leseEinkauf, zuordnen, rechne, preisSetzen, preisWeg, verlaufMerken, preiseJetzt, packungAus, preisZahl, bedarf, letzterPreis, schluessel, preisVerlauf, kostenWerte } from '../kern/modell/kosten.mjs';
+//  - Klaus 08.12.2026: „1 Dose“ = die ganze Packung (Füllmenge oder Abtropfgewicht als Packung eintragen); fehlt ein Stückgewicht, steht an der
+//    Zutat „1 Stück ≈ ___ g“ statt einer Sackgasse; je Zutat „nicht mitrechnen“ (Vorrat, Garten): 0 €, zählt nicht unter „ohne Preis“.
+import { leseEinkauf, zuordnen, rechne, preisSetzen, preisWeg, verlaufMerken, preiseJetzt, packungAus, preisZahl, bedarf, letzterPreis, schluessel, preisVerlauf, kostenWerte, ohneSetzen, stueckSetzen, istPackungswort } from '../kern/modell/kosten.mjs';
 import { leseBon, istBon, einzelPreis, pdfText, kiAuftrag, kiAntwort } from '../kern/import/bon.mjs';
 import { frageClaude, jsonAusAntwort } from '../kern/ki/claude.mjs';
 import { kiAnweisungen } from '../kern/pruefung/datei.mjs';
@@ -35,10 +37,11 @@ export function kostenRechner(app) {
 
   /* ---------- eine Zeile je Zutat ---------- */
   function betragText(z) {
+    if (z.vorrat) return `<span class="ko-vorrat-t">${L('aus dem Vorrat', 'from the pantry')}</span>`;
     if (z.fehlt === 'preis') return '–';
     if (z.fehlt === 'packung') return `<span class="ko-frag">${L('Packung?', 'Pack size?')}</span>`;
     if (z.fehlt === 'menge') return `<span class="ko-frag">${L('Anteil schätzen', 'Estimate share')}</span>`;
-    if (z.fehlt === 'umrechnung') return `<span class="ko-frag">${L('Packung in Stück angeben', 'Give the pack in pieces')}</span>`;
+    if (z.fehlt === 'umrechnung') return `<span class="ko-frag">${L('Gewicht je Stück?', 'Weight per piece?')}</span>`;
     if (z.fehlt === 'einheit') return `<span class="ko-frag">${L('Einheit unbekannt', 'Unknown unit')}</span>`;
     return (z.ungefaehr ? L('ca. ', 'approx. ') : '') + euro(z.betrag);
   }
@@ -50,13 +53,21 @@ export function kostenRechner(app) {
     return `<div class="ko-z" data-i="${i}"><span class="ko-name">${menge ? `<b>${esc(menge)}</b> ` : ''}${esc(z.name)}</span>`
       + (ohneMenge ? `<span class="ko-ohne">${L('ohne Menge', 'no amount')}</span>` : `<input class="feld ko-pack" data-i="${i}" value="${esc(packText(p))}" placeholder="${esc(L('500 g', '500 g'))}" aria-label="${esc(fuelle(L('Packung: {0}', 'Pack: {0}'), z.name))}" autocomplete="off">`)
       + `<input class="feld ko-preis" data-i="${i}" inputmode="decimal" value="${esc(preisWert)}" placeholder="${ohneMenge ? '0,10' : '1,99'}" aria-label="${esc(fuelle(ohneMenge ? L('Anteil in Euro: {0}', 'Share in euros: {0}') : L('Preis der Packung: {0}', 'Price of the pack: {0}'), z.name))}" autocomplete="off">`
-      + `<span class="ko-betrag" id="ko-b-${i}">${betragText(erg.zeilen[i])}</span>${letzt}</div>`;
+      + `<span class="ko-betrag" id="ko-b-${i}">${betragText(erg.zeilen[i])}</span>${letzt}`
+      + `<span class="ko-extra"><label class="ko-stk" id="ko-stk-${i}"${stueckNoetig(erg.zeilen[i], z) ? '' : ' hidden'}>${esc(fuelle('1 {0} ≈', stueckWort(z)))} <input class="feld ko-stueck" data-i="${i}" inputmode="decimal" value="${esc(zahlText(eigenG(z)))}" placeholder="${esc(L('Gramm', 'grams'))}" aria-label="${esc(fuelle(L('Gewicht je Stück in Gramm: {0}', 'Weight per piece in grams: {0}'), z.name))}" autocomplete="off"> g</label>`
+      + `<label class="ko-vorrat"><input type="checkbox" data-i="${i}"${vorratAn(z) ? ' checked' : ''}> ${L('nicht mitrechnen', 'do not count')}</label></span></div>`;
   }
+  const eigenG = (z) => ((K.kosten.stueck || {})[schluessel(z.name)] ?? null);
+  const vorratAn = (z) => (K.kosten.ohne || []).includes(schluessel(z.name));
+  const stueckWort = (z) => (z.unit && !istPackungswort(z.unit) ? z.unit : L('Stück', 'piece'));
+  /* Das Feld „1 Stück ≈ ___ g“ steht, wenn die Umrechnung fehlt oder schon ein eigenes Gewicht da ist. */
+  const stueckNoetig = (zeile, z) => !zeile.vorrat && (zeile.fehlt === 'umrechnung' || eigenG(z) != null);
   function summeText(erg) {
     if (!(erg.summe > 0)) return L('Noch kein Preis eingetragen.', 'No price entered yet.');
     const ung = erg.ungefaehr ? L('ca. ', 'approx. ') : '';
     return fuelle(L('Kosten {0} · {1} · {2} pro Portion', 'Cost {0} · {1} · {2} per serving'), ung + euro(erg.summe), app.portionenText(erg.portionen), euro(erg.proPortion))
-      + (erg.fehlen ? ' · ' + (erg.fehlen === 1 ? L('1 Zutat ohne Preis', '1 ingredient without price') : fuelle(L('{0} Zutaten ohne Preis', '{0} ingredients without price'), erg.fehlen)) : '');
+      + (erg.fehlen ? ' · ' + (erg.fehlen === 1 ? L('1 Zutat ohne Preis', '1 ingredient without price') : fuelle(L('{0} Zutaten ohne Preis', '{0} ingredients without price'), erg.fehlen)) : '')
+      + (erg.vorrat ? ' · ' + (erg.vorrat === 1 ? L('1 aus dem Vorrat', '1 from the pantry') : fuelle(L('{0} aus dem Vorrat', '{0} from the pantry'), erg.vorrat)) : '');
   }
 
   /* ---------- Zuordnung (Einkauf oder Bon) ---------- */
@@ -93,6 +104,7 @@ export function kostenRechner(app) {
     return `<div class="ko" id="ko" data-uid="${esc(K.uid)}"><h2 class="ko-kopf">${ic('rechner')}<span>Quanto costa?<small>${esc(app.zeig(r).name)}</small></span></h2>
      <div class="ko-port portion kompakt" role="group" aria-label="${L('Portionen', 'Servings')}"><span class="st"><button data-a="ko-port" data-d="-1" aria-label="${L('Weniger', 'Fewer')}">${ic('minus')}</button><span class="pz" aria-hidden="true">${ic('leute')}</span><button data-a="ko-port" data-d="1" aria-label="${L('Mehr', 'More')}">${ic('plus')}</button></span><small><b id="ko-n">${K.n}</b> ${L('Pers.', 'ppl')}</small></div>
      <p class="ftext">${L('Packung und Preis eintragen, wie auf Bon oder Rechnung. Es zählt nur, was das Rezept davon verbraucht.', 'Enter pack size and price as on the receipt. Only what the recipe uses counts.')}</p>
+     ${r.ings.some((z) => istPackungswort(z.unit)) ? `<p class="ftext ko-hin" id="ko-hin-dose">${L('Dose, Glas, Becher: als Packung die Füllmenge oder das Abtropfgewicht eintragen (steht auf dem Etikett). Gerechnet wird mit dem, was dasteht.', 'Can, jar, tub: enter the net or drained weight as the pack (it is on the label). The app calculates with what is there.')}</p>` : ''}
      <div class="ko-tab" id="ko-tab">${r.ings.map((z, i) => zeileHtml(r, z, i, erg)).join('') || `<p>${L('Dieses Rezept hat keine Zutaten.', 'This recipe has no ingredients.')}</p>`}</div>
      <p class="ko-summe" id="ko-summe" role="status">${esc(summeText(erg))}</p>
      <h3 class="ko-h">${L('Einkauf eingeben', 'Enter the shopping')}</h3>
@@ -113,13 +125,20 @@ export function kostenRechner(app) {
   /* nur die gerechneten Teile neu, damit der Finger im Feld bleibt */
   function nachrechnen() {
     const r = roh(), erg = rechne(r, K.kosten, K.n);
-    erg.zeilen.forEach((z, i) => { const el = $('ko-b-' + i); if (el) el.innerHTML = betragText(z); });
+    erg.zeilen.forEach((z, i) => { const el = $('ko-b-' + i); if (el) el.innerHTML = betragText(z); const s = $('ko-stk-' + i); if (s) s.hidden = !stueckNoetig(z, r.ings[i]); });
     if ($('ko-summe')) $('ko-summe').textContent = summeText(erg);
   }
   function aenderung(ev) {
     const el = ev.target, r = roh(); if (!r) return;
     if (el.id === 'ko-druck' || el.id === 'ko-plan') { K.kosten = { ...K.kosten, [el.id === 'ko-druck' ? 'druck' : 'plan']: el.checked }; return; }
     if (el.classList.contains('ko-wahl')) { K.panel.wahl[+el.dataset.p] = el.value === '' ? '' : +el.value; zeigen(); return; }
+    if (el.closest('.ko-vorrat')) { const z = r.ings[+el.dataset.i]; if (z) { K.kosten = ohneSetzen(K.kosten, z.name, el.checked); nachrechnen(); } return; }
+    if (el.classList.contains('ko-stueck')) {
+      const z = r.ings[+el.dataset.i], roh = el.value.trim(), g = roh ? preisZahl(roh) : null; if (!z) return;
+      el.setAttribute('aria-invalid', String(!!roh && !(g > 0)));
+      if (roh && !(g > 0)) { melde(L('Das Gewicht verstehe ich nicht. Beispiel: 200', 'I do not understand the weight. Example: 200')); return; }
+      K.kosten = stueckSetzen(K.kosten, z.name, g); nachrechnen(); return;
+    }
     const i = +el.dataset.i, z = r.ings[i]; if (!z || !(el.classList.contains('ko-pack') || el.classList.contains('ko-preis'))) return;
     const zeile = el.closest('.ko-z'), packEl = zeile.querySelector('.ko-pack'), preisEl = zeile.querySelector('.ko-preis');
     const preisRoh = preisEl.value.trim(), packRoh = packEl ? packEl.value.trim() : '';
@@ -135,9 +154,9 @@ export function kostenRechner(app) {
   /* Fenster zu: Berechnung mit Datum in den Verlauf (wenn sich etwas geändert hat), am Rezept nur der Wert. */
   function schliessen() {
     if (!K) return; const r = roh(), k = K; K = null; if (!r) return;
-    let kosten = k.kosten; const erg = rechne(r, kosten, k.n), jetzt = JSON.stringify(preiseJetzt(kosten));
+    let kosten = k.kosten; const erg = rechne(r, kosten, k.n), jetzt = stand(kosten);
     if (erg.summe > 0 && (jetzt !== k.vorher || !(kosten.verlauf || []).length)) kosten = verlaufMerken(kosten, erg);
-    if (!(erg.summe > 0) && !(kosten.verlauf || []).length && !Object.keys(kosten.preise || {}).length && kosten.druck !== false && kosten.plan !== false) { delete r.kosten; }
+    if (!(erg.summe > 0) && !(kosten.verlauf || []).length && !Object.keys(kosten.preise || {}).length && !(kosten.ohne || []).length && !Object.keys(kosten.stueck || {}).length && kosten.druck !== false && kosten.plan !== false) { delete r.kosten; }
     else r.kosten = kosten;
     app.s.portion[r.uid] = k.n; sichern(); setTimeout(() => app.zeichne(), 0);
   }
@@ -249,10 +268,12 @@ export function kostenRechner(app) {
     },
   };
   let WARTEND_UID = null;
+  /* Was die Rechnung ändert: Preise, „nicht mitrechnen“, eigene Stückgewichte. Ändert sich eins davon, kommt beim Schließen eine Berechnung in den Verlauf. */
+  const stand = (kosten) => JSON.stringify([preiseJetzt(kosten), (kosten && kosten.ohne) || [], (kosten && kosten.stueck) || {}]);
   function oeffnen(uid, n) {
     const r = app.rezept(uid); if (!r) return;
     WARTEND_UID = uid;
-    K = { uid, n: n || app.s.portion[uid] || r.servings, kosten: r.kosten ? JSON.parse(JSON.stringify(r.kosten)) : {}, vorher: JSON.stringify(preiseJetzt(r.kosten)), panel: null };
+    K = { uid, n: n || app.s.portion[uid] || r.servings, kosten: r.kosten ? JSON.parse(JSON.stringify(r.kosten)) : {}, vorher: stand(r.kosten), panel: null };
     zeigen();
   }
   return {

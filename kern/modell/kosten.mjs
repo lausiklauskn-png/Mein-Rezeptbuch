@@ -11,7 +11,11 @@
 // Am Rezept (r.kosten, bleibt in Sicherung und Tresor, geht NICHT in einen QR-Code):
 //   { preise: { <schluessel>: [{ posten, menge, einheit, preis, anteil?, datum, quelle }] },   // je Zutat, ältester zuerst; gilt der letzte
 //     verlauf: [{ datum, summe, portionen, ungefaehr, fehlen }],                               // je Tag eine Berechnung, ältester zuerst
-//     druck: true|false, plan: true|false }                                                    // im Druck / im Wochenplan zeigen
+//     druck: true|false, plan: true|false,                                                     // im Druck / im Wochenplan zeigen
+//     ohne: [<schluessel>],                                                                    // nicht mitrechnen (Vorrat, Garten): 0 €, nicht „ohne Preis“
+//     stueck: { <schluessel>: g } }                                                            // eigenes Gewicht je Stück (schlägt die Liste)
+//  - Packungswort im Rezept („1 Dose Mango“) und Packung in g/ml („425 g“): 1 Dose = 1 Packung, genau. Füllmenge oder Abtropfgewicht
+//    trägt man als Packung ein; gerechnet wird mit dem, was dasteht (Klaus 08.12.2026).
 
 /* ---------------- Zahlen ---------------- */
 const BRUCH = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
@@ -54,11 +58,20 @@ export function einheit(u) {
   if (STUECKARTIG.test(k)) return { basis: 'stk', faktor: 1, geschaetzt: false };
   return null;
 }
-/* Übliche Gewichte je Stück (für „2 Zwiebeln“ gegen „1 kg Zwiebeln“) – geschätzt, deshalb immer „ungefähr“. Schlüssel gefaltet. */
+/* Packungswörter: „1 Dose“, „1 Glas“, „1 Becher“ … meinen die ganze Packung, nicht eine feste Menge (Klaus 08.12.2026). */
+const PACKUNGSWORT = /^(dose|dosen|glas|gläser|becher|packung|packungen|pck|päckchen|pack|flasche|flaschen|tüte|tüten|beutel|tetrapak|karton|kartons|schale|schalen|netz|tube|tuben)$/;
+/** Ist die Einheit ein Packungswort (Dose, Glas, Becher, Packung, Flasche, Tüte, Beutel …)? */
+export function istPackungswort(u) { return PACKUNGSWORT.test(einhKey(u)); }
+/* Übliche Gewichte je Stück (für „2 Zwiebeln“ gegen „1 kg Zwiebeln“) – geschätzt, deshalb immer „ungefähr“. Schlüssel gefaltet.
+   Früchte mit VERWERTBAREM Gewicht (Fruchtfleisch ohne Schale und Kern): Mango, Ananas, Maracuja, Papaya, Kiwi, Pfirsich (Klaus 08.12.2026). */
 const STUECK_G = { zwiebel: 80, schalotte: 30, knoblauch: 5, knoblauchzehe: 5, ei: 60, eier: 60, kartoffel: 150, tomate: 100, apfel: 150, birne: 150,
   zitrone: 100, limette: 60, orange: 200, banane: 120, moehre: 80, karotte: 80, paprika: 160, zucchini: 250, gurke: 400, aubergine: 300, avocado: 200,
   champignon: 20, ingwer: 30, chili: 10, lauch: 250, porree: 250, sellerie: 500, brokkoli: 450, blumenkohl: 800, salat: 300, mozzarella: 125,
-  broetchen: 60, toast: 25, tortilla: 40, wrap: 60 };
+  broetchen: 60, toast: 25, tortilla: 40, wrap: 60,
+  mango: 200, ananas: 600, maracuja: 20, passionsfrucht: 20, papaya: 300, kiwi: 80, pfirsich: 150, nektarine: 150 };
+/* Kräuter: ein Bund ist nicht ein Blatt. Gewicht je Bund bzw. Blatt (geschätzt). Für andere Zutaten gilt bei Bund/Blatt keine Liste. */
+const KRAUT = new Set(['minze', 'pfefferminze', 'petersilie', 'basilikum', 'schnittlauch', 'dill', 'koriander', 'melisse', 'zitronenmelisse', 'thymian', 'rosmarin', 'salbei', 'estragon', 'kerbel', 'oregano', 'majoran', 'liebstoeckel', 'bohnenkraut', 'kraeuter']);
+const KRAUT_G = { bund: 25, blatt: 0.5, 'blätter': 0.5 };
 
 /* ---------------- Namen ---------------- */
 /** Name gefaltet zum Vergleichen: klein, ä→ae …, nur Buchstaben und Ziffern, ein Leerzeichen. */
@@ -216,22 +229,42 @@ export function bedarf(zutat, faktor = 1) {
   return { wert: z * e.faktor * faktor, basis: e.basis, geschaetzt: e.geschaetzt };
 }
 const stueckGewicht = (name) => { for (const w of falte(name).split(' ').reverse()) { const s = STUECK_G[w] ?? STUECK_G[stammVon(w)] ?? STUECK_G[w.replace(/n$/, '')]; if (s) return s; } return null; };
+const istKraut = (name) => falte(name).split(' ').some((w) => KRAUT.has(w) || KRAUT.has(stammVon(w)) || /(minze|kraeuter|petersilie|basilikum)$/.test(w));
+/** Gewicht EINER Einheit der Zutat in g (geschätzt) oder null. Bund/Blatt nur bei Kräutern; sonst die Stück-Liste. */
+function gewichtJe(unit, name) {
+  const u = einhKey(unit);
+  if (u in KRAUT_G) return istKraut(name) ? KRAUT_G[u] : null;
+  return stueckGewicht(name);
+}
 /**
  * Kosten einer Zutat: { betrag, ungefaehr } oder { fehlt: 'preis'|'packung'|'menge'|'einheit'|'umrechnung' }.
  * preis: { menge, einheit, preis } (Packung) oder { anteil } (fester Betrag für die Grundportionen, z. B. Salz).
  */
-export function zutatKosten(zutat, preis, faktor = 1) {
+export function zutatKosten(zutat, preis, faktor = 1, eigenG = null) {
   if (!preis || (preis.preis == null && preis.anteil == null)) return { fehlt: 'preis' };
   if (preis.anteil != null && Number.isFinite(+preis.anteil)) return { betrag: +preis.anteil * faktor, ungefaehr: true };
   const pm = Number(preis.menge), pe = einheit(preis.einheit ?? '');
   if (!(pm > 0) || !pe) return { fehlt: 'packung' };
+  const packBasis = pm * pe.faktor;
+  /* „1 Dose Mango“ gegen „425 g“: eine Dose ist die ganze Packung – genau, nicht geschätzt. */
+  if (istPackungswort(zutat && zutat.unit) && pe.basis !== 'stk') {
+    const z = mengeZahl(zutat && zutat.amt); if (z == null) return { fehlt: 'menge' };
+    return { betrag: Number(preis.preis) * z * faktor, ungefaehr: pe.geschaetzt };
+  }
   const b = bedarf(zutat, faktor); if (b.fehlt) return { fehlt: b.fehlt };
-  const packBasis = pm * pe.faktor; let brauch = b.wert, ungefaehr = b.geschaetzt || pe.geschaetzt;
+  let brauch = b.wert, ungefaehr = b.geschaetzt || pe.geschaetzt;
+  const eigen = Number(eigenG) > 0 ? Number(eigenG) : null;
+  const gZutat = () => eigen ?? gewichtJe(zutat.unit, zutat.name), gPack = () => gewichtJe(preis.einheit, zutat.name);
   if (b.basis !== pe.basis) {
     const paar = b.basis + '>' + pe.basis;
     if (paar === 'ml>g' || paar === 'g>ml') ungefaehr = true;                                   // Dichte 1
-    else if (paar === 'stk>g' || paar === 'stk>ml') { const g = stueckGewicht(zutat.name); if (!g) return { fehlt: 'umrechnung' }; brauch = b.wert * g; ungefaehr = true; }
-    else if (paar === 'g>stk' || paar === 'ml>stk') { const g = stueckGewicht(zutat.name); if (!g) return { fehlt: 'umrechnung' }; brauch = b.wert / g; ungefaehr = true; }
+    else if (paar === 'stk>g' || paar === 'stk>ml') { const g = gZutat(); if (!g) return { fehlt: 'umrechnung' }; brauch = b.wert * g; ungefaehr = ungefaehr || !eigen; }
+    else if (paar === 'g>stk' || paar === 'ml>stk') { const g = gPack(); if (!g) return { fehlt: 'umrechnung' }; brauch = b.wert / g; ungefaehr = true; }
+  } else if (b.basis === 'stk') {
+    /* Stück gegen Stück, aber andere Wörter: „6 Blatt Minze“ aus „1 Bund“. Nur umrechnen, wenn beide Gewichte bekannt sind (Kräuter). */
+    const uz = einhKey(zutat.unit), up = einhKey(preis.einheit);
+    if (uz !== up && ((uz in KRAUT_G) || (up in KRAUT_G))) { const a = (uz in KRAUT_G) ? gewichtJe(uz, zutat.name) : eigen, c = (up in KRAUT_G) ? gewichtJe(up, zutat.name) : null;
+      if (a && c) { brauch = (b.wert * a) / c; ungefaehr = true; } }
   }
   return { betrag: (Number(preis.preis) / packBasis) * brauch, ungefaehr };
 }
@@ -241,13 +274,28 @@ export function zutatKosten(zutat, preis, faktor = 1) {
  */
 export function rechne(rezept, kosten, portionen) {
   const basis = Number(rezept && rezept.servings) > 0 ? Number(rezept.servings) : 4, n = Number(portionen) > 0 ? Number(portionen) : basis, f = n / basis;
-  const p = preiseJetzt(kosten); let summe = 0, fehlen = 0, ungefaehr = false;
+  const p = preiseJetzt(kosten), ohne = new Set((kosten && Array.isArray(kosten.ohne) && kosten.ohne) || []), st = (kosten && kosten.stueck) || {};
+  let summe = 0, fehlen = 0, ungefaehr = false, vorrat = 0;
   const zeilen = ((rezept && rezept.ings) || []).map((z) => {
-    const k = schluessel(z.name), r = zutatKosten(z, p[k], f);
+    const k = schluessel(z.name);
+    if (ohne.has(k)) { vorrat++; return { name: z.name, schluessel: k, betrag: 0, vorrat: true }; }   /* nicht mitrechnen: aus dem Vorrat */
+    const r = zutatKosten(z, p[k], f, st[k]);
     if (r.fehlt) { fehlen++; return { name: z.name, schluessel: k, fehlt: r.fehlt }; }
     summe += r.betrag; if (r.ungefaehr) ungefaehr = true; return { name: z.name, schluessel: k, betrag: r.betrag, ungefaehr: r.ungefaehr };
   });
-  return { summe: rund2(summe), proPortion: rund2(summe / n), portionen: n, zeilen, fehlen, ungefaehr };
+  return { summe: rund2(summe), proPortion: rund2(summe / n), portionen: n, zeilen, fehlen, ungefaehr, vorrat };
+}
+/** Eine Zutat nicht mitrechnen (an = true) oder wieder mitrechnen. Merker r.kosten.ohne (Schlüssel, je einmal). */
+export function ohneSetzen(kosten, zutatName, an) {
+  const k = schluessel(zutatName), l = ((kosten && Array.isArray(kosten.ohne) && kosten.ohne) || []).filter((x) => x !== k);
+  if (an) l.push(k);
+  const aus = { ...(kosten || {}), ohne: l }; if (!l.length) delete aus.ohne; return aus;
+}
+/** Eigenes Gewicht je Stück einer Zutat (g); leer/0 = wieder die Liste. Merker r.kosten.stueck. */
+export function stueckSetzen(kosten, zutatName, g) {
+  const k = schluessel(zutatName), st = { ...((kosten && kosten.stueck) || {}) };
+  if (Number(g) > 0) st[k] = Number(g); else delete st[k];
+  const aus = { ...(kosten || {}), stueck: st }; if (!Object.keys(st).length) delete aus.stueck; return aus;
 }
 
 /* ---------------- Preise und Verlauf ---------------- */

@@ -10,6 +10,9 @@
 //      zuordnen, danach in Bons/erledigt; ein PDF ohne Textebene wird nicht gelesen. Kein Aufruf nach draußen.
 //  H · KI-Hilfe: nur mit Schlüssel, nur Text (kein Bild, kein PDF im Aufruf), Halt bei einer Anweisung an eine KI, Vorschläge nicht vorgewählt.
 //  I · APK: ein PDF über „Teilen“/„Öffnen mit“ (gestellte Brücke AppDatei) landet im Rechner.
+//  K · Klaus 08.12.2026: „1 Dose“ = die Packung (genau), Früchte nach Kilopreis (ca.), fehlt ein Stückgewicht → Feld „1 Stück ≈ ___ g“,
+//      „nicht mitrechnen“ (0 €, „aus dem Vorrat“, nicht „ohne Preis“) – im Fenster, am Rezept, gemerkt.
+//  L · APK: eine Sicherung als .txt/text/plain (WhatsApp) bleibt eine Sicherung; ein Bon als .txt bleibt ein Bon.
 // Aufruf: WFPDF_KLON=<Workflow-PDF-Klon> node tests/smoke_neu_kosten.mjs   (am Gerät NICHT gemessen)
 import { createRequire } from 'node:module';
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join, resolve } from 'node:path';
@@ -250,6 +253,55 @@ try {
     await p.click('[data-a=ko-uebernehmen]'); await warte(200);
     ok((await toast(p)).includes('3 Preise übernommen'), 'übernommen (geteilt: kein Ordner, nichts zu verschieben)', await toast(p));
     await k.close();
+  }
+  console.log('K · Dose, Früchte nach Kilopreis, eigenes Stückgewicht, nicht mitrechnen');
+  { const BOWL = { uid: 'r-bo', name: 'Mango-Bowl', cat: 'salat', servings: 2, created: '2026-11-01T10:00:00.000Z', modified: '2026-11-01T10:00:00.000Z', steps: [{ txt: 'Mischen.' }],
+      ings: [{ amt: '1', unit: 'Dose', name: 'Mango' }, { amt: '¼', unit: '', name: 'Ananas' }, { amt: '1', unit: '', name: 'Granatapfel' }, { amt: '1', unit: 'Bund', name: 'Minze' }] };
+    const { p, k } = await seite({ rezepte: [BOWL, REZ] });
+    await oeffneRezept(p, 'r-bo'); await p.click('[data-a=kosten]'); await p.waitForSelector('.ko');
+    ok(/Füllmenge oder das Abtropfgewicht/.test(await p.locator('#ko-hin-dose').innerText().catch(() => '')), 'bei einer Dose: kurzer Hinweis auf Füllmenge oder Abtropfgewicht');
+    await setze(p, 0, '425 g', '1,49');
+    ok(await betrag(p, 0) === '1,49 €', '„1 Dose Mango“ + Packung 425 g zu 1,49 € = 1,49 € (genau, kein „ca.“)', await betrag(p, 0));
+    await setze(p, 1, '1 kg', '2,99');
+    ok(await betrag(p, 1) === 'ca. 0,45 €', '„¼ Ananas“ aus 1 kg zu 2,99 € ≈ 0,45 € (verwertbares Gewicht, „ca.“)', await betrag(p, 1));
+    ok(await p.locator('#ko-stk-2').isHidden(), 'solange kein Preis da ist, steht kein Gewichtsfeld');
+    await setze(p, 2, '1 kg', '4,00');
+    ok((await betrag(p, 2)).includes('Gewicht je Stück?') && await p.locator('#ko-stk-2').isVisible(), 'Granatapfel unbekannt: statt Sackgasse das Feld „1 Stück ≈ ___ g“', await betrag(p, 2));
+    const feld = zeile(p, 2).locator('.ko-stueck');   /* fehlt das Feld, wird es GEMELDET (rote Zeile mit Namen), nicht geworfen */
+    if (await feld.count()) { await feld.fill('250'); await feld.press('Tab'); await warte(80); }
+    ok(await betrag(p, 2) === '1,00 €', 'eigenes Gewicht 250 g: 1,00 €', await betrag(p, 2));
+    const vorher = glatt(await p.locator('#ko-summe').innerText());
+    ok(vorher.includes('1 Zutat ohne Preis'), 'Minze ohne Preis zählt als „ohne Preis“', vorher);
+    const schalter = zeile(p, 3).locator('.ko-vorrat input'), hatSchalter = await schalter.count() === 1;
+    ok(hatSchalter, 'je Zutat ein Schalter „nicht mitrechnen“');
+    if (hatSchalter) { await schalter.check(); await warte(80); }
+    const nachher = glatt(await p.locator('#ko-summe').innerText());
+    ok(await betrag(p, 3) === 'aus dem Vorrat', '„nicht mitrechnen“: die Zeile zeigt „aus dem Vorrat“', await betrag(p, 3));
+    ok(!nachher.includes('ohne Preis') && nachher.includes('1 aus dem Vorrat') && nachher.startsWith('Kosten ca. 2,94 €'), '… zählt NICHT unter „ohne Preis“, die Summe bleibt', nachher);
+    await p.click('.ko [data-a=fenster-zu]'); await p.waitForSelector('.kosten-zeile', { timeout: 5000 }).catch(() => {});
+    const wert = glatt(await p.locator('.kosten-zeile').innerText({ timeout: 3000 }).catch(() => ''));
+    ok(wert === 'Kosten ca. 2,94 € · 2 Portionen · 1,47 € pro Portion', 'am Rezept: der Wert ohne „ohne Preis“', wert);
+    const b = await bestandWenn(p, (x) => x?.zustand?.rezepte?.find((r) => r.uid === 'r-bo')?.kosten?.verlauf?.length === 1);
+    const kos = b.zustand.rezepte.find((r) => r.uid === 'r-bo').kosten;
+    ok(JSON.stringify(kos.ohne) === '["minz"]' && JSON.stringify(kos.stueck) === '{"granatapfel":250}' && kos.verlauf[0].fehlen === 0, 'gemerkt am Rezept: ohne und eigenes Gewicht, im Verlauf 0 ohne Preis', JSON.stringify({ ohne: kos.ohne, stueck: kos.stueck, v: kos.verlauf }));
+    await p.click('[data-a=kosten]'); await p.waitForSelector('.ko');
+    ok(hatSchalter && await schalter.isChecked() && await feld.count() && await feld.inputValue() === '250', 'wieder geöffnet: Schalter und Gewicht stehen noch da');
+    if (hatSchalter) { await schalter.uncheck(); await warte(80); }
+    ok(glatt(await p.locator('#ko-summe').innerText()).includes('1 Zutat ohne Preis'), 'Schalter zurück: die Minze zählt wieder als „ohne Preis“');
+    await p.click('.ko [data-a=fenster-zu]'); await warte(200);
+    ok(glatt(await p.locator('.kosten-zeile').innerText({ timeout: 3000 }).catch(() => '')).endsWith('1 Zutat ohne Preis'), 'und am Rezept steht es nach dem Schließen auch so (neue Berechnung im Verlauf)');
+    await k.close();
+  }
+
+  console.log('L · APK: Sicherung als .txt bleibt Sicherung, Bon als .txt bleibt Bon');
+  { const sich = JSON.stringify({ version: 11, recipes: [{ uid: 'r-wa', name: 'Aus WhatsApp', servings: 2, ings: [{ amt: '1', unit: '', name: 'Ei' }], steps: [{ txt: 'Kochen.' }] }] });
+    const { p, k } = await seite({ apk: { name: 'Sicherung.txt', typ: 'text/plain', text: sich } });
+    ok(await bis(p, () => /1 Rezept in der Datei/.test(document.querySelector('#datei-inhalt')?.innerText || ''), null, 15000), 'eine Sicherung als text/plain/.txt: die Frage „Datei einlesen“', await p.locator('.fenster').innerText().catch(() => ''));
+    ok(await p.locator('[data-a=ko-bon-rezept]').count() === 0, '… und nicht „für welches Rezept?“');
+    await k.close();
+    const s2 = await seite({ apk: { name: 'Bon.txt', typ: 'text/plain', text: 'LIDL\nSAHNE 200ML 0,79 A\nzu zahlen 0,79\n' } });
+    ok(await bis(s2.p, () => document.querySelector('[data-a=ko-bon-rezept]'), null, 15000), 'ein Bon als .txt: die App fragt „für welches Rezept?“');
+    await s2.k.close();
   }
   ok(fehler.length === 0, 'keine Fehler in der Konsole', fehler.slice(0, 3).join(' | '));
 } catch (f) { rot++; console.log('  ✗ ROT: Absturz — ' + String(f?.message || f).split('\n')[0]); }
