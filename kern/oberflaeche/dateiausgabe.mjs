@@ -7,6 +7,7 @@
 //   Android-Hülle: das Plugin `AppDatei` (paket/android/AppDateiPlugin.java.vorlage, eingesetzt von nachbessern.mjs):
 //     speichern  Androids eigener Speichern-Dialog (der Nutzer wählt Ort und Namen), zurück der Name, unter dem es liegt
 //     teilen     das Teilen-Menü von Android (WhatsApp, Mail, Drive …) mit der Datei
+//     teileText  dasselbe Menü mit Text oder einem Link (ACTION_SEND text/plain, Paket H 08.12.2026)
 //     eingang    eine Datei, die mit „Öffnen mit“ oder „Teilen“ an die App ging (einmal abholen; das Fenster-Ereignis
 //                `appdateieingang` meldet, dass eine neue da ist)
 // Jede Antwort sagt, was WIRKLICH geschah – daraus macht die App ihre Meldung. Eine ältere APK ohne das Plugin lehnt ab; dann gilt
@@ -57,10 +58,36 @@ export async function dateiSpeichern(name, inhalt, typ = 'application/json', w =
  *  { art: 'nicht-moeglich' } (weder Plugin noch Web-Teilen mit Dateien) · { art: 'fehler', text }. */
 export async function dateiTeilen(name, inhalt, typ = 'application/json', titel = name, w = globalThis) {
   const br = dateiBruecke(w);
-  if (br) { try { await br('teilen', { name, typ, titel, b64: await alsBase64(inhalt) }); return { art: 'geteilt' }; } catch (f) { return /not implemented|nicht vorhanden|UNIMPLEMENTED/i.test(String(f?.message || f?.code || f)) ? { art: 'nicht-moeglich' } : { art: 'fehler', text: String(f?.message || f) }; } }
+  if (br) { try { await br('teilen', { name, typ, titel, b64: await alsBase64(inhalt) }); return { art: 'geteilt' }; } catch (f) { return nichtDa(f) ? { art: 'nicht-moeglich' } : { art: 'fehler', text: String(f?.message || f) }; } }
   let datei; try { datei = new w.File([inhalt], name, { type: typ }); } catch { return { art: 'nicht-moeglich' }; }
   if (!w.navigator?.canShare?.({ files: [datei] })) return { art: 'nicht-moeglich' };
   try { await w.navigator.share({ files: [datei], title: titel }); return { art: 'geteilt' }; } catch (f) { return f?.name === 'AbortError' ? { art: 'abgebrochen' } : { art: 'fehler', text: String(f?.message || f) }; }
+}
+
+const nichtDa = (f) => /not implemented|nicht vorhanden|UNIMPLEMENTED/i.test(`${f?.code || ''} ${f?.message || f}`);
+
+/** Kann diese Umgebung Text/Links über ein Teilen-Menü geben? APK (Plugin AppDatei) und Browser mit navigator.share: ja.
+ *  Die Windows-Hülle (Electron) kennt kein Teilen: dort bleibt „Link kopieren“. */
+export const kannTextTeilen = (w = globalThis) => !!dateiBruecke(w) || typeof w.navigator?.share === 'function';
+
+/** Text oder einen Link teilen (Klaus 08.12.2026: „Teilen wird nur in die Zwischenablage kopiert.“ – in der WebView der APK gibt es
+ *  kein navigator.share, der alte Weg fiel still auf die Zwischenablage).
+ *    APK      Plugin AppDatei „teileText“: Androids Teilen-Menü (ACTION_SEND text/plain, EXTRA_TEXT)
+ *    Browser  navigator.share (ein reiner Link als url, sonst als text)
+ *    sonst    Zwischenablage – und die Antwort SAGT es, damit die App es ehrlich melden kann
+ *  Antwort { art: 'geteilt' } · { art: 'abgebrochen' } · { art: 'kopiert', alt } (alt = true: eine ältere APK ohne teileText) ·
+ *  { art: 'fehler', text }. */
+export async function teileText(text, titel = '', w = globalThis) {
+  const t = String(text ?? ''), br = dateiBruecke(w); let alt = false;
+  if (br) {
+    try { await br('teileText', { text: t, titel: String(titel || '') }); return { art: 'geteilt' }; }
+    catch (f) { if (!nichtDa(f)) return { art: 'fehler', text: String(f?.message || f) }; alt = true; }
+  } else if (typeof w.navigator?.share === 'function') {
+    try { await w.navigator.share(/^https?:\/\/\S+$/.test(t) ? { title: String(titel || ''), url: t } : { title: String(titel || ''), text: t }); return { art: 'geteilt' }; }
+    catch (f) { if (f?.name === 'AbortError') return { art: 'abgebrochen' }; /* nicht erlaubt o. ä.: weiter mit der Zwischenablage */ }
+  }
+  try { if (typeof w.navigator?.clipboard?.writeText !== 'function') throw new Error('keine Zwischenablage'); await w.navigator.clipboard.writeText(t); return { art: 'kopiert', alt }; }
+  catch (f) { return { art: 'fehler', text: String(f?.message || f) }; }
 }
 
 /** Eine an die APK oder die Windows-Hülle gegebene Datei abholen: { name, text } (APK: dazu typ) oder { name, typ, bytes } (PDF, nur APK)

@@ -1255,4 +1255,11 @@ export default {
   'Breite ziehen · Doppeltipp: Standard': 'Trascina la larghezza · doppio tocco: standard',
   'Aus dem Tresor holen': 'Ripristina dal Tresor',
   'Tresor-Ordner wählen und die neueste Sicherung einlesen': 'Scegli la cartella Tresor e leggi il backup più recente',
+  'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': 'Questa versione dell’app non può ancora condividere: copiato negli appunti. Aggiorna l’app.',
+  'Teilen geht hier nicht – in die Zwischenablage kopiert.': 'Qui non è possibile condividere: copiato negli appunti.',
+  'Buch umbenennen': 'Rinomina libro',
+  'Das Buch ließ sich nicht umbenennen: {0}': 'Impossibile rinominare il libro: {0}',
+  'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': 'Questa versione dell’app non può ancora rinominare i libri. Aggiorna l’app.',
+  '„{0}“ heißt schon so': '«{0}» si chiama già così',
+  '„{0}“ heißt jetzt „{1}“': '«{0}» ora si chiama «{1}»',
 };

@@ -11,7 +11,8 @@ package {appId};
 //  · loesche {pfad}         {geloescht}
 //  · liesDaten {pfad}       {b64} oder {} (nicht da) – die Bytes einer Datei (Bons als PDF, Klaus 07.12.2026: „Quanto costa?“)
 //  · verschiebe {von, nach} {ok} – innerhalb des Ordners (Bons → Bons/erledigt); der Zielordner wird angelegt. Erst moveDocument,
-//                           geht das beim Anbieter nicht: kopieren, dann löschen. Nur .pdf, .txt und .json.
+//                           geht das beim Anbieter nicht: kopieren, dann löschen. Nur .pdf, .txt und .json. Im selben Ordner mit
+//                           neuem Namen (Buch umbenennen) erst renameDocument.
 // Pfade sind relativ zum gewählten Ordner, nur einfache Teile (kein „..“, kein „.“ am Anfang). Text als UTF-8.
 
 import android.app.Activity;
@@ -227,6 +228,8 @@ public class TresorOrdnerPlugin extends Plugin {
                 Uri bewegt = null;
                 /* gleicher Name: erst moveDocument (schnell, auch für große Dateien); ein neuer Name („ (2)“) oder ein Anbieter ohne Verschieben: kopieren */
                 if (vn.equals(zn) && android.os.Build.VERSION.SDK_INT >= 24) try { bewegt = DocumentsContract.moveDocument(cr(), quelle, DocumentsContract.buildDocumentUriUsingTree(b, quellOrdner[0]), DocumentsContract.buildDocumentUriUsingTree(b, zielId)); } catch (Exception e) { bewegt = null; }
+                /* gleicher Ordner, neuer Name (ein Buch umbenennen, Paket H 08.12.2026): renameDocument, ohne die Bytes anzufassen */
+                if (bewegt == null && !vn.equals(zn) && quellOrdner != null && quellOrdner[0].equals(zielId)) try { bewegt = DocumentsContract.renameDocument(cr(), quelle, zn); } catch (Exception e) { bewegt = null; }
                 if (bewegt == null) {
                     byte[] daten = bytes(b, k);
                     Uri neu = DocumentsContract.createDocument(cr(), DocumentsContract.buildDocumentUriUsingTree(b, zielId), k[1] == null ? "application/octet-stream" : k[1], zn);
