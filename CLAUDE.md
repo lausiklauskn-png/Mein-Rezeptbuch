@@ -2063,3 +2063,26 @@ APK“: „Drucken als PDF ist in der APK nicht angefasst“.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht gelaufen (erst im Release) · unter Windows nicht gemessen (dort der Windows-Dialog mit
   „Microsoft Print to PDF“, nicht gesehen) · mehrere Teile druckt man nacheinander von Hand · Seitenzahlen gibt es weiter nicht (laufende Nummern) ·
   Android rendert das Dokument in einer eigenen WebView; ob die Bilder dort genauso aussehen wie im Browser-Druck, ist nicht gesehen.
+
+## 🎨 Optik nach Klaus' Tablet-Befund: Logo, „＋ Rezept“, Merkmal-Knöpfe, Navi-Zahlen, × im Notizbuch (08.12.2026, Paket E, PWA 0.29.1)
+
+- **Logo im Kopf** 30 → **42 px**, ohne Innenabstand, Bild `icons/rezeptbuch-neu-128.webp` (Muttis `icon-book-128.webp`; preload und `sw.js` mit).
+  Die Kopfhöhe hält `.kopf{height:52px}` (≤ 999 px, schon vorher), gemessen 52 px bei 320/412. ⚠ In der breiten Seitenleiste bleibt vom Namen
+  dadurch weniger stehen („M.“ statt „Me…“, abgeschnitten war er schon vorher).
+- **Seitenleiste:** der Knopf heißt sichtbar „＋ Rezept“ (Schlüssel `Rezept`, gab es in allen 8 Sprachen schon), vorgelesen weiter „Neues Rezept“.
+- **vegan/laktosefrei/glutenfrei:** aus = durchsichtig, gestrichelt, Symbol grau und blass (`grayscale(1)`, .45), Schrift blasser (Kontrast ≥ 3:1
+  hell und dunkel gemessen); an = gefüllt, Symbol farbig, „✓“ vor dem Wort. ⚠ Beim ersten Bau überstimmte `background:transparent` auf `.chip.merk`
+  auch die Füllung von „an“ (gleiche Spezifität, spätere Regel) – gefunden von der Probe.
+- **Zahlen in der Navi wie im alten Rezeptbuch**, in Seitenleiste und unterer Leiste: **Rezepte** = `rezeptZahl()` (dieselbe Zählung wie „Alle“),
+  **Ordner** = Anzahl der Event-Ordner selbst (`Z.ordner`, nicht die Rezepte darin, nicht die Kategorien), **Notizbuch** = alle Notizen (auch
+  erledigte). 0 → keine Pille. ⚠ **Ersetzt:** die Notizbuch-Zahl zählte bis 0.29.0 nur die heute fälligen; was fällig ist, sagt weiter die Meldung beim
+  Öffnen (`smoke_neu_notiz` benannt nachgezogen). Eingeklappte Leiste: die Zahl sitzt in der Ecke des Symbols (sonst 6 px quer, gefunden von
+  `smoke_neu_bedienung`).
+- **Notizbuch:** × oben rechts (`.nz-zu`, 36 px, „Schließen“); ein Tipp daneben schließt weiter. Andere Fenster nicht umgebaut: grob gezählt
+  haben rund 35 Fenster kein × oben rechts (meist „Abbrechen“/„Fertig“ unten; ein Tipp daneben schließt sie).
+- Proben: `tests/smoke_neu_optik.mjs` **61 grün** (auf main 12 grün · 15 ROT), Gegenprobe `tests/gegenprobe_optik.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`,
+  `PARALLEL=…`) **24 gefangen · 0 · 0 · 0**. ⚠ Ein erster Lauf hatte einen blinden Fall: ein `margin:-4px` am Logo „für die Kopfhöhe“ war von seinem
+  Fehlen nicht zu unterscheiden (die Höhe ist fest) – der Riegel ist raus, „Kopfhöhe bleibt“ hat keinen Gegenprobe-Fall (benannte Grenze).
+  `npm test` 535 · 0; Nachbarn grün (notiz 71, doppel 41, erste 20, menue 27, smoke_neu 188); `smoke_neu_bedienung` 3 ROT wie auf main.
+  Lighthouse Handy (5 Läufe abwechselnd, Median): vorher 69 · FCP 3,15 s · LCP 9,61 s · TBT 29 ms, nachher 69 · 3,15 s · 9,61 s · 29 ms.
+- ⚠ Am Gerät nicht gemessen. Mixarium: nichts nachzuziehen (eigene Zahlen `navZahl`; kein Ordner, Notizbuch, Merkmal-Knopf, Text-Knopf).
