@@ -14,6 +14,15 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AC · 08.12.2026 · Kern 0.44.1, PWA 0.29.2 (viele Fotos ohne Absturz)
+
+- Klaus (APK 0.28.2): über 30 Fotos ins Kreativbuch „Aus Bildern“ → Absturz. **Kern `oberflaeche/bild.mjs`:** `bildGroessen` schließt das Foto nach der
+  größten Kante, rechnet kleinere aus der Leinwand davor und setzt jede Leinwand 0 × 0; `bildAusDatei` gibt seine Leinwand frei; neu `atempause()`.
+  Gemessen im Kreativbuch (30 Fotos 4000 × 3000): Zuwachs 253 → 112 MB. Verkleinern schon beim Dekodieren (`resizeWidth`) half in Chromium nicht.
+- **Fürs Mixarium:** per Pin übernehmen. Die App ruft `bildGroessen` nicht auf; `bildAusDatei` (Getränkebild, Platz sparen) profitiert ohne Änderung.
+  Wer Bilder in einer Schleife verarbeitet, setzt `await atempause()` dazwischen.
+- Proben `test/kern-bild-groessen.test.js` (8), `tests/smoke_neu_bilder_viele.mjs` (24), Gegenprobe 16 gefangen · 0 · 0 · 0. ⚠ Am Gerät nicht gemessen.
+
 ## Runde AB · 08.12.2026 · PWA 0.29.1, kein Kern-Wechsel (Paket E: Optik nach Klaus' Tablet-Befund)
 
 - **App-Zeichen 56 %** (Klaus' Wahl B): `tools/zeichen-bauen.py` bytegleich in beiden Repos, schon gemergt (Rezeptbuch #583, Mixarium #356).
@@ -21,15 +30,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   Notizbuch), × im Notizbuch. Das Mixarium zählt in der Navi schon (`navZahl`), kennt keine Ordner, kein Notizbuch, keine Merkmal-Knöpfe, keinen
   Text-Knopf für „Neues Getränk“; sein Logo ist eine volle Kachel.
 - ⚠ Am Gerät nicht gemessen.
-
-## Runde AA · 08.12.2026 · Kern 0.44.0, PWA 0.29.0 (Paket A: Drucken in der Android-App, Buch in Teilen)
-
-- Klaus mit APK 0.28.2: „Buch als PDF“ (42 Rezepte) wartete über 300 s, kein Druckfenster; Drucken aus dem Rezept ging auch nicht. In der WebView
-  ist `window.print()` stumm, `drucke()` wartete auf `afterprint` (Frist 10 min). **Das Mixarium hat denselben Weg.**
-- **Kern 0.44.0 (bitte per Pin übernehmen):** `drucke()` geht in der APK ans Plugin „Drucken“ (Stücke über eine Zwischendatei, dann `PrintManager`);
-  ohne Plugin sofort „Diese Fassung der App kann noch nicht drucken …“; im Browser frei, sobald `print()` zurück ist. Neu `buchTeile()` (je 25, über
-  25 MB halbiert, `bereichText` für „Getränke 1–25“).
-- **Byte-gleich:** `paket/android/DruckenPlugin.java.vorlage` und `paket/android/nachbessern.mjs` (Schritt 11, `registerPlugin(DruckenPlugin.class)`).
-- **App:** Buch als PDF → bei mehr als 25 ein Fenster mit je Teil „Teil 1/2 · … · 3,1 MB“ und Knopf; ein Teil → Meldung mit Größe, dann der Dialog.
-- **Windows:** gemessen (Electron 45.6, xvfb): `print()` im Sandbox-Rahmen öffnet den Druckdialog des Systems – kein eigener Weg nötig.
-- Die Hauptsitzung bekommt dazu einen eigenen PR im Mixarium (Pin, Plugin, Buch-Teile). ⚠ Am Gerät nicht gemessen, Gradle nicht gelaufen.
