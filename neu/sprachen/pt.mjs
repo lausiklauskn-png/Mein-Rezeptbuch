@@ -1247,4 +1247,11 @@ export default {
   'Das Buch „{0}“ ließ sich nicht speichern: {1}': 'Não foi possível guardar o livro «{0}»: {1}',
   'Welches Buch soll offen sein?': 'Que livro deve ficar aberto?',
   'Lieber eine Sicherung einlesen …': 'Prefiro ler uma cópia de segurança …',
+  'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': 'Esta versão da app ainda não consegue partilhar – copiado para a área de transferência. Atualize a app.',
+  'Teilen geht hier nicht – in die Zwischenablage kopiert.': 'Aqui não é possível partilhar – copiado para a área de transferência.',
+  'Buch umbenennen': 'Renomear livro',
+  'Das Buch ließ sich nicht umbenennen: {0}': 'Não foi possível renomear o livro: {0}',
+  'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': 'Esta versão da app ainda não consegue renomear livros. Atualize a app.',
+  '„{0}“ heißt schon so': '«{0}» já tem este nome',
+  '„{0}“ heißt jetzt „{1}“': '«{0}» chama-se agora «{1}»',
 };

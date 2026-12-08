@@ -5,12 +5,16 @@ package {appId};
 //  · speichern {name, typ, b64}   Androids Speichern-Dialog (ACTION_CREATE_DOCUMENT); zurück {ort} = der Name, unter dem es liegt,
 //                                 ohne Wahl {} (abgebrochen). Keine Sonderrechte: Android gibt nur diese eine Datei frei.
 //  · teilen {name, typ, titel, b64}  Datei in den Cache (teilen/), Teilen-Menü über den FileProvider der App.
+//  · teileText {text, titel}      Text oder Link über Androids Teilen-Menü (ACTION_SEND text/plain, EXTRA_TEXT), ohne Datei
+//                                 (Klaus 08.12.2026: „Teilen wird nur in die Zwischenablage kopiert.“ – die WebView kennt navigator.share
+//                                 nicht). Die App selbst steht nicht in der Auswahl (sie nimmt geteilten Text für Bons an).
 //  · eingang                      eine Datei, die mit „Öffnen mit“ (VIEW) oder „Teilen“ (SEND) an die App ging: {name, text} oder {},
 //                                 einmal abholen. Trifft eine neue ein, während die App läuft, kommt das Fenster-Ereignis appdateieingang.
 //                                 Höchstens 50 MB; gelesen wird als UTF-8-Text, die Seite prüft den Inhalt selbst.
 //                                 Ein PDF (Kassenbon vom Scanner, Klaus 07.12.2026 „Quanto costa?“) kommt als {name, typ, b64}; geteilter
 //                                 Text ohne Datei (SEND mit EXTRA_TEXT) als {name:"geteilt.txt", typ:"text/plain", text}.
 
+import android.content.ComponentName;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -163,5 +167,20 @@ public class AppDateiPlugin extends Plugin {
                 getActivity().runOnUiThread(() -> { try { getActivity().startActivity(wahl); call.resolve(); } catch (Exception e) { call.reject("Teilen fehlgeschlagen: " + e.getMessage()); } });
             } catch (Exception e) { call.reject("Teilen fehlgeschlagen: " + e.getMessage()); }
         });
+    }
+
+    @PluginMethod
+    public void teileText(PluginCall call) {
+        String text = call.getString("text");
+        if (text == null || text.isEmpty()) { call.reject("text fehlt"); return; }
+        if (text.length() > 200000) { call.reject("Text zu lang zum Teilen"); return; }
+        String titel = call.getString("titel", "");
+        Intent s = new Intent(Intent.ACTION_SEND);
+        s.setType("text/plain");
+        s.putExtra(Intent.EXTRA_TEXT, text);
+        if (!titel.isEmpty()) s.putExtra(Intent.EXTRA_SUBJECT, titel);
+        Intent wahl = Intent.createChooser(s, titel.isEmpty() ? null : titel);
+        if (android.os.Build.VERSION.SDK_INT >= 24) wahl.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] { new ComponentName(getContext(), getActivity().getClass()) });
+        getActivity().runOnUiThread(() -> { try { getActivity().startActivity(wahl); call.resolve(); } catch (Exception e) { call.reject("Teilen fehlgeschlagen: " + e.getMessage()); } });
     }
 }

@@ -24,7 +24,7 @@ import { hinweiseEinrichten } from '../kern/oberflaeche/hinweis.mjs';
 import { installation, istApple, aktualisieren, imPaket } from '../kern/oberflaeche/app-pflege.mjs';
 import { updateFahne } from '../kern/oberflaeche/update-fahne.mjs';
 import { vollbildSetzen } from '../kern/oberflaeche/vollbild.mjs';
-import { dateiSpeichern, dateiTeilen, dateiBruecke, dateiEingangHoeren } from '../kern/oberflaeche/dateiausgabe.mjs';
+import { dateiSpeichern, dateiTeilen, dateiBruecke, dateiEingangHoeren, teileText, kannTextTeilen } from '../kern/oberflaeche/dateiausgabe.mjs';
 import { blattFenster } from '../kern/oberflaeche/blatt-fenster.mjs';
 import { wartenEinrichten, modellFortschritt, bytesMitAnteil } from '../kern/oberflaeche/warten.mjs';
 import { tresor } from '../kern/speicher/tresor.mjs';
@@ -635,7 +635,7 @@ async function qrFenster() {
   if (!link || !passtInQr(link, 'L')) { melde(L('Dieses Rezept ist zu lang für einen QR-Code', 'This recipe is too long for a QR code')); return; }
   s.teil = link; s.teilTitel = zeig(r).name;
   fenster(`<h2 class="imp-kopf">${ic('qr')}<span>${esc(zeig(r).name)}</span></h2><div class="qr-bild" id="qr-bild" title="${L('Mit der Kamera eines anderen Geräts scannen: das Rezept öffnet sich dort im Rezeptbuch. Ohne Bild.', 'Scan with the camera of another device: the recipe opens there in the recipe book. Without picture.')}">${qrSvg(link, { stufe: 'L', groesse: 300, titel: zeig(r).name, sprache: spr() })}</div>
-   <div class="reihe">${navigator.share ? `<button class="knopf akz gross" data-a="qr-teilen">${ic('teilen')}${L('Link teilen', 'Share link')}</button>` : ''}<button class="knopf gross" data-a="qr-kopieren">${ic('kopieren')}${L('Link kopieren', 'Copy link')}</button></div>`);
+   <div class="reihe">${kannTextTeilen() ? `<button class="knopf akz gross" data-a="qr-teilen">${ic('teilen')}${L('Link teilen', 'Share link')}</button>` : ''}<button class="knopf gross" data-a="qr-kopieren">${ic('kopieren')}${L('Link kopieren', 'Copy link')}</button></div>`);
 }
 
 /* ---------- Mehrere Rezepte in einem QR-Code (Klaus 07.12.2026, „#paket=“). Ohne Bilder, wie beim einzelnen Rezept. Ein Code fasst
@@ -668,7 +668,7 @@ async function pqZeigen() {
   if (!p || !p.passt) { melde(L('Das passt nicht in einen QR-Code', 'This does not fit into a QR code')); return; }
   const n = PQ.wahl.size; s.teil = p.link; s.teilTitel = fuelle(L('{0} Rezepte', '{0} recipes'), n);
   fenster(`<h2 class="imp-kopf">${ic('qr')}<span>${esc(s.teilTitel)}</span></h2><div class="qr-bild" id="qr-bild" data-paket="${n}" title="${L('Mit der Kamera eines anderen Geräts scannen: die Rezepte öffnen sich dort im Rezeptbuch. Ohne Bilder.', 'Scan with the camera of another device: the recipes open there in the recipe book. Without pictures.')}">${qrSvg(p.link, { stufe: 'L', groesse: 300, titel: s.teilTitel, sprache: spr() })}</div>
-   <div class="reihe">${navigator.share ? `<button class="knopf akz gross" data-a="qr-teilen">${ic('teilen')}${L('Link teilen', 'Share link')}</button>` : ''}<button class="knopf gross" data-a="qr-kopieren">${ic('kopieren')}${L('Link kopieren', 'Copy link')}</button></div>`);
+   <div class="reihe">${kannTextTeilen() ? `<button class="knopf akz gross" data-a="qr-teilen">${ic('teilen')}${L('Link teilen', 'Share link')}</button>` : ''}<button class="knopf gross" data-a="qr-kopieren">${ic('kopieren')}${L('Link kopieren', 'Copy link')}</button></div>`);
 }
 
 /* ---------- Ein geteiltes Rezept kommt an (Klaus 07.12.2026). Wie in der alten App ein eigenes Fenster mit „Übernehmen“, aber ein Tipp daneben
@@ -1478,6 +1478,14 @@ async function dateiTeilenGeben(name, inhalt, typ, gut) {
   return r;
 }
 const kannTeilen = () => !!dateiBruecke() || !!navigator.canShare;
+/* Text oder Link teilen (Paket H, Klaus 08.12.2026: „Teilen wird nur in die Zwischenablage kopiert.“): APK über Androids Teilen-Menü
+   (Plugin AppDatei), Browser über navigator.share. Landet es doch in der Zwischenablage, steht das da – mit dem Grund. */
+async function textTeilenGeben(text, titel) {
+  const r = await teileText(text, titel);
+  if (r.art === 'kopiert') melde(r.alt ? L('Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.', 'This version of the app cannot share yet – copied to the clipboard. Please update the app.') : L('Teilen geht hier nicht – in die Zwischenablage kopiert.', 'Sharing is not possible here – copied to the clipboard.'));
+  else if (r.art === 'fehler') melde(fuelle(L('Teilen ging nicht: {0}', 'Sharing failed: {0}'), r.text));
+  return r;
+}
 
 /* ---------- Tresor-Ordner (Klaus 07.12.2026: „Die Sicherungen können als JSON gemacht werden, aber das Backup der App, und das soll alles
    im Prinzip alles an einem Ort sein. Auch von meinem Mixarium.“). Kern: oberflaeche/tresorordner.mjs. Ein Ordner, einmal gewählt; darin
@@ -2002,7 +2010,7 @@ const A = {
   'empf-ansehen': () => empfangAnsehen(),
   'empf-nein': async () => { const e = empfang; empfang = null; fensterZu(); if (e?.leer) await empfangLeerStart(); },
   'qr-kopieren': () => { navigator.clipboard?.writeText(s.teil || '').then(() => melde(L('Link kopiert', 'Link copied')), () => melde(L('Kopieren ging nicht', 'Copying failed'))); },
-  'qr-teilen': () => { navigator.share?.({ title: s.teilTitel || '', url: s.teil }).catch(() => {}); },
+  'qr-teilen': () => textTeilenGeben(s.teil || '', s.teilTitel || ''),
   'qr-paket': () => paketQrFenster(),
   'pq-zeigen': () => pqZeigen(),
   einheiten: () => { const f = ['', 'us', 'metrisch']; E.einheiten = f[(f.indexOf(E.einheiten || '') + 1) % f.length]; sichern(); zeichne(); if (document.getElementById('rmenue')) rezeptMenue(); },

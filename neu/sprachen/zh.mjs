@@ -1247,4 +1247,11 @@ export default {
   'Das Buch „{0}“ ließ sich nicht speichern: {1}': '无法保存书“{0}”：{1}',
   'Welches Buch soll offen sein?': '要打开哪本书？',
   'Lieber eine Sicherung einlesen …': '还是读取备份 …',
+  'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': '此版本的应用还不能分享——已复制到剪贴板。请更新应用。',
+  'Teilen geht hier nicht – in die Zwischenablage kopiert.': '此处无法分享——已复制到剪贴板。',
+  'Buch umbenennen': '重命名书',
+  'Das Buch ließ sich nicht umbenennen: {0}': '无法重命名这本书：{0}',
+  'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': '此版本的应用还不能重命名书。请更新应用。',
+  '„{0}“ heißt schon so': '“{0}”已经是这个名字',
+  '„{0}“ heißt jetzt „{1}“': '“{0}”现在叫“{1}”',
 };

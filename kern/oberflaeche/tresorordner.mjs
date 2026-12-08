@@ -92,6 +92,10 @@ export function folgeOrdnen(buecher, folge = []) {
     return String(a.name).localeCompare(String(b.name), 'de');
   });
 }
+/** Ein umbenanntes Buch behält seinen Platz in der Folge: der neue Name steht an der Stelle des alten (Groß/Klein egal). */
+export function folgeUmbenennen(folge, alt, neu) {
+  return (Array.isArray(folge) ? folge : []).map((n) => (String(n).toLowerCase() === String(alt).toLowerCase() ? neu : n));
+}
 /** Ein Buch in der Folge verschieben: `von` vor (nach=false) oder hinter (nach=true) `zu`. Zurück die VOLLSTÄNDIGE neue Folge (alle Namen). */
 export function folgeVerschieben(namen, von, zu, nach = false) {
   const l = namen.filter((n) => n !== von); if (von === zu || !namen.includes(von)) return [...namen];
@@ -226,6 +230,29 @@ export function tresorOrdner({ titel, rezepte = 'Rezepte', nativ }) {
       }
       await nativ.schreibe(`${ordB}/${datei}`, text);
       return { art: 'geschrieben', merker: { name: b, kopie: kopieZeit, pruef }, kopie, geloescht };
+    },
+    /** Ein Buch umbenennen (Klaus 08.12.2026: „Mix Rezepte mit Getränken“ ließ sich nicht umbenennen): die Datei <alt>.json wird
+     *  <neu>.json, der Name bereinigt wie bei buchNeu, der Inhalt bleibt Byte für Byte (die Tür VERSCHIEBT, sie schreibt nicht neu).
+     *  Zurück { art: 'umbenannt', alt, name } · { art: 'gleich', name } · { art: 'da', name } (ein anderes Buch heißt so, Groß/Klein egal –
+     *  es wird NICHTS geändert, die App fragt) · { art: 'kann-nicht' } (eine Tür ohne verschiebe). Wirft, wenn das Buch nicht mehr da ist
+     *  oder die Tür ablehnt. Sicherheitskopien unter dem alten Namen bleiben, wie sie sind. Folge und Merker des offenen Buchs zieht die App mit. */
+    async buchUmbenennen(alt, neu) {
+      if (!nativ?.verschiebe) return { art: 'kann-nicht' };
+      const von = buchDatei(alt), nach = buchDatei(neu), klein = (x) => String(x).toLowerCase();
+      if (von === nach) return { art: 'gleich', name: nach.slice(0, -5) };
+      const l = nur(await nativ.liste(ordB).catch(() => [])).map((x) => String(x.name));
+      const echt = l.find((x) => x === von) ?? l.find((x) => klein(x) === klein(von));
+      if (!echt) throw new Error('Das Buch ist nicht mehr da.');
+      if (echt === nach) return { art: 'gleich', name: nach.slice(0, -5) };
+      if (l.some((x) => x !== echt && klein(x) === klein(nach))) return { art: 'da', name: nach.slice(0, -5) };
+      const zieh = async (a, b) => { if (!(await nativ.verschiebe(`${ordB}/${a}`, `${ordB}/${b}`))) throw new Error('Das Buch ließ sich nicht umbenennen.'); };
+      if (klein(echt) === klein(nach)) {
+        /* nur Groß/Klein: ein Dateisystem ohne Groß/Klein (Windows, Android) hielte das Ziel für „schon da“ – über einen Zwischennamen */
+        const zw = eindeutig(`umbenennen ${Date.now()}`, l);
+        await zieh(echt, zw);
+        try { await zieh(zw, nach); } catch (f) { await zieh(zw, echt).catch(() => {}); throw f; }
+      } else await zieh(echt, nach);
+      return { art: 'umbenannt', alt: echt.slice(0, -5), name: nach.slice(0, -5) };
     },
     /** Zu einem anderen Buch wechseln: ERST das offene Buch speichern (wenn eines offen ist), DANN das andere lesen.
      *  Zurück { text, merker (für das neue Buch, frisch geöffnet), gespeichert (Ergebnis von buchSpeichern oder null) }. */
