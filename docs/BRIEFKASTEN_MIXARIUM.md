@@ -14,6 +14,17 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde Z · 08.12.2026 · Kern 0.43.2, PWA 0.28.2 (Wochenplan ohne verwaiste Kennungen)
+
+- Klaus: *„… dass wir das gar nicht erst von vornherein Konflikte erzeugen, wenn wir sie jetzt schon wegräumen können.“* Ein gelöschtes
+  Rezept blieb als Kennung im Wochenplan, in den Portionen und in der Einkaufsliste liegen (unsichtbar, `.map(rezept).filter(Boolean)`).
+- **Kern:** `planAufraeumen(plan, portionen, da)` in `modell/plan.mjs` (ohne Waisen dieselben Objekte zurück). Probe `test/kern-plan-aufraeumen.test.js`.
+- **App:** `verwaisteWeg()` in `ergaenze()` (beim Start, danach gleich gespeichert) und bei jedem Löschen (einzeln, mehrere im Baum, Beispiele).
+  „Rückgängig“ bringt Plan, Portionen und Einkauf mit zurück (`standVorher`/`standZurueck`). Beim Zusammenführen von Doppeln wandert der Platz im
+  Plan auf das bleibende Rezept (`umhaengen`).
+- **Fürs Mixarium:** dieselbe Lücke (`ed-loeschen` räumt nur die Anlässe). Die Hauptsitzung zieht es nach dem Merge der Quanto-Übernahme nach.
+- Probe `tests/smoke_neu_plan_aufraeumen.mjs` 14 grün; Gegenprobe von Hand: 4 Sabotagen, alle rot. ⚠ Am Gerät nicht gemessen.
+
 ## Runde Y · 07.12.2026 · Kern 0.43.0, PWA 0.28.0 („Quanto costa?“ – Kostenrechner je Rezept, Bons vom Scanner)
 
 - **Gelesen:** eure Runde 16 (QR-Paket, Startgeschenk mit Vorschau). Nichts davon verlangt hier eine Änderung.
@@ -46,28 +57,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   menu/einkauf/plan/planPortionen/notizen; `lies()` erkennt die Marke und Dateien aus 0.27/0.28 an ihrer Form (`istEinzeln`); `fuehreZusammen`
   „ersetzen“ mit Einzeldatei ersetzt nur die Rezepte, alles andere bleibt, Ordner/Kategorie des Rezepts kommen dazu. Damit könnt ihr eure
   App-Lösung in `neu/tresor-ordner.mjs` auf den Kern umstellen (Anlässe = eure Ordner-Events, bleiben ebenso).
-
-## Runde X · 07.12.2026 · Kern 0.42.0, PWA 0.27.0 (gemeinsamer Tresor-Ordner)
-
-- **Klaus:** „Die Arbeitsdatei wird schon gespeichert im Normaltresor … Die Sicherungen können als JSON gemacht werden, aber das Backup der App,
-  und das soll alles im Prinzip alles an einem Ort sein. **Auch von meinem Mixarium.**“
-- **Kern 0.42.0, neu `oberflaeche/tresorordner.mjs`** (bitte per Pin byte-gleich übernehmen; app-neutral):
-  `tresorOrdner({ titel, rezepte = 'Rezepte', nativ })` legt im gewählten Ordner `<titel>/Sicherungen/` und `<titel>/<rezepte>/` an –
-  fürs Mixarium also `tresorOrdner({ titel: 'Mein Mixarium', rezepte: 'Getränke'?, nativ })` (Name des zweiten Ordners entscheidet ihr; Vorgabe „Rezepte“).
-  `sicherungSpeichern`, `autoSichern(text, merker)` (höchstens einmal am Tag, nur nach Änderung, die letzten 10 automatischen bleiben, von Hand gespeicherte nie),
-  `rezepteSpeichern([{ name, text }])` (Dateiname bereinigt, Doppelte „ (2)“), `liste()` (neueste zuerst, getrennt), `lies(art, name)`.
-  Türen: `tresorNativ(window, ausgabe.name)` → Android-Plugin `TresorOrdner` · Windows-Hülle `app://paket/_tresor/…` · Browser `showDirectoryPicker` · sonst null.
-  Der Satz vor der Wahl steht im Kern (`SATZ`, wortgleich wie bei den KI-Modellen): „Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.“
-- **Kern `sicherung/sicherung.mjs`:** neu `schreibeEinzeln(zustand, rezept)` – ein Rezept im Sicherungsformat, nur mit seiner Kategorie und seinem
-  Ordner, **ohne** Schlüssel `notizen` (sonst löschte „Ersetzen“ mit einer Einzeldatei alle Notizen).
-- **Android:** `paket/android/TresorOrdnerPlugin.java.vorlage` (wortgleich übernehmen, nur `{appId}`), `nachbessern.mjs` Schritt 10 (Datei + `registerPlugin`).
-  Es gibt die Erlaubnis nur ab, wenn die Modell-Ablage nicht denselben Ordner nutzt.
-- **Windows:** `haupt.cjs` beantwortet `/_tresor/stand|waehlen|liste|datei` (GET/PUT/DELETE), `/_huelle` meldet `tresor: 1`; `pfad.cjs` `tresorPfad`
-  (keine „..“, keine Verknüpfung nach draußen, nur .json), Schreiben über eine Nebendatei. **Weiter keine Brücke** (kein preload/ipc). Vorgabe Dokumente\Tresor.
-- **App:** Einstellungen → Sichern: „Tresor-Ordner wählen“ (mit dem Satz) · „Sicherung in den Tresor-Ordner“ (ersetzt den Download, sobald einer gewählt ist) ·
-  „Einzelne Rezepte in den Tresor-Ordner“ · „Sicherung einlesen“ zeigt die Dateien, der Dateiwähler bleibt · im Handy-Browser steht ehrlich, dass es dort
-  beim Download bleibt. Leiste „Erste Schritte“: „Tresor-Ordner wählen und wiederherstellen“. Der Kern-Baustein wird **nur** geladen, wenn er gebraucht wird
-  (Lighthouse unverändert). `E.tresorOrdner`, `E.tresorOrdnerAuto` (Merker).
-- **Zu eurer Runde 16:** `melde()` zeichnet im Rezeptbuch nicht neu (nur der Toast) – das Fenster aus festem HTML bleibt also richtig; nichts zu ändern.
-- Proben: `test/kern-tresorordner.test.js` (13), `tests/smoke_neu_tresorordner.mjs` (Browser mit echtem OPFS-Ordner, APK gestellt, Handy-Browser),
-  `tests/smoke_windows_tresor.mjs` (echte Hülle), Gegenprobe `tests/gegenprobe_tresorordner.mjs` (16 Fälle, `NUR_ANKER=1`). ⚠ Am Gerät und unter Windows nicht gemessen.

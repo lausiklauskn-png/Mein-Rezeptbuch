@@ -2015,3 +2015,12 @@ Plan und Klaus' Entscheidungen: `docs/PLAN_2026-12-01_QUANTO-COSTA.md` (jetzt �
 Ordner und Kategorien bleiben, Ordner und Kategorie des Rezepts kommen dazu. Bisher überschrieb hier `menu: []` die alten Menüs und Ordner/Kategorien
 wurden durch die der Datei ersetzt (Plan und Einkauf blieben schon, weil sie `null` waren). Eine Komplett-Sicherung ersetzt weiter alles.
 Proben: `test/kern-tresorordner.test.js` (15), Gegenprobe `tests/gegenprobe_einzeln.mjs` 4 gefangen · 0 · 0 · 0. ⚠ Am Gerät nicht gemessen.
+
+## 🧹 Wochenplan ohne verwaiste Kennungen (Klaus 08.12.2026, PWA 0.28.2, Kern 0.43.2)
+
+Klaus: *„… dass wir das gar nicht erst von vornherein Konflikte erzeugen, wenn wir sie jetzt schon wegräumen können.“* Ein gelöschtes Rezept blieb als
+unsichtbare Kennung in Wochenplan, Portionen und Einkaufsliste. Kern `planAufraeumen` (`modell/plan.mjs`), App `verwaisteWeg()`: beim Start (gleich
+gespeichert) und bei jedem Löschen; „Rückgängig“ bringt Plan, Portionen und Einkauf mit zurück; beim Zusammenführen von Doppeln wandert der Plan-Platz auf
+das bleibende Rezept. Der übrige Plan bleibt immer stehen. Proben `test/kern-plan-aufraeumen.test.js` (4), `tests/smoke_neu_plan_aufraeumen.mjs` (14 grün;
+Gegenprobe von Hand: Löschen ohne Aufräumen, Rückgängig nur Rezepte, Start ohne Speichern, Aufräumen tut nichts – alle rot). `npm test` 525 grün; Nachbarn
+grün (event 49, doppel 41, baum 56, kosten 65, menue 27, erste 20, tresorordner 40). ⚠ Am Gerät nicht gemessen; Mixarium folgt.
