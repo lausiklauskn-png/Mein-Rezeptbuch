@@ -1886,8 +1886,8 @@ In der APK meldete „Sicherung gespeichert“, obwohl nichts gespeichert war: d
 - Proben: `test/kern-dateiausgabe.test.js`, `test/paket-android-teilen.test.js` (Schritt 9), `tests/smoke_neu_datei.mjs` 16 grün (APK nachgestellt).
   Gegenprobe von Hand: 5 Sabotagen (alte Meldung, Teilen nur mit Web-Teilen, kein Öffnen mit, Filter zurück, Sichern als Download), alle rot.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht gelaufen · eine ältere APK ohne Plugin meldet „Speichern ging nicht“ · eine Datei,
-  die Android als `application/octet-stream` anbietet, bietet die App unter „Öffnen mit“ nicht an (dann „Sicherung einlesen“) · Drucken als PDF ist
-  in der APK nicht angefasst · höchstens 50 MB über „Öffnen mit“.
+  die Android als `application/octet-stream` anbietet, bietet die App unter „Öffnen mit“ nicht an (dann „Sicherung einlesen“) · Drucken als PDF war
+  in der APK nicht angefasst (seit Paket A, 08.12.2026: Plugin „Drucken“, siehe unten) · höchstens 50 MB über „Öffnen mit“.
 
 ## 🪟 Dateien in der Windows-Fassung: „Speichern unter“ mit ehrlicher Meldung, „Öffnen mit“ (Klaus 07.12.2026, PWA 0.24.1, Kern 0.40.0)
 
@@ -2037,3 +2037,29 @@ gespeichert) und bei jedem Löschen; „Rückgängig“ bringt Plan, Portionen u
 das bleibende Rezept. Der übrige Plan bleibt immer stehen. Proben `test/kern-plan-aufraeumen.test.js` (4), `tests/smoke_neu_plan_aufraeumen.mjs` (14 grün;
 Gegenprobe von Hand: Löschen ohne Aufräumen, Rückgängig nur Rezepte, Start ohne Speichern, Aufräumen tut nichts – alle rot). `npm test` 525 grün; Nachbarn
 grün (event 49, doppel 41, baum 56, kosten 65, menue 27, erste 20, tresorordner 40). ⚠ Am Gerät nicht gemessen; Mixarium folgt.
+
+## 🖨 Drucken in der Android-App, Buch in Teilen (Klaus 08.12.2026, Paket A, PWA 0.29.0, Kern 0.44.0)
+
+Klaus mit APK 0.28.2: „Buch als PDF“ mit 42 Rezepten zeigte über 300 s „Buch wird gesetzt …“, dann Abbruch, kein Druckfenster; Drucken aus dem
+Rezept ging auch nicht. **Ursache:** alle Druckwege laufen über `drucke()` (`kern/ausgabe/druck.mjs`): unsichtbarer Rahmen, `print()`, Warten auf
+`afterprint` (Frist 10 min). In der Android-WebView ist `window.print()` stumm – kein Dialog, kein `afterprint`. Bis hier stand unter „Dateien in der
+APK“: „Drucken als PDF ist in der APK nicht angefasst“.
+- **APK:** Plugin **Drucken** (`paket/android/DruckenPlugin.java.vorlage`, `nachbessern.mjs` Schritt 11): `beginne` → `teil {id, text}` (Stücke zu
+  `DRUCK_STUECK` = 1 M Zeichen in eine Zwischendatei `cache/drucken/`, nie ein riesiger Aufruf – Lehre aus 0.26.1) → `drucke {id, name}`: unsichtbare
+  WebView ohne Skript und Netz lädt die Datei, nach `onPageFinished` `PrintManager.print` (A4, „Als PDF speichern“). Die WebView lebt bis `onFinish`
+  des Druckauftrags, dann ist auch die Datei weg. Kern erkennt die APK wie `dateiausgabe` (`druckBruecke`); **ohne Plugin (ältere APK) sofort** „Diese
+  Fassung der App kann noch nicht drucken. Bitte die App aktualisieren.“
+- **Browser:** `drucke()` erfüllt sich, **sobald `print()` zurückkehrt**; nur das Aufräumen des Rahmens wartet auf `afterprint`/Frist. Die Warteanzeige
+  hängt nicht mehr an der Frist. (Zwei Zusicherungen in `test/kern-druck.test.js` benannt angepasst: der Rahmen ist erst einen Tick später weg.)
+- **Buch in Teilen** wie in der alten App: `buchTeile()` (`kern/ausgabe/buch.mjs`, `BUCH_TEIL_JE` = 25, über `BUCH_TEIL_GRENZE` = 25 MB wird halbiert),
+  je Teil ein Druckauftrag „Titel – Teil n/m“, Deckblatt mit „Rezepte von–bis“ (`bereichText` für das Mixarium), Nummern laufen weiter. Der Kommentar
+  „ein Dokument, keine Teile zu je 25“ ist benannt ersetzt. App: ein Teil → Meldung mit Größe, dann der Dialog; mehrere → Fenster mit je Teil
+  „Teil 1/2 · Rezepte 1–25 · 3,1 MB“ und Knopf, gedruckte bekommen ✓.
+- **Windows:** gemessen in der echten Hülle (Electron 45.6, xvfb): `print()` im Sandbox-Rahmen öffnet den Druckdialog des Systems (GTK, „Print to File“)
+  und hält die Seite modal an → **kein eigener `_drucken`-Weg nötig**. Probe `tests/smoke_windows_drucken.mjs` (2 grün; ohne `print()` 1 ROT).
+- Proben: `test/kern-drucken-apk.test.js` (7; auf main hängt die Datei bis zur Zeitüberschreitung), `test/paket-android-drucken.test.js` (ohne Schritt 11
+  rot), `tests/smoke_neu_drucken.mjs` (17 grün; auf main 0 grün · 4 ROT, die Warteanzeige stand nach 11,8 s noch), Gegenprobe
+  `tests/gegenprobe_drucken.mjs` (§GEGEN§; `NUR_ANKER=1`, `NUR_FALL=…`). `npm test` 533 grün · 0 rot. Nachbarn grün: smoke_kern_buch 68, smoke_neu_menue 27, smoke_neu_datei 16, smoke_neu_event 49; smoke_neu_kreativbuch 99 · 2 ROT wie auf main (pdf.js-Klon, Konsolenwarnung). Lighthouse NICHT gemessen (der zweite Testserver für den Vergleich wurde in dieser Sitzung nicht freigegeben); der Startweg wächst gepackt um 3,0 KB (druck.mjs +1,2, buch.mjs +1,1, zusatz.mjs +0,7).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht gelaufen (erst im Release) · unter Windows nicht gemessen (dort der Windows-Dialog mit
+  „Microsoft Print to PDF“, nicht gesehen) · mehrere Teile druckt man nacheinander von Hand · Seitenzahlen gibt es weiter nicht (laufende Nummern) ·
+  Android rendert das Dokument in einer eigenen WebView; ob die Bilder dort genauso aussehen wie im Browser-Druck, ist nicht gesehen.

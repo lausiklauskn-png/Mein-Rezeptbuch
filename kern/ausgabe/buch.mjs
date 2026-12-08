@@ -13,7 +13,11 @@
 //    Verzeichnis nicht ehrlich setzen (kein target-counter); dort stehen laufende Rezeptnummern, dieselbe Nummer steht am Rezept;
 //  - die Bilder des Deckblatts sind nicht gewürfelt: je Kategorie das erste Rezept mit Bild, bis vier beisammen sind
 //    (dasselbe Buch ergibt dasselbe Dokument);
-//  - ein Dokument, keine Teile zu je 25 Rezepten. buchGroesse() sagt vor dem Speichern, wie groß es ist.
+//  - buchGroesse() sagt vor dem Speichern, wie groß es ist.
+//  - ⚠ ERSETZT (08.12.2026, Paket A): hier stand „ein Dokument, keine Teile zu je 25 Rezepten“. In der APK kam ein Buch mit 42
+//    Rezepten nie im Druckdialog an (Klaus, 0.28.2). Das PDF-Buch geht jetzt wie in der alten App in Teilen zu je 25 Rezepten
+//    (buchTeile), je Teil ein Druckauftrag mit „Teil n/m“ im Titel; ein Teil über BUCH_TEIL_GRENZE wird weiter halbiert.
+//    Die Nummern laufen über die Teile weiter. Das Blätterbuch bleibt EINE Datei.
 import { text, fuelle, kennt, gebiet } from '../oberflaeche/sprache.mjs';
 import { normalisiere, sicht, istInhalt, katVonRezept, KAT_OHNE } from '../modell/rezept.mjs';
 import { imOrdner } from '../modell/ordner.mjs';
@@ -132,8 +136,10 @@ table,tr,.bild{break-inside:avoid;page-break-inside:avoid}
  *  kategorien, auswahl, ordner, sprache wie bei buchInhalt. titel/untertitel: stehen auf dem Deckblatt (ohne Titel „Rezeptbuch“).
  *  farbe: '#rrggbb'. mitBildern: false lässt jedes Bild weg. datum: Date, fertiger Text oder null (ohne Angabe heute).
  *  portionen: { uid: Anzahl } rechnet einzelne Rezepte um. anzahlText: (n) => '12 Getränke' für eine andere Ausgabe. */
-export function buchPdf(rezepte, { titel, untertitel = '', kategorien, auswahl, ordner, sprache = 'de', farbe, mitBildern = true, datum = new Date(), portionen, anzahlText } = {}) {
-  const b = buchInhalt(rezepte, { kategorien, auswahl, ordner, sprache }), deck = deckblatt(b, { titel, untertitel, sprache, mitBildern, datum, anzahlText });
+export function buchPdf(rezepte, { titel, untertitel = '', kategorien, auswahl, ordner, sprache = 'de', farbe, mitBildern = true, datum = new Date(), portionen, anzahlText, nrAb = 0 } = {}) {
+  const b = buchInhalt(rezepte, { kategorien, auswahl, ordner, sprache });
+  if (nrAb > 0) for (const g of b.gruppen) for (const e of g.rezepte) e.nr += nrAb;   /* ein späterer Teil zählt weiter */
+  const deck = deckblatt(b, { titel, untertitel, sprache, mitBildern, datum, anzahlText });
   let ausschnitte = deck.stil;
   const inhalt = b.gruppen.map((g) => `<li><span class="ik">${esc(g.name)}</span>\n<ul>\n${g.rezepte.map((e) => `<li><span class="in">${e.nr}</span><a href="#r${e.nr}">${esc(e.name)}</a></li>`).join('\n')}\n</ul>\n</li>`).join('\n');
   const kapitel = b.gruppen.map((g, k) => `<section class="kapitel" id="k${k + 1}">\n<h2>${esc(g.name)}</h2>\n${g.rezepte.map((e) => {
@@ -144,6 +150,36 @@ export function buchPdf(rezepte, { titel, untertitel = '', kategorien, auswahl, 
   const rumpf = [`<header class="deck">\n${deck.html}\n</header>`,
     b.anzahl ? `<nav class="inhalt">\n<h2>${esc(text(sprache, 'Inhalt', 'Contents'))}</h2>\n<ul class="iv">\n${inhalt}\n</ul>\n</nav>` : '', ...kapitel].filter(Boolean).join('\n');
   return blatt(deck.kopf, sprache, DRUCK_RICHTLINIE, '', `:root{--f:${druckFarbe(farbe)}}\n${rezeptStil(3)}${BUCH_STIL}${ausschnitte}`, rumpf);
+}
+
+/** Rezepte je Teil des PDF-Buchs (wie die alte App: CHUNK=25). */
+export const BUCH_TEIL_JE = 25;
+/** Größte Größe eines Teils (wie der Speicher-Wächter der alten App: 25 MB HTML). Ein Teil darüber wird halbiert. */
+export const BUCH_TEIL_GRENZE = 25 * 1024 * 1024;
+
+/** Das PDF-Buch in Teilen: [{ teil, teile, von, bis, anzahl, titel, html, groesse }]. Ein Buch bis `je` Rezepte ist EIN Teil ohne
+ *  „Teil“ im Titel. Die Reihenfolge ist die des ganzen Buchs (buchInhalt), die Nummern laufen über die Teile weiter (von/bis).
+ *  Jeder Teil hat sein Deckblatt („Titel – Teil n/m“, darunter „Rezepte von–bis“) und sein Inhaltsverzeichnis.
+ *  Angaben wie buchPdf, dazu bereichText: (von, bis) => 'Getränke 1–25' für eine andere Ausgabe; im dritten Argument je (Rezepte je Teil)
+ *  und grenze (Bytes). Ein leeres Buch ist ein Teil (das Deckblatt sagt es). */
+export function buchTeile(rezepte, opt = {}, { je = BUCH_TEIL_JE, grenze = BUCH_TEIL_GRENZE } = {}) {
+  const { titel, untertitel = '', sprache = 'de' } = opt, b = buchInhalt(rezepte, opt);
+  const folge = b.gruppen.flatMap((g) => g.rezepte.map((e) => e.uid)), kopf = String(titel ?? '').trim() || text(sprache, 'Rezeptbuch', 'Recipe book');
+  let stuecke = []; for (let i = 0; i < folge.length; i += Math.max(1, je)) stuecke.push(folge.slice(i, i + Math.max(1, je)));
+  if (!stuecke.length) stuecke = [[]];
+  const setze = (liste) => { let ab = 0; return liste.map((uids, i) => {
+    const m = liste.length, t = m > 1 ? fuelle(text(sprache, '{0} – Teil {1}/{2}', '{0} – part {1}/{2}'), kopf, i + 1, m) : kopf;
+    const von = ab + 1, bis = ab + uids.length;
+    const bereich = typeof opt.bereichText === 'function' ? String(opt.bereichText(von, bis)) : fuelle(text(sprache, 'Rezepte {0}–{1}', 'Recipes {0}–{1}'), von, bis);
+    const unter = m > 1 ? [untertitel, bereich].filter(Boolean).join(' · ') : untertitel;
+    const html = buchPdf(rezepte, { ...opt, titel: t, untertitel: unter, auswahl: b.anzahl ? uids : opt.auswahl, nrAb: ab });
+    ab = bis; return { teil: i + 1, teile: m, von, bis, anzahl: uids.length, titel: t, html, groesse: buchGroesse(html) };
+  }); };
+  for (;;) {   /* ein zu großer Teil (viele Bilder) wird halbiert, bis er passt oder nur noch ein Rezept trägt */
+    const teile = setze(stuecke), zuGross = teile.findIndex((x) => x.groesse > grenze && x.anzahl > 1);
+    if (zuGross < 0) return teile;
+    const s = stuecke[zuGross], h = Math.ceil(s.length / 2); stuecke = [...stuecke.slice(0, zuGross), s.slice(0, h), s.slice(h), ...stuecke.slice(zuGross + 1)];
+  }
 }
 
 // ───────────── das Blätterbuch ─────────────

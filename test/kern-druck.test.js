@@ -149,6 +149,8 @@ test('Druck · drucke(): unsichtbarer Rahmen ohne Skript-Erlaubnis, print() einm
   assert.equal(r.tag, 'iframe'); assert.equal(r.srcdoc, html, 'das Dokument steht unverändert im Rahmen');
   assert.equal(r.attr.sandbox, 'allow-same-origin allow-modals', 'ohne allow-scripts'); assert.equal(r.attr['aria-hidden'], 'true'); assert.equal(r.attr.tabindex, '-1');
   assert.match(r.attr.style, /visibility:hidden/); assert.match(r.attr.style, /width:0;height:0;border:0/); assert.ok(!/display:\s*none/.test(r.attr.style), 'nicht display:none – so ein Rahmen druckt in manchen Browsern leer');
+  /* Paket A (08.12.2026, benannt ersetzt): drucke() erfüllt sich, sobald print() zurück ist – das Aufräumen folgt afterprint (hier einen Tick später). */
+  await new Promise((x) => setTimeout(x, 5));
   assert.deepEqual(protokoll, ['suche iframe[data-kern-druck]', 'Rahmen da', 'fokus Rahmen', 'print', 'Rahmen weg', 'fokus zurück']); assert.equal(r.da, false);
 });
 
@@ -156,9 +158,9 @@ test('Druck · drucke(): Nachlauf, liegengebliebener Rahmen, Fehler von print(),
   const a = gestellt(); const lauf = drucke('<p>x</p>', { dokument: a.dok, nachlauf: 30 }); await lauf;
   assert.equal(a.rahmen[0].da, true, 'direkt nach dem Dialog steht der Rahmen noch (Nachlauf)'); await new Promise((r) => setTimeout(r, 60)); assert.equal(a.rahmen[0].da, false, 'nach dem Nachlauf ist er weg');
   const b = gestellt({ ohneAfterprint: true }); const erster = drucke('<p>1</p>', { dokument: b.dok, nachlauf: 0, frist: 20 });
-  await new Promise((r) => setTimeout(r, 5)); assert.equal(b.rahmen[0].da, true); await erster; assert.equal(b.rahmen[0].da, false, 'ohne afterprint räumt die Frist auf');
+  await erster; assert.equal(b.rahmen[0].da, true, 'erfüllt, sobald print() zurück ist – der Rahmen steht noch'); await new Promise((r) => setTimeout(r, 40)); assert.equal(b.rahmen[0].da, false, 'ohne afterprint räumt die Frist auf');
   const c = gestellt({ ohneAfterprint: true }), haengt = drucke('<p>1</p>', { dokument: c.dok, nachlauf: 0, frist: 150 }); await new Promise((r) => setTimeout(r, 5)); assert.equal(c.rahmen[0].da, true, 'der erste Rahmen steht noch (kein afterprint, Frist läuft)');
-  const zweiter = drucke('<p>2</p>', { dokument: c.dok, nachlauf: 0, frist: 10 }); assert.equal(c.rahmen[0].da, false, 'der zweite Druck räumt den Rahmen des ersten weg'); await zweiter; await haengt; assert.equal(c.rahmen.filter((r) => r.da).length, 0);
+  const zweiter = drucke('<p>2</p>', { dokument: c.dok, nachlauf: 0, frist: 10 }); assert.equal(c.rahmen[0].da, false, 'der zweite Druck räumt den Rahmen des ersten weg'); await zweiter; await haengt; await new Promise((r) => setTimeout(r, 40)); assert.equal(c.rahmen.filter((r) => r.da).length, 0);
   const d = gestellt({ printWirft: true }); await assert.rejects(drucke('<p>x</p>', { dokument: d.dok }), /Drucker brennt/); assert.equal(d.rahmen[0].da, false, 'auch nach einem Fehler ist der Rahmen weg');
   await assert.rejects(drucke('<p>x</p>', { dokument: null }), /nur im Browser/); await assert.rejects(drucke('<p>x</p>', { dokument: {} }), /nur im Browser/);
   await assert.rejects(drucke('<p>x</p>'), /nur im Browser/, 'in Node gibt es kein Dokument'); await assert.rejects(drucke('<p>x</p>', { sprache: 'en' }), /only works in the browser/);

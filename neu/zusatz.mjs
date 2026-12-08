@@ -8,7 +8,7 @@ import { leseAltenTresor, alteStaendeInTresor } from '../kern/speicher/alt-treso
 import { wochenplanVorschlag, vorschlagInPlan, wasGehtHinaus } from '../kern/ki/helfer.mjs';
 import { fuelle, gebiet } from '../kern/oberflaeche/sprache.mjs';
 import { tagIso } from '../kern/modell/plan.mjs';
-import { buchInhalt, buchPdf, buchBlaettern, buchGroesse, buchGroesseText } from '../kern/ausgabe/buch.mjs';
+import { buchInhalt, buchTeile, buchBlaettern, buchGroesse, buchGroesseText } from '../kern/ausgabe/buch.mjs';
 import { drucke, druckListe } from '../kern/ausgabe/druck.mjs';
 import { handbuch } from './handbuch.mjs';
 
@@ -156,12 +156,33 @@ export function zusatz(app) {
   A['buch-los'] = async (e) => {
     const opt = buchOpt(), z = app.Z(), n = buchInhalt(z.rezepte, opt).anzahl;
     if (!n) { melde(L('In dieser Auswahl ist kein Rezept', 'No recipe in this selection')); return; }
-    fensterZu();
+    fensterZu(); buchTeileGedruckt.clear();
     try {
-      if (e.dataset.art === 'pdf') await W.mit(L('Buch wird gesetzt …', 'Setting the book …'), () => drucke(buchPdf(z.rezepte, opt), { sprache: spr() }));
+      if (e.dataset.art === 'pdf') {
+        /* Paket A (Klaus 08.12.2026): wie die alte App in Teilen zu je 25 Rezepten, je Teil ein Druckauftrag; die Größe steht vorher da.
+           Gewartet wird nur aufs Setzen, nicht auf den Druckdialog (drucke() gibt frei, sobald er offen ist). */
+        buchTeileOffen = await W.mit(L('Buch wird gesetzt …', 'Setting the book …'), async () => buchTeile(z.rezepte, opt));
+        if (buchTeileOffen.length === 1) { const t = buchTeileOffen[0]; melde(fuelle(L('Buch · {0} Rezepte · {1} · Druckdialog …', 'Book · {0} recipes · {1} · print dialog …'), t.anzahl, buchGroesseText(t.groesse, spr()))); await drucke(t.html, { sprache: spr() }); }
+        else buchTeileFenster();
+      }
       else { const html = await W.mit(L('Buch wird gesetzt …', 'Setting the book …'), async () => buchBlaettern(z.rezepte, opt));
         await app.dateiGeben(opt.titel.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') + '.html', html, 'text/html', fuelle(L('Buch gespeichert · {0}', 'Book saved · {0}'), buchGroesseText(buchGroesse(html), spr()))); }
     } catch (f) { melde(f.message); }
+  };
+
+  /** Die Teile des PDF-Buchs: je Teil Rezepte von–bis, Größe und ein Knopf; ein gedruckter Teil bekommt ein Häkchen. */
+  let buchTeileOffen = [];
+  const buchTeileGedruckt = new Set();
+  function buchTeileFenster() {
+    const t = buchTeileOffen, n = t.reduce((a, x) => a + x.anzahl, 0);
+    fenster(`<h2>${L('Buch als PDF', 'Book as a PDF')}</h2>
+      <p>${esc(fuelle(L('{0} Rezepte in {1} Teilen (je bis zu 25). Jeder Teil ist ein eigener Druckauftrag – nacheinander drucken oder als PDF speichern.', '{0} recipes in {1} parts (up to 25 each). Each part is a print job of its own – print them one after the other or save them as PDFs.'), n, t.length))}</p>
+      <div class="buch-teile">${t.map((x, i) => `<div class="reihe" data-buch-teil="${i}"><span style="flex:1">${buchTeileGedruckt.has(i) ? '✓ ' : ''}${esc(fuelle(L('Teil {0}/{1} · Rezepte {2}–{3} · {4}', 'Part {0}/{1} · recipes {2}–{3} · {4}'), x.teil, x.teile, x.von, x.bis, buchGroesseText(x.groesse, spr())))}</span><button class="knopf${buchTeileGedruckt.has(i) ? '' : ' akz'}" data-a="buch-teil" data-n="${i}">${ic('drucken')}${L('Drucken', 'Print')}</button></div>`).join('')}</div>
+      <div class="reihe"><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
+  }
+  A['buch-teil'] = async (e) => {
+    const i = +e.dataset.n, x = buchTeileOffen[i]; if (!x) return;
+    try { await drucke(x.html, { sprache: spr() }); buchTeileGedruckt.add(i); buchTeileFenster(); } catch (f) { melde(f.message); }
   };
 
   /* ── Handbuch: kurze Themen zum Aufklappen (neu/handbuch.mjs). Auf den Blättern steht kein Erklärtext; nachlesen kann man hier. ── */

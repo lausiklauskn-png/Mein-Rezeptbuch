@@ -14,6 +14,10 @@ export default {
   'Liste': '清单',
   'Die Liste ist leer.': '清单是空的。',
   'Drucken geht nur im Browser.': '只能在浏览器中打印。',
+  'Diese Fassung der App kann noch nicht drucken. Bitte die App aktualisieren.': '此版本的应用还不能打印。请更新应用。',
+  'Drucken ging nicht: ': '打印失败：',
+  '{0} – Teil {1}/{2}': '{0} – 第 {1}/{2} 部分',
+  'Rezepte {0}–{1}': '食谱 {0}–{1}',
   // import/scan.mjs
   'Keine Datei gewählt.': '未选择文件。',
   'das Seitenbild des PDFs ({0} KB), ohne versteckten Text und ohne Metadaten': 'PDF 的页面图像（{0} KB），不含隐藏文字和元数据',

@@ -14,6 +14,10 @@ export default {
   'Liste': 'Список',
   'Die Liste ist leer.': 'Список пуст.',
   'Drucken geht nur im Browser.': 'Печать работает только в браузере.',
+  'Diese Fassung der App kann noch nicht drucken. Bitte die App aktualisieren.': 'Эта версия приложения пока не умеет печатать. Обновите приложение.',
+  'Drucken ging nicht: ': 'Печать не удалась: ',
+  '{0} – Teil {1}/{2}': '{0} — часть {1}/{2}',
+  'Rezepte {0}–{1}': 'Рецепты {0}–{1}',
   // import/scan.mjs
   'Keine Datei gewählt.': 'Файл не выбран.',
   'das Seitenbild des PDFs ({0} KB), ohne versteckten Text und ohne Metadaten': 'изображение страницы PDF ({0} KB), без скрытого текста и метаданных',

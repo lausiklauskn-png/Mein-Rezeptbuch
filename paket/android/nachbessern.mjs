@@ -32,6 +32,9 @@
 //      Dazu Bons (Klaus 07.12.2026, „Quanto costa?“): <Tresor>/Bons/ als PDF oder .txt lesen und nach Bons/erledigt/ legen (liesDaten,
 //      verschiebe), und zwei weitere intent-filter (VIEW und SEND mit application/pdf und text/plain) für „Öffnen mit“/„Teilen“ aus der
 //      App des Scanners. Ein PDF kommt über AppDatei als b64.
+//  11. Drucken (Klaus 08.12.2026, Paket A): das Plugin „Drucken“ aus paket/android/DruckenPlugin.java.vorlage. In der WebView ist
+//      window.print() stumm – „Buch als PDF“ wartete 10 Minuten, kein Dialog. Das Plugin öffnet Androids Druckdialog (PrintManager,
+//      „Als PDF speichern“); das Dokument kommt in Stücken über eine Zwischendatei im Cache. Keine Sonderrechte, keine Stelle im Manifest.
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
@@ -87,6 +90,7 @@ if (!m.includes('android.intent.action.SEND')) m = einmal(m, /^([ \t]*)<\/activi
 if (!m.includes('android:mimeType="application/pdf"')) m = einmal(m, /^([ \t]*)<\/activity>[ \t]*$/m, ['VIEW', 'SEND'].map((a) => `$1    <intent-filter>\n$1        <action android:name="android.intent.action.${a}" />\n$1        <category android:name="android.intent.category.DEFAULT" />\n$1        <data android:mimeType="application/pdf" />\n$1        <data android:mimeType="text/plain" />\n$1    </intent-filter>\n`).join('') + '$&', 'Öffnen mit / Teilen (Bons: application/pdf, text/plain)');
 writeFileSync(gradle, g); writeFileSync(manifest, m);
 writeFileSync(join(javaOrdner, 'AppDateiPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'AppDateiPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
+writeFileSync(join(javaOrdner, 'DruckenPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'DruckenPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'TresorOrdnerPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'TresorOrdnerPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
@@ -101,6 +105,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ModellAblagePlugin.class);
         registerPlugin(AppDateiPlugin.class);
         registerPlugin(TresorOrdnerPlugin.class);
+        registerPlugin(DruckenPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
     }
@@ -144,4 +149,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Tresor-Ordner · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Tresor-Ordner · Drucken · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);
