@@ -104,3 +104,30 @@ test('Bons: intent-filter für application/pdf und text/plain (VIEW und SEND), e
     assert.match(t, /SDK_INT >= 24/, 'moveDocument nur ab Android 7');
   } finally { rmSync(o, { recursive: true, force: true }); }
 });
+
+// Paket H (Klaus 08.12.2026 mit APK 0.31.0: „Teilen wird nur in die Zwischenablage kopiert.“): Text und Links über Androids Teilen-Menü.
+test('AppDatei kann Text teilen: teileText mit ACTION_SEND text/plain, EXTRA_TEXT und Auswahl, ohne die App selbst', () => {
+  const o = vorlage();
+  try {
+    const r = lauf(o); assert.equal(r.status, 0, r.stderr);
+    const p = readFileSync(join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.'), 'AppDateiPlugin.java'), 'utf8');
+    const i = p.indexOf('public void teileText(PluginCall call)'); assert.ok(i > 0, 'teileText ist eine Plugin-Methode');
+    assert.match(p.slice(p.lastIndexOf('@PluginMethod', i), i), /@PluginMethod\s*$/, 'mit @PluginMethod angemeldet');
+    const t = p.slice(i, p.indexOf('\n    }', i));
+    assert.match(t, /new Intent\(Intent\.ACTION_SEND\)/); assert.match(t, /setType\("text\/plain"\)/); assert.match(t, /putExtra\(Intent\.EXTRA_TEXT, text\)/);
+    assert.match(t, /Intent\.createChooser\(/); assert.match(t, /EXTRA_EXCLUDE_COMPONENTS/, 'die App selbst nimmt geteilten Text an (Bons) – sie steht nicht in der Auswahl');
+    assert.match(t, /startActivity\(wahl\)/); assert.doesNotMatch(t, /ClipboardManager|setPrimaryClip/, 'keine Zwischenablage');
+    assert.match(p, /^import android\.content\.ComponentName;$/m);
+  } finally { rmSync(o, { recursive: true, force: true }); }
+});
+test('TresorOrdner.verschiebe benennt im selben Ordner um (Buch umbenennen), ohne die Bytes zu kopieren', () => {
+  const o = vorlage();
+  try {
+    const r = lauf(o); assert.equal(r.status, 0, r.stderr);
+    const p = readFileSync(join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.'), 'TresorOrdnerPlugin.java'), 'utf8');
+    const v = p.slice(p.indexOf('public void verschiebe('), p.indexOf('public void', p.indexOf('public void verschiebe(') + 10));
+    const ruf = v.indexOf('bewegt = DocumentsContract.renameDocument(cr(), quelle, zn)');   /* der Aufruf, nicht das Wort im Kommentar */
+    assert.ok(ruf > 0 && ruf < v.indexOf('byte[] daten = bytes('), 'erst umbenennen, kopieren nur als Rückfall');
+    assert.match(v, /kind\(b, zielId, zn\) != null\) throw/, 'ein vorhandenes Ziel wird nie überschrieben');
+  } finally { rmSync(o, { recursive: true, force: true }); }
+});

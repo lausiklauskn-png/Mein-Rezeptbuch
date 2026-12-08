@@ -11,7 +11,10 @@
 //      ein vorhandener Name wird nicht überschrieben.
 //  B · Frisches Gerät: Erste Schritte → Tresor-Ordner wählen und wiederherstellen → das Buch wird angeboten und geöffnet.
 //  C · Handy-Browser ohne Ordnerwahl: ein ehrlicher Satz.  D · breiter Schirm: die Bibliothek in der Seitenleiste.
-//  E · APK mit gestellter Brücke (Plugin TresorOrdner): zweimal speichern → dieselbe Datei, kein „ (2)“.
+//  E · APK mit gestellter Brücke (Plugin TresorOrdner): zweimal speichern → dieselbe Datei, kein „ (2)“; umbenennen über verschiebe.
+//  F · Umbenennen (Paket H, Klaus 08.12.2026: „Mix Rezepte mit Getränken“ ließ sich nicht umbenennen): Tipp → „Umbenennen“, Rechtsklick ·
+//      genau eine Datei mit dem neuen Namen, die alte weg, Inhalt gleich · Folge und offenes Buch ziehen mit, auch nach dem Neuladen ·
+//      gespeichert wird danach in die neue Datei · die Sicherheitskopie unter dem alten Namen bleibt · ein vergebener Name: gefragt, nichts geändert.
 // Aufruf: node tests/smoke_neu_bibliothek.mjs   (am Gerät NICHT gemessen)
 import { createRequire } from 'node:module';
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
@@ -56,6 +59,8 @@ const anzahl = (text) => { try { return JSON.parse(text).recipes.length; } catch
 const tue = (p, a) => p.evaluate((a) => { const b = document.createElement('button'); b.dataset.a = a; b.hidden = true; document.body.append(b); b.click(); b.remove(); }, a);
 const verlassen = (p) => p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
 const zurueck = (p) => p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true }); });
+/* Ein Knopf, den es nicht gibt, ist eine rote Zeile mit dem Namen der Zusicherung – kein 30-s-Absturz. */
+const klick = async (p, sel, t) => { const da = await p.locator(sel).count() > 0; if (!da) ok(false, t, sel + ' fehlt'); else await p.click(sel); return da; };
 const kopien = (inh) => Object.keys(inh).filter((x) => x.startsWith(S) && / \(kopie\) /.test(x));
 
 try {
@@ -170,6 +175,7 @@ try {
         if (m === 'lies') return dateien[o.pfad] == null ? {} : { text: dateien[o.pfad] };
         if (m === 'schreibe') { dateien[o.pfad] = o.text; return { ok: true }; }
         if (m === 'loesche') { const da = o.pfad in dateien; delete dateien[o.pfad]; return { geloescht: da }; }
+        if (m === 'verschiebe') { if (!(o.von in dateien) || o.nach in dateien) throw new Error('Dort liegt schon eine Datei'); dateien[o.nach] = dateien[o.von]; delete dateien[o.von]; window.__rufe.push('verschiebe ' + o.von + ' → ' + o.nach); return { ok: true }; }
         return {}; } };
     });
     const p = await k.newPage(); p.on('pageerror', (e) => fehler.push(e.message)); await p.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
@@ -181,6 +187,66 @@ try {
     ok(await bis(p, () => (window.__dateien['Mein Rezeptbuch/Bibliothek/Brot.json'] || '').length < 2000), 'APK: das Buch wird über das Plugin überschrieben');
     const schreib = await p.evaluate(() => window.__rufe.filter((x) => x.startsWith('schreibe') && x.includes('/Bibliothek/')));
     ok(schreib.length >= 2 && schreib.every((x) => x === 'schreibe Mein Rezeptbuch/Bibliothek/Brot.json'), 'immer dieselbe Datei, nie „ (2)“', schreib.join(' · '));
+    /* umbenennen in der APK: über TresorOrdner.verschiebe (gibt es seit den Bons), das Plugin muss dafür nicht neu sein */
+    await zurueck(p); await leisteAuf(p); await bibAuf(p); await p.click('#leiste .bib-b:text-is("Brot")');
+    if (await klick(p, '.fenster [data-a=bib-umbenennen]', 'APK: im Fenster steht „Umbenennen“')) { await p.fill('#bib-umname', 'Brote'); await p.click('.fenster [data-a=bib-umbenennen-los]'); }
+    ok(await bis(p, () => window.__rufe.includes('verschiebe Mein Rezeptbuch/Bibliothek/Brot.json → Mein Rezeptbuch/Bibliothek/Brote.json')), 'APK: umbenennen geht über TresorOrdner.verschiebe', (await p.evaluate(() => window.__rufe.filter((x) => x.startsWith('verschiebe')))).join(' · '));
+    ok(await bis(p, () => Object.keys(window.__dateien).filter((x) => x.includes('/Bibliothek/')).join('|') === 'Mein Rezeptbuch/Bibliothek/Brote.json'), 'APK: eine Datei „Brote.json“, „Brot.json“ ist weg');
+    await k.close(); }
+
+  console.log('F · Umbenennen');
+  { const { p, k } = await geraet();
+    await p.goto(ORT); await p.waitForSelector('.karte', { timeout: 30000 }); await bibAuf(p);
+    await p.click('#leiste .bib-inhalt [data-a=bib-ordner]'); await p.click('.fenster [data-a=ja]'); await warte(400); await bibAuf(p);
+    await p.click('#leiste [data-a=bib-neu]'); await p.fill('#bib-name', 'Mix Rezepte mit Getränken'); await p.click('.fenster [data-a=bib-neu-los]');
+    const M = B + 'Mix Rezepte mit Getränken.json', AP = B + 'Aperitivo.json';
+    let inh = {}; await bisNode(async () => (inh = await ordnerInhalt(p))[M], 8000);
+    await legeAb(p, B + 'Suppen.json', inh[M]); await legeAb(p, B + 'Zucker.json', inh[M]);
+    /* eine Änderung, beim Verlassen gespeichert: das legt die Sicherheitskopie unter dem ALTEN Namen an */
+    await tue(p, 'beispiele-weg'); await p.click('.fenster [data-a=ja]'); await warte(200); await verlassen(p);
+    ok(await bisNode(async () => kopien(inh = await ordnerInhalt(p)).some((x) => x.includes('Mix Rezepte mit Getränken (kopie)')), 6000), 'vorher: eine Sicherheitskopie unter dem alten Namen', kopien(inh).join(', '));
+    await zurueck(p);
+    const kopieAlt = kopien(inh).find((x) => x.includes('Mix Rezepte mit Getränken (kopie)')), inhaltAlt = inh[M];
+    await leisteAuf(p); await p.click('#leiste .bib-kopf'); await bibAuf(p);
+    ok(await bis(p, () => [...document.querySelectorAll('#leiste .bib-b')].map((b) => b.textContent).join('|') === 'Mix Rezepte mit Getränken|Suppen|Zucker'), 'drei Bücher', (await buecher(p)).join(' | '));
+    { const g = await p.locator('#leiste .bib-buch[data-buch="Zucker"] .bib-griff').boundingBox(), z = await p.locator('#leiste .bib-buch[data-buch="Mix Rezepte mit Getränken"]').boundingBox();
+      await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await p.mouse.down(); await p.mouse.move(g.x + 4, z.y + 4, { steps: 6 }); await p.mouse.up(); }
+    ok(await bis(p, () => [...document.querySelectorAll('#leiste .bib-b')].map((b) => b.textContent).join('|') === 'Zucker|Mix Rezepte mit Getränken|Suppen'), 'gezogen: Zucker | Mix | Suppen', (await buecher(p)).join(' | '));
+    await warte(500);
+    /* ein Tipp aufs offene Buch: „Umbenennen“ */
+    await p.click('#leiste .bib-b:text-is("Mix Rezepte mit Getränken")');
+    ok(await p.locator('.fenster [data-a=bib-umbenennen]').count() === 1, 'ein Tipp aufs offene Buch bietet „Umbenennen“ an');
+    if (await klick(p, '.fenster [data-a=bib-umbenennen]', '„Umbenennen“ antippen')) {
+      ok(await p.inputValue('#bib-umname') === 'Mix Rezepte mit Getränken', 'das Feld trägt den alten Namen');
+      await p.fill('#bib-umname', 'Aperitivo'); await p.click('.fenster [data-a=bib-umbenennen-los]'); }
+    ok(await bis(p, () => /„Mix Rezepte mit Getränken“ heißt jetzt „Aperitivo“/.test(document.querySelector('#toast')?.innerText || '')), 'die Meldung sagt es', await toast(p));
+    inh = await ordnerInhalt(p);
+    ok(Object.keys(inh).filter((x) => x.startsWith(B)).sort().join(' | ') === [AP, B + 'Suppen.json', B + 'Zucker.json'].join(' | '), 'genau eine Datei mit dem neuen Namen, die alte ist weg', Object.keys(inh).filter((x) => x.startsWith(B)).join(' | '));
+    ok(inh[AP] === inhaltAlt, 'der Inhalt ist Byte für Byte derselbe');
+    ok(!!inh[kopieAlt], 'die Sicherheitskopie unter dem alten Namen bleibt', kopieAlt);
+    await leisteAuf(p); await bibAuf(p);
+    ok(await bis(p, () => [...document.querySelectorAll('#leiste .bib-b')].map((b) => b.textContent).join('|') === 'Zucker|Aperitivo|Suppen'), 'die Folge zieht mit: Aperitivo an der Stelle von Mix', (await buecher(p)).join(' | '));
+    ok(await bis(p, () => document.querySelector('#leiste .bib-b[aria-current]')?.textContent === 'Aperitivo'), 'das offene Buch heißt jetzt Aperitivo');
+    /* danach eine echte Änderung (Zucker dazunehmen) und gespeichert: in die NEUE Datei, die alte entsteht nicht wieder */
+    await leisteAuf(p); await bibAuf(p); await p.click('#leiste .bib-b:text-is("Zucker")'); await p.click('.fenster [data-a=bib-dazu]');
+    ok(await bis(p, () => document.querySelectorAll('.karte').length > 0), 'Dazunehmen nach dem Umbenennen: Rezepte da');
+    const n1 = await p.locator('.karte').count();
+    await verlassen(p);
+    ok(await bisNode(async () => anzahl((inh = await ordnerInhalt(p))[AP]) === n1, 6000), 'danach gespeichert: in die neue Datei', String(anzahl(inh[AP])) + ' statt ' + n1);
+    await zurueck(p);
+    ok(!inh[M], 'beim nächsten Speichern entsteht die alte Datei nicht wieder', Object.keys(inh).filter((x) => x.startsWith(B)).join(' | '));
+    await p.reload(); await p.waitForSelector('.karte', { timeout: 30000 }); await bibAuf(p);
+    ok(await bis(p, () => [...document.querySelectorAll('#leiste .bib-b')].map((b) => b.textContent).join('|') === 'Zucker|Aperitivo|Suppen'), 'nach dem Neuladen: Folge gleich', (await buecher(p)).join(' | '));
+    ok(await bis(p, () => document.querySelector('#leiste .bib-b[aria-current]')?.textContent === 'Aperitivo'), 'nach dem Neuladen: Aperitivo ist offen');
+    ok(await p.locator('.karte').count() === n1, 'nach dem Neuladen: dieselben Rezepte', `${await p.locator('.karte').count()} statt ${n1}`);
+    /* Rechtsklick auf ein anderes Buch: umbenennen; ein vergebener Name (anders geschrieben) wird nicht überschrieben */
+    const vorher = JSON.stringify(Object.entries(await ordnerInhalt(p)).filter(([x]) => x.startsWith(B)));
+    await p.click('#leiste .bib-b:text-is("Suppen")', { button: 'right' });
+    ok(await bis(p, () => document.querySelector('#bib-umname')?.value === 'Suppen'), 'Rechtsklick (Maus) öffnet „Buch umbenennen“');
+    if (await p.locator('#bib-umname').count()) { await p.fill('#bib-umname', 'zucker'); await p.click('.fenster [data-a=bib-umbenennen-los]'); }
+    ok(await bis(p, () => document.querySelector('#bib-da')), 'vergebener Name: es wird gefragt');
+    ok(JSON.stringify(Object.entries(await ordnerInhalt(p)).filter(([x]) => x.startsWith(B))) === vorher, 'und nichts geändert, nichts überschrieben');
+    await p.locator('.fenster [data-a=fenster-zu]').first().click({ timeout: 3000 }).catch(() => {});
     await k.close(); }
 
   ok(!fehler.length, 'keine Fehler in der Konsole', fehler.slice(0, 3).join(' | '));

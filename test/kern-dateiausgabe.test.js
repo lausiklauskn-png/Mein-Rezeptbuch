@@ -95,3 +95,40 @@ test('Windows-Hülle: „Öffnen mit“ liegt einmal unter /_eingang; der Hörer
   assert.equal(bekommen.length, 1, 'ohne neue Datei kommt nichts doppelt');
   _huelleVergessen(); assert.equal(await dateiEingangHolen(browser({ location: { protocol: 'https:', host: 'x' } })), null, 'im Browser fragt niemand /_eingang');
 });
+
+/* ---------- Paket H (Klaus 08.12.2026: „Teilen wird nur in die Zwischenablage kopiert.“) ---------- */
+import { teileText } from '../kern/oberflaeche/dateiausgabe.mjs';
+const ablage = () => { const k = []; return { k, clipboard: { writeText: async (t) => { k.push(t); } } }; };
+test('Text teilen in der APK: Plugin AppDatei „teileText“ mit Text und Titel, NICHT die Zwischenablage', async () => {
+  const w = apk(() => ({})), a = ablage(); w.navigator = { clipboard: a.clipboard };
+  assert.deepEqual(await teileText('https://x.example/#share=abc', 'Tiramisu', w), { art: 'geteilt' });
+  assert.deepEqual(w.rufe, [['AppDatei', 'teileText', { text: 'https://x.example/#share=abc', titel: 'Tiramisu' }]]);
+  assert.deepEqual(a.k, [], 'nichts in der Zwischenablage');
+});
+test('Ältere APK ohne teileText: Zwischenablage, und die Antwort sagt es (alt: true)', async () => {
+  const w = apk(() => { const f = new Error('"AppDatei.teileText()" is not implemented on android'); f.code = 'UNIMPLEMENTED'; throw f; }), a = ablage(); w.navigator = { clipboard: a.clipboard };
+  assert.deepEqual(await teileText('Hallo', 'T', w), { art: 'kopiert', alt: true });
+  assert.deepEqual(a.k, ['Hallo']);
+});
+test('APK: ein echter Fehler im Plugin ist ein Fehler, keine stille Zwischenablage', async () => {
+  const w = apk(() => { throw new Error('Teilen fehlgeschlagen: x'); }), a = ablage(); w.navigator = { clipboard: a.clipboard };
+  assert.equal((await teileText('Hallo', 'T', w)).art, 'fehler'); assert.deepEqual(a.k, []);
+});
+test('Browser: navigator.share (ein Link als url, Text als text); Abbruch ist Abbruch; ohne share Zwischenablage (alt: false)', async () => {
+  const geteilt = [], a = ablage();
+  const w = { navigator: { share: async (o) => { geteilt.push(o); }, clipboard: a.clipboard } };
+  assert.deepEqual(await teileText('https://x.example/#share=1', 'T', w), { art: 'geteilt' });
+  assert.deepEqual(await teileText('Zeile 1\nZeile 2', 'T', w), { art: 'geteilt' });
+  assert.deepEqual(geteilt, [{ title: 'T', url: 'https://x.example/#share=1' }, { title: 'T', text: 'Zeile 1\nZeile 2' }]);
+  w.navigator.share = async () => { const f = new Error('x'); f.name = 'AbortError'; throw f; };
+  assert.deepEqual(await teileText('a', 'T', w), { art: 'abgebrochen' }); assert.deepEqual(a.k, []);
+  const ohne = { navigator: { clipboard: a.clipboard } };
+  assert.deepEqual(await teileText('b', 'T', ohne), { art: 'kopiert', alt: false }); assert.deepEqual(a.k, ['b']);
+  assert.equal((await teileText('c', 'T', { navigator: {} })).art, 'fehler', 'ohne Zwischenablage: Fehler, nie „kopiert“');
+});
+test('kannTextTeilen: APK und Browser mit share ja, Windows-Hülle/ohne share nein', async () => {
+  const { kannTextTeilen } = await import('../kern/oberflaeche/dateiausgabe.mjs');
+  assert.equal(kannTextTeilen(apk(() => ({}))), true);
+  assert.equal(kannTextTeilen({ navigator: { share() {} } }), true);
+  assert.equal(kannTextTeilen({ navigator: {} }), false);
+});

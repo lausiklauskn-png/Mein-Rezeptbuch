@@ -2222,3 +2222,28 @@ wiederherstellen / die neueste Sicherung einlesen“ über den Kachelrand.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen; Androids Schriftgröße ist nachgestellt (Schrift im Abschnitt vergrößert), nicht die echte WebView ·
   „Kreativbuch & Food-Zine“ führt nur hin (dort entsteht das Buch erst) · Drucken in der Navi hat keine eigene Druckfunktion; was ein Druckweg meldet
   („nichts Offenes“, „nichts geplant“), meldet er auch hier · die Leiste ist höchstens halb so breit wie das Fenster.
+
+## ✎ Buch umbenennen · 📤 Teilen in der APK über Androids Teilen-Menü (Klaus 08.12.2026, Paket H, PWA 0.34.0, Kern 0.48.0)
+
+Klaus nach dem Test mit APK 0.31.0 am Tab S6: das Buch „Mix Rezepte mit Getränken“ ließ sich nicht umbenennen – *„es sollte per Rechtsklick, wie auch
+immer, oder wenigstens per Klick der Name geändert werden können“* – und *„Teilen wird nur in die Zwischenablage kopiert.“*
+- **Umbenennen:** ein Tipp auf ein Buch → im Fenster „✎ Umbenennen“ (auch beim offenen Buch, das vorher nur „schon offen“ meldete); mit der Maus auch
+  Rechtsklick. ⚠ Der Langdruck mit dem Finger bleibt das Ziehen (ein Rechtsklick-Ersatz dort hätte das Umsortieren gebrochen). Kern
+  `buchUmbenennen(alt, neu)` (`oberflaeche/tresorordner.mjs`): die Datei wird **verschoben**, nicht neu geschrieben (Inhalt Byte für Byte gleich), Name
+  bereinigt wie `buchNeu`; ein vergebener Name (Groß/Klein egal) → `{ art: 'da' }`, **nichts geändert**; nur Groß/Klein → über einen Zwischennamen
+  (Windows/Android halten sonst das Ziel für „schon da“); Tür ohne `verschiebe` → `kann-nicht`. `folgeUmbenennen` hält den Platz in der Folge, die App
+  zieht `E.bibFolge` und den Merker des offenen Buchs mit. Sicherheitskopien unter dem alten Namen bleiben.
+  Türen: Android `TresorOrdner.verschiebe` (gibt es seit den Bons; jetzt im selben Ordner erst `renameDocument`, Kopieren nur als Rückfall), Windows
+  `POST _tresor/verschiebe`, Browser kopieren + löschen (überschreibt – darum prüft der Kern vorher).
+- **Teilen:** Kern `teileText(text, titel)` (`oberflaeche/dateiausgabe.mjs`): APK → Plugin AppDatei **`teileText`** (ACTION_SEND `text/plain`,
+  EXTRA_TEXT, Auswahl ohne die App selbst), Browser → `navigator.share` (ein reiner Link als `url`), sonst Zwischenablage **mit ehrlicher Meldung**
+  („Teilen geht hier nicht – in die Zwischenablage kopiert.“; eine ältere APK ohne `teileText`: „… Bitte die App aktualisieren.“). `kannTextTeilen()`
+  zeigt „Link teilen“ im QR-Fenster jetzt auch in der APK (bis hier nur mit `navigator.share`, also nie in der APK). In dieser App teilen nur die zwei
+  QR-Fenster Text; „Rezept teilen“ als Text gibt es hier nicht (im Mixarium: Getränk und Einkaufsliste, dort mit umgestellt).
+- Proben: `test/kern-bibliothek.test.js` (+5), `test/kern-dateiausgabe.test.js` (+5), `test/paket-android-teilen.test.js` (+2) – auf main 8 rot ·
+  `tests/smoke_neu_bibliothek.mjs` **62 grün** (F neu: OPFS-Ordner, Folge, offenes Buch, Neuladen, Rechtsklick, Doppelname; E: APK über `verschiebe`;
+  auf main 16 ROT) · `tests/smoke_neu_text_teilen.mjs` **13 grün** (APK gestellt, ältere APK, Browser mit share, ohne share; auf main 6 ROT) ·
+  Gegenprobe `tests/gegenprobe_paket_h.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`): **20 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker** (der erste Lauf meldete 19 · 1 durchgerutscht: der Wächter auf `renameDocument` fand das Wort im Kommentar; er prüft jetzt den Aufruf, der Fall mit `NUR_FALL` nachgefahren) · `npm test` **570 · 0**. Nachbarn grün: teilen 18, datei 16, tresorordner 40, paket_qr 21, menue 27.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen; **Gradle läuft erst im Release** – `teileText` und `renameDocument` sind nicht kompiliert · eine
+  ältere APK teilt weiter über die Zwischenablage (sagt es jetzt) · Windows (Electron) kennt kein Teilen: dort nur „Link kopieren“ · mit dem Finger
+  kein Langdruck-Menü (Langdruck = Ziehen), Umbenennen über den Tipp · das Mixarium ist mit umgestellt (eigener PR).

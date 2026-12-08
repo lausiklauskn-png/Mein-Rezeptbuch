@@ -1252,4 +1252,11 @@ export default {
   'Breite ziehen · Doppeltipp: Standard': '拖动宽度 · 双击：默认',
   'Aus dem Tresor holen': '从 Tresor 恢复',
   'Tresor-Ordner wählen und die neueste Sicherung einlesen': '选择 Tresor 文件夹并读取最新的备份',
+  'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': '此版本的应用还不能分享——已复制到剪贴板。请更新应用。',
+  'Teilen geht hier nicht – in die Zwischenablage kopiert.': '此处无法分享——已复制到剪贴板。',
+  'Buch umbenennen': '重命名书',
+  'Das Buch ließ sich nicht umbenennen: {0}': '无法重命名这本书：{0}',
+  'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': '此版本的应用还不能重命名书。请更新应用。',
+  '„{0}“ heißt schon so': '“{0}”已经是这个名字',
+  '„{0}“ heißt jetzt „{1}“': '“{0}”现在叫“{1}”',
 };

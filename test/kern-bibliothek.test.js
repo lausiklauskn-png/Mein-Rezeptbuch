@@ -111,3 +111,50 @@ test('Nur der Zeitstempel anders: keine Änderung, nichts geschrieben, keine Kop
   assert.equal(r.art, 'unveraendert'); assert.equal(inOrdner(n, S).length, 0);
   assert.notEqual(await inhaltPruef(text(new Date(2026, 0, 1))), await inhaltPruef(JSON.stringify(schreibe({ ...z, rezepte: [] }))));
 });
+
+/* ---------- Paket H (Klaus 08.12.2026: „Mix Rezepte mit Getränken“ ließ sich nicht umbenennen) ---------- */
+function mitVerschieben() {
+  const n = gestellt();
+  /* wie die Türen: das Ziel darf nicht schon da sein (Windows und Android lehnen ab; der Browser würde überschreiben – darum prüft der Kern vorher) */
+  n.verschiebe = async (von, nach) => { if (!n.dateien.has(von) || n.dateien.has(nach)) return false; n.dateien.set(nach, n.dateien.get(von)); n.dateien.delete(von); return true; };
+  return n;
+}
+test('Umbenennen: genau eine Datei mit dem neuen Namen, die alte ist weg, der Inhalt gleich, Kopien unter dem alten Namen bleiben', async () => {
+  const n = mitVerschieben(), t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n }), d0 = new Date(2026, 11, 8, 10, 0);
+  let m = (await t.buchNeu('Mix Rezepte mit Getränken', 'v1')).merker;
+  const k = (await t.buchSpeichern('Mix Rezepte mit Getränken', 'v2', m, d0)).kopie; assert.ok(k);
+  const r = await t.buchUmbenennen('Mix Rezepte mit Getränken', 'Getränke: Sommer/Winter');
+  assert.deepEqual(r, { art: 'umbenannt', alt: 'Mix Rezepte mit Getränken', name: 'Getränke Sommer Winter' }, 'Name bereinigt wie bei buchNeu');
+  assert.deepEqual(inOrdner(n, B), ['Getränke Sommer Winter.json'], 'genau eine Datei, die alte ist weg');
+  assert.equal(n.dateien.get(`${B}/Getränke Sommer Winter.json`).text, 'v2', 'Inhalt gleich');
+  assert.ok(n.dateien.has(`${S}/${k}`), 'die Sicherheitskopie unter dem alten Namen bleibt');
+  assert.deepEqual((await t.bibliothekListe()).map((x) => x.name), ['Getränke Sommer Winter']);
+});
+test('Umbenennen auf einen vergebenen Namen (auch nur anders geschrieben): nichts geändert, nichts überschrieben', async () => {
+  const n = mitVerschieben(), t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n });
+  await t.buchNeu('Suppen', 'a'); await t.buchNeu('Torten', 'b');
+  const vorher = JSON.stringify([...n.dateien]);
+  assert.deepEqual(await t.buchUmbenennen('Suppen', 'torten'), { art: 'da', name: 'torten' });
+  assert.equal(JSON.stringify([...n.dateien]), vorher, 'kein Byte geändert');
+  assert.deepEqual(await t.buchUmbenennen('Suppen', ' Suppen '), { art: 'gleich', name: 'Suppen' });
+  await assert.rejects(() => t.buchUmbenennen('Gibtsnicht', 'X'), /nicht mehr da/);
+});
+test('Umbenennen nur in Groß/Klein: über einen Zwischennamen, am Ende genau eine Datei', async () => {
+  const n = mitVerschieben(), t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n });
+  /* ein Dateisystem ohne Groß/Klein (Windows, Android-Speicher): „suppen.json“ und „Suppen.json“ sind dieselbe Datei */
+  n.verschiebe = async (von, nach) => { const k = (p) => [...n.dateien.keys()].find((x) => x.toLowerCase() === p.toLowerCase()); if (!k(von) || k(nach)) return false; const d = n.dateien.get(k(von)); n.dateien.delete(k(von)); n.dateien.set(nach, d); return true; };
+  await t.buchNeu('suppen', 'a');
+  assert.equal((await t.buchUmbenennen('suppen', 'Suppen')).art, 'umbenannt');
+  assert.deepEqual(inOrdner(n, B), ['Suppen.json']);
+});
+test('Eine Tür ohne verschiebe: „kann-nicht“, nichts geändert', async () => {
+  const n = gestellt(), t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n });
+  await t.buchNeu('Suppen', 'a');
+  assert.deepEqual(await t.buchUmbenennen('Suppen', 'Eintöpfe'), { art: 'kann-nicht' });
+  assert.deepEqual(inOrdner(n, B), ['Suppen.json']);
+});
+test('folgeUmbenennen: der neue Name steht an der Stelle des alten', async () => {
+  const { folgeUmbenennen } = await import('../kern/oberflaeche/tresorordner.mjs');
+  assert.deepEqual(folgeUmbenennen(['A', 'Mix', 'C'], 'mix', 'Getränke'), ['A', 'Getränke', 'C']);
+  assert.deepEqual(folgeUmbenennen(undefined, 'Mix', 'X'), []);
+});

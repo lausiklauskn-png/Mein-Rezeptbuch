@@ -7,6 +7,7 @@
 //    und beim Verlassen der App. Sicherheitskopien macht der Kern (vor der ersten Änderung nach dem Öffnen, dann höchstens alle 30 min,
 //    die 5 neuesten bleiben).
 //  - Ziehen sortiert um (am Griff sofort, an der Zeile nach langem Drücken); die Folge steht in E.bibFolge (app-eigener Speicher).
+//  - Umbenennen (Paket H): im Fenster nach einem Tipp, mit der Maus auch per Rechtsklick; Folge und offenes Buch ziehen mit.
 // Wird erst geladen, wenn die Bibliothek aufgeklappt wird oder ein Buch offen ist – nichts davon liegt auf dem Startweg.
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
 
@@ -49,12 +50,48 @@ export function bibliothek(app) {
   function buchTipp(name) {
     if (Date.now() - gezogenZeit < 400) return;   /* das Loslassen nach dem Ziehen ist kein Tipp */
     const offen = E().buch?.name || '';
-    if (offen === name) { melde(fuelle(L('„{0}“ ist schon offen', '“{0}” is already open'), name)); return; }
+    if (offen === name) {   /* das offene Buch: nichts zu wechseln, aber umbenennen (Paket H) */
+      app.fenster(`<h2 class="imp-kopf">${ic('bibliothek')}<span>${esc(name)}<small>${L('Bibliothek', 'Library')}</small></span></h2>
+       <p class="ftext" id="bib-frage">${esc(fuelle(L('„{0}“ ist schon offen', '“{0}” is already open'), name))}</p>
+       <div class="reihe"><button class="knopf" data-a="bib-umbenennen" data-buch="${esc(name)}">${ic('stift')}${L('Umbenennen', 'Rename')}</button><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
+      return;
+    }
     app.fenster(`<h2 class="imp-kopf">${ic('bibliothek')}<span>${esc(name)}<small>${L('Bibliothek', 'Library')}</small></span></h2>
      <p class="ftext" id="bib-frage">${esc(offen
       ? fuelle(L('Offen ist „{0}“. Wechseln: „{0}“ wird in seine Datei gespeichert, dann öffnet „{1}“ an seiner Stelle. Dazunehmen: die Rezepte aus „{1}“ kommen zu „{0}“ dazu, doppelte nur einmal.', '“{0}” is open. Switch: “{0}” is saved to its file, then “{1}” opens in its place. Add: the recipes from “{1}” are added to “{0}”, duplicates only once.'), offen, name)
       : fuelle(L('Die Rezepte, die jetzt da sind, gehören zu keinem Buch. Öffnen: „{0}“ tritt an ihre Stelle (vorher kommt ein Stand in den Tresor der App). Dazunehmen: die Rezepte aus „{0}“ kommen dazu, doppelte nur einmal.', 'The recipes here now belong to no book. Open: “{0}” takes their place (a state goes into the app’s vault first). Add: the recipes from “{0}” are added, duplicates only once.'), name))}</p>
-     <div class="reihe"><button class="knopf akz" data-a="bib-wechseln" data-buch="${esc(name)}">${offen ? L('Wechseln', 'Switch') : L('Öffnen', 'Open')}</button><button class="knopf" data-a="bib-dazu" data-buch="${esc(name)}">${L('Dazunehmen', 'Add')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
+     <div class="reihe"><button class="knopf akz" data-a="bib-wechseln" data-buch="${esc(name)}">${offen ? L('Wechseln', 'Switch') : L('Öffnen', 'Open')}</button><button class="knopf" data-a="bib-dazu" data-buch="${esc(name)}">${L('Dazunehmen', 'Add')}</button><button class="knopf" data-a="bib-umbenennen" data-buch="${esc(name)}">${ic('stift')}${L('Umbenennen', 'Rename')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
+  }
+
+  /* ---------- umbenennen (Klaus 08.12.2026: „es sollte per Rechtsklick, wie auch immer, oder wenigstens per Klick der Name geändert
+     werden können“). Ein Tipp → im Fenster „Umbenennen“; mit der Maus auch der Rechtsklick. Langdruck mit dem Finger bleibt Ziehen.
+     Die Datei wird verschoben, nicht neu geschrieben; Folge und Merker des offenen Buchs ziehen mit; ein vergebener Name wird nie überschrieben. ---------- */
+  function umbenennenFenster(name, vorschlag = name) {
+    app.fenster(`<h2 class="imp-kopf">${ic('stift')}<span>${L('Buch umbenennen', 'Rename book')}<small>${esc(name)}</small></span></h2>
+     <label class="feld">${L('Neuer Name', 'New name')}<input id="bib-umname" maxlength="80" value="${esc(vorschlag)}"></label>
+     <div class="reihe" style="margin-top:12px"><button class="knopf akz" data-a="bib-umbenennen-los" data-buch="${esc(name)}">${L('Umbenennen', 'Rename')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
+    setTimeout(() => { const f = $('bib-umname'); if (f) { f.focus(); f.select(); } }, 30);
+  }
+  async function umbenennenLos(alt) {
+    const name = ($('bib-umname')?.value || '').trim();
+    if (!name) { melde(L('Bitte einen Namen eingeben.', 'Please enter a name.')); return; }
+    app.fensterZu(); if (!(await app.klar(false))) return;
+    return reihe(async () => {
+      let r;
+      try { r = await app.t().buchUmbenennen(alt, name); }
+      catch (f) { melde(fuelle(L('Das Buch ließ sich nicht umbenennen: {0}', 'The book could not be renamed: {0}'), fehlerText(f))); neu(); return; }
+      if (r.art === 'kann-nicht') { melde(L('Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.', 'This version of the app cannot rename books yet. Please update the app.')); return; }
+      if (r.art === 'gleich') { melde(fuelle(L('„{0}“ heißt schon so', '“{0}” already has this name'), r.name)); return; }
+      if (r.art === 'da') {
+        app.fenster(`<h2>${esc(fuelle(L('„{0}“ gibt es schon', '“{0}” already exists'), r.name))}</h2><p class="ftext" id="bib-da">${L('Ein Buch mit diesem Namen liegt schon in der Bibliothek. Es wird nicht überschrieben.', 'A book with this name is already in the library. It is not overwritten.')}</p>
+         <div class="reihe"><button class="knopf akz" data-a="bib-umbenennen" data-buch="${esc(alt)}" data-vorschlag="${esc(name)}">${L('Anderer Name', 'Other name')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
+        return;
+      }
+      if (String(E().buch?.name || '').toLowerCase() === r.alt.toLowerCase()) E().buch = { ...E().buch, name: r.name };   /* das offene Buch speichert ab jetzt in die neue Datei */
+      E().bibFolge = app.m().folgeUmbenennen(E().bibFolge, r.alt, r.name);
+      app.sichern(true); neu();
+      melde(fuelle(L('„{0}“ heißt jetzt „{1}“', '“{0}” is now called “{1}”'), r.alt, r.name));
+    });
   }
 
   const fehlerText = (f) => String(f?.message || f || '');
@@ -147,8 +184,10 @@ export function bibliothek(app) {
   const zeileUnter = (x, y) => document.elementFromPoint(x, y)?.closest?.('.bib-buch');
   const markenWeg = () => document.querySelectorAll('.bib-buch.davor, .bib-buch.dahinter, .bib-buch.zieht').forEach((el) => el.classList.remove('davor', 'dahinter', 'zieht'));
   const losZiehen = () => { if (!zug || zug.an) return; zug.an = true; zug.el.classList.add('zieht'); try { navigator.vibrate?.(15); } catch { /* ohne */ } };
+  let zeiger = '';
   document.addEventListener('pointerdown', (ev) => {
-    const el = ev.target.closest?.('.bib-buch'); if (!el || ev.button > 0) return;
+    const el = ev.target.closest?.('.bib-buch'); if (!el) return;
+    zeiger = ev.pointerType || ''; if (ev.button > 0) return;
     const griff = !!ev.target.closest('.bib-griff');
     zug = { el, von: el.dataset.buch, x: ev.clientX, y: ev.clientY, an: false, uhr: griff ? 0 : setTimeout(losZiehen, 450) };
     if (griff) { losZiehen(); ev.preventDefault(); try { ev.target.setPointerCapture(ev.pointerId); } catch { /* geht auch ohne */ } }
@@ -171,7 +210,13 @@ export function bibliothek(app) {
     app.sichern(true); app.navNeu();
   };
   document.addEventListener('pointerup', loslassen); document.addEventListener('pointercancel', loslassen);
-  document.addEventListener('contextmenu', (ev) => { if (ev.target.closest?.('.bib-buch')) ev.preventDefault(); });
+  /* Rechtsklick (Maus) auf ein Buch: umbenennen. Mit dem Finger ist der Langdruck das Ziehen – dort öffnet sich nichts. */
+  document.addEventListener('contextmenu', (ev) => {
+    const el = ev.target.closest?.('.bib-buch'); if (!el) return;
+    ev.preventDefault();
+    if (zeiger === 'touch' || zeiger === 'pen' || zug?.an) return;
+    umbenennenFenster(el.dataset.buch);
+  });
 
   const A = {
     'bib-buch': (e) => buchTipp(e.dataset.buch),
@@ -179,6 +224,8 @@ export function bibliothek(app) {
     'bib-dazu': (e) => dazu(e.dataset.buch),
     'bib-neu': (e) => neuFenster(e?.dataset?.vorschlag || ''),
     'bib-neu-los': () => neuLos(),
+    'bib-umbenennen': (e) => umbenennenFenster(e.dataset.buch, e.dataset.vorschlag || e.dataset.buch),
+    'bib-umbenennen-los': (e) => umbenennenLos(e.dataset.buch),
     'bib-ordner': async () => { if (await app.waehlen()) neu(); },
     'bib-bestaetigen': async () => { await app.klar(false); neu(); },
   };
