@@ -2137,3 +2137,36 @@ Geschätzte Werte. Man kann es auch genau eingeben … Minze kann man weglassen 
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Gewichte sind Schätzungen (Frucht ohne Schale/Kern), Kräuter nur für die Liste in `KRAUT`
   · ein eigenes Stückgewicht gilt als genau (vom Nutzer eingegeben), die Liste als „ca.“ · Zehe gegen Knolle und andere Stück-Wörter außer Bund/Blatt
   werden weiter 1 : 1 gerechnet · „Becher“ als Maß (2 Becher Mehl) gilt jetzt gegen eine Packung in g/ml als ganze Packung.
+
+## 📚 Bibliothek: Rezeptbücher fest im Tresor-Ordner, aufklappbar in der Navi (Klaus 08.12.2026, Paket C, PWA 0.31.0, Kern 0.46.0)
+
+Klaus: *„aha, das sind meine Rezepte, ich muss nicht lange suchen“* – die Bücher liegen als JSON immer an derselben Stelle, und wird das offene Buch
+geändert, wird **die alte Datei überschrieben, keine neue angelegt** (sein Dateimanager legte über Androids „Speichern unter“ „Name (1).json“ an).
+- Ablage `<Tresor>/Mein Rezeptbuch/Bibliothek/<Buch>.json` (Komplett-Sicherung, ohne KI-Schlüssel). Kern `oberflaeche/tresorordner.mjs`: `bibliothekListe`,
+  `buchLies`, `buchNeu` (Name schon da → `{ art: 'da' }`, nichts geschrieben, die App fragt), `buchSpeichern` (immer dieselbe Datei, **kein `eindeutig()`**),
+  `buchWechseln` (erst speichern, dann lesen), `folgeOrdnen`/`folgeVerschieben`, `inhaltPruef` (Prüfwert ohne `exported`, sonst wäre jedes Speichern eine Änderung).
+- **Sicherheitskopie** `<Buch> (kopie) <Datum Uhrzeit>.json` in `Sicherungen/`: vor der ersten Änderung nach dem Öffnen, dann höchstens alle 30 min
+  (`KOPIE_ABSTAND`); `KOPIEN_BEHALTEN = 5` **über alle Bücher zusammen**; von Hand gespeicherte und automatische bleiben unberührt.
+  **`AUTO_BEHALTEN` 10 → 5** (eine Sicherung ist mit Bildern ~50 MB); Proben `kern-tresorordner`, `smoke_neu_tresorordner` und der Gegenprobe-Fall benannt umgestellt.
+- App `neu/bibliothek.mjs` (lädt erst beim Aufklappen oder wenn ein Buch offen ist; `E.buch` = Merker des offenen Buchs, `E.bibFolge` = gezogene Folge,
+  beide im Speicher dieser App). „Bibliothek“ in Seitenleiste (`bibNavi('rail')`) und fliegender Leiste (`bibNavi('fl')`), Symbol `bibliothek` im Kern.
+  Ein Tipp auf ein Buch fragt **jedes Mal**: Wechseln (ohne offenes Buch: Öffnen, vorher ein Stand in den Tresor der App) · Dazunehmen (`einfuegen`,
+  Doppel nur einmal, mit „Rückgängig“) · Abbrechen. Wechseln ersetzt **ohne** „Rückgängig“ (`ersetzeBuch`): ein Zurück schriebe den alten Inhalt in die
+  Datei des neuen Buchs. Gespeichert wird gebündelt (`sichern()` → `bibPlanen`, 10 s Ruhe, dann Leerlauf) und beim Verlassen (visibilitychange/pagehide).
+  „＋ Neues Buch“: Vorgabe aus dem jetzigen Stand, wählbar leer. Ziehen am Griff (Maus, Finger) oder Langdruck an der Zeile; die Seitenleiste zieht
+  dabei nicht mit (`.bib-inhalt` ausgenommen). Ohne Ordner: Satz und „Tresor-Ordner wählen“; Handy-Browser: ehrlicher Satz. Erste Schritte →
+  „Tresor-Ordner wählen und wiederherstellen“ bietet ein vorhandenes Buch an, sonst wie bisher die neueste Sicherung.
+- Proben: `test/kern-bibliothek.test.js` (8; auf main rot), `tests/smoke_neu_bibliothek.mjs` (**40 grün**, OPFS-Ordner, frisches Gerät, Handy-Browser,
+  Seitenleiste, APK gestellt; auf main rot), `tests/smoke_windows_tresor.mjs` Teil 3b (echte Hülle, Electron 38 unter xvfb, **22 grün**), Gegenprobe
+  `tests/gegenprobe_bibliothek.mjs` (Wegwerf-Kopie, `NUR_ANKER=1`, `NUR_FALL=…`, mit `ELECTRON` auch die Hülle): **22 gefangen · 0 durchgerutscht · 0 aus
+  falschem Grund · 0 tote Anker** (eindeutig() im Buch-Weg ×3, Kopie weg, Kopie bei jedem Speichern, Rotation auf 10, Wechseln ohne Speichern, Folge nicht
+  gespeichert, Dazunehmen ersetzt, Tipp ohne Frage …). `npm test` 557 grün · 0 rot.
+  Nachbarn grün: tresorordner 40, erste 20, menue 27, event 49. ⚠ `smoke_neu_kosten` ohne `WFPDF_KLON` nicht gelaufen (bricht beim Laden von pdf-lib ab).
+- **Lighthouse** (lokal, python http.server, Handy-Profil, je 5 Läufe abwechselnd, Median): vorher 68 · LCP 9,71 s · TBT 114 ms · FCP 3,07 s →
+  nachher 68 · LCP 9,67 s · TBT 101 ms · FCP 3,15 s. Gleichauf (LCP-Spannen 9,59–9,77 / 9,58–9,83 s); ⚠ FCP +0,08 s. Auf dem Startweg liegen nur
+  `bibNavi`, `bibPlanen`, `ersetzeBuch`, CSS und das Symbol; Fenster und Kern laden erst bei Bedarf (Probe A, Gegenprobe „Start lädt den Baustein immer“).
+- ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, Gradle nicht gelaufen · die Dateien sind groß, solange die Bilder in der JSON
+  stecken (Auslagern ist vorgemerkt, nicht gebaut) · die 5 Kopien gelten für alle Bücher zusammen (wer oft wechselt, behält von jedem weniger) ·
+  „Dazunehmen“ in ein offenes Buch schreibt die Rezepte erst beim nächsten Speichern in seine Datei · „Ordner ändern“ zieht vorhandene Bücher nicht mit
+  um, das offene Buch wird beim nächsten Speichern im neuen Ordner angelegt · im Browser nach einem Neustart wird erst nach „Zugriff bestätigen“ gespeichert ·
+  ein leeres neues Buch behält Einkaufsliste und Wochenplan der App (wie „Ersetzen“ mit einer Datei ohne beides).
