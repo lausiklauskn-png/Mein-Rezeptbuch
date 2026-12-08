@@ -14,7 +14,7 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
-## Runde AF · 08.12.2026 · Kern {KERN}, PWA {PWA} (Paket F: Seitenaufteilung beim Drucken)
+## Runde AF · 08.12.2026 · Kern 0.47.0, PWA 0.32.0 (Paket F: Seitenaufteilung beim Drucken)
 
 - **Gelesen:** eure Runden 24 und 23 (Kosten, Bibliothek). Nichts davon betrifft den Druck.
 - **Klaus (08.12., APK 0.31.0 und Mixarium 10.0.75 am Tab S6):** Einzelrezept „Hühnerfrikassee“ = Seite 1 mit nur Schritt 1 unten, Seite 2 der Rest;

@@ -2171,7 +2171,7 @@ geändert, wird **die alte Datei überschrieben, keine neue angelegt** (sein Dat
   um, das offene Buch wird beim nächsten Speichern im neuen Ordner angelegt · im Browser nach einem Neustart wird erst nach „Zugriff bestätigen“ gespeichert ·
   ein leeres neues Buch behält Einkaufsliste und Wochenplan der App (wie „Ersetzen“ mit einer Datei ohne beides).
 
-## 📄 Seitenaufteilung beim Drucken (Klaus 08.12.2026, Paket F, PWA {PWA}, Kern {KERN})
+## 📄 Seitenaufteilung beim Drucken (Klaus 08.12.2026, Paket F, PWA 0.32.0, Kern 0.47.0)
 
 Klaus am Tab S6 (APK 0.31.0, „Als PDF speichern“): Einzelrezept „Hühnerfrikassee mit Käse überbacken“ = Seite 1 Titel, Bild, Zutaten und nur Schritt 1,
 Seite 2 der Rest und viel Leere; Buch-PDF mit Restseiten aus 1–4 Schritten, „Zubereitung“ abgetrennt oben auf einer Folgeseite. Seine Regel: **passt ein
