@@ -14,6 +14,10 @@ export default {
   'Liste': 'Lista',
   'Die Liste ist leer.': 'A lista está vazia.',
   'Drucken geht nur im Browser.': 'Só é possível imprimir no navegador.',
+  'Diese Fassung der App kann noch nicht drucken. Bitte die App aktualisieren.': 'Esta versão da app ainda não consegue imprimir. Atualize a app.',
+  'Drucken ging nicht: ': 'Não foi possível imprimir: ',
+  '{0} – Teil {1}/{2}': '{0} – parte {1}/{2}',
+  'Rezepte {0}–{1}': 'Receitas {0}–{1}',
   // import/scan.mjs
   'Keine Datei gewählt.': 'Nenhum ficheiro escolhido.',
   'das Seitenbild des PDFs ({0} KB), ohne versteckten Text und ohne Metadaten': 'a imagem da página do PDF ({0} KB), sem texto oculto nem metadados',

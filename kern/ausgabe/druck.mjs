@@ -174,27 +174,60 @@ export function druckListe(titel, zeilen, { sprache = 'de', farbe, fuss = '', da
   return dokument(kopf, sprache, farbe, LISTEN_STIL, rumpf);
 }
 
-/** Druckt ein fertiges Dokument im Browser: legt es in einen unsichtbaren Rahmen, ruft dort print() und räumt danach auf.
- *  Kein neues Fenster. Im Rahmen läuft kein Skript (sandbox ohne allow-scripts; allow-modals braucht print(),
- *  allow-same-origin der Aufruf von außen). Zurück: ein Versprechen, das sich erfüllt, wenn der Druckdialog zu ist
- *  (afterprint) – spätestens nach `frist` ms – und abgelehnt wird, wenn kein Browser da ist oder print() scheitert.
- *  Der Rahmen bleibt nach dem Dialog noch `nachlauf` ms stehen: manche Geräte bauen die Vorschau erst dann fertig.
- *  dokument: das Dokument der Seite (für Proben ein gestelltes). sprache: Sprache der Fehlermeldung. */
-export function drucke(html, { dokument: dok = globalThis.document, nachlauf = 1000, frist = 600000, sprache = 'de' } = {}) {
+/** Die Brücke zum Android-Plugin „Drucken“ (paket/android/DruckenPlugin.java.vorlage, eingesetzt von nachbessern.mjs) oder null.
+ *  In der APK ist window.print() ein stummer Leerlauf: kein Dialog, kein afterprint. Darum druckt dort das Plugin. */
+export const druckBruecke = (w = globalThis) => { try { const c = w.Capacitor; return c?.isNativePlatform?.() && typeof c.nativePromise === 'function' ? c : null; } catch { return null; } };
+/** Größe eines Stücks auf dem Weg zum Plugin (Zeichen). Ein großes Buch geht in Stücken in eine Zwischendatei im Cache, nie als ein
+ *  riesiger Aufruf (Lehre aus der leeren Sicherung, 0.26.1). */
+export const DRUCK_STUECK = 1 << 20;
+/** Der Name des Druckauftrags: der <title> des Dokuments, sonst „Dokument“. */
+export function druckName(html) {
+  const m = /<title>([^<]*)<\/title>/i.exec(String(html ?? ''));
+  const t = (m ? m[1] : '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  return t.slice(0, 120) || 'Dokument';
+}
+const ohnePlugin = (f) => /not implemented|UNIMPLEMENTED|unable to find plugin|plugin.*not.*(found|available)|nicht vorhanden/i.test(String(f?.message || f?.code || f));
+
+/** Druckt in der APK über das Plugin: Dokument in Stücken in die Zwischendatei, dann Androids Druckdialog („Als PDF speichern“).
+ *  Erfüllt sich, sobald der Dialog offen ist; lehnt SOFORT ab, wenn die APK das Plugin nicht kennt (ältere Fassung). */
+async function druckeApk(html, c, { sprache, name }) {
+  const alt = new Error(text(sprache, 'Diese Fassung der App kann noch nicht drucken. Bitte die App aktualisieren.', 'This version of the app cannot print yet. Please update the app.'));
+  if (typeof c.isPluginAvailable === 'function' && !c.isPluginAvailable('Drucken')) throw alt;
+  const ruf = (m, o) => c.nativePromise('Drucken', m, o);
+  try {
+    const t = String(html ?? ''), { id } = await ruf('beginne', {});
+    for (let i = 0; i < t.length; i += DRUCK_STUECK) await ruf('teil', { id, text: t.slice(i, i + DRUCK_STUECK) });
+    const r = await ruf('drucke', { id, name: name || druckName(t) });
+    return { art: r?.art || 'geoeffnet' };
+  } catch (f) { if (ohnePlugin(f)) throw alt; throw new Error(text(sprache, 'Drucken ging nicht: ', 'Printing failed: ') + String(f?.message || f)); }
+}
+
+/** Druckt ein fertiges Dokument. Kein neues Fenster.
+ *  APK (Capacitor): über das Plugin „Drucken“ (siehe druckeApk). Ohne Plugin: sofort eine klare Ablehnung statt Warten.
+ *  Browser und Windows-Hülle: legt es in einen unsichtbaren Rahmen und ruft dort print(). Im Rahmen läuft kein Skript (sandbox ohne
+ *  allow-scripts; allow-modals braucht print(), allow-same-origin der Aufruf von außen).
+ *  Zurück: ein Versprechen, das sich erfüllt, sobald print() zurückkehrt – der Dialog ist dann offen (oder schon zu, wo der Browser
+ *  blockiert). Der Aufrufer wartet NICHT bis zur Frist: in der APK kam afterprint nie, und die App zeigte 10 Minuten „Buch wird
+ *  gesetzt“ (Klaus 08.12.2026, 0.28.2). Der Rahmen bleibt trotzdem stehen, bis afterprint kommt (danach noch `nachlauf` ms: manche
+ *  Geräte bauen die Vorschau erst dann fertig), spätestens bis `frist` ms – nur das Aufräumen wartet.
+ *  Abgelehnt, wenn kein Browser da ist oder print() scheitert.
+ *  dokument: das Dokument der Seite (für Proben ein gestelltes). fenster: das Fenster (für die APK-Erkennung; Proben stellen es).
+ *  sprache: Sprache der Fehlermeldung. name: Name des Druckauftrags (sonst der <title>). */
+export function drucke(html, { dokument: dok = globalThis.document, nachlauf = 1000, frist = 600000, sprache = 'de', fenster = globalThis, name } = {}) {
+  const c = druckBruecke(fenster);
+  if (c) return druckeApk(html, c, { sprache, name });
   return new Promise((erfuellt, abgelehnt) => {
     if (!dok || !dok.body || typeof dok.createElement !== 'function') { abgelehnt(new Error(text(sprache, 'Drucken geht nur im Browser.', 'Printing only works in the browser.'))); return; }
     if (typeof dok.querySelectorAll === 'function') for (const alt of dok.querySelectorAll('iframe[data-kern-druck]')) alt.remove();   /* ein Rahmen vom letzten Mal */
     const vorher = dok.activeElement, rahmen = dok.createElement('iframe');
     for (const [k, v] of [['data-kern-druck', ''], ['aria-hidden', 'true'], ['tabindex', '-1'], ['sandbox', 'allow-same-origin allow-modals'], ['style', 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden']]) rahmen.setAttribute(k, v);
     let zu = false, uhr = null;
-    const ende = (fehler) => {
-      if (zu) return; zu = true; clearTimeout(uhr);
-      const weg = () => { rahmen.remove(); try { if (vorher && typeof vorher.focus === 'function') vorher.focus(); } catch { /* der Fokus ist nicht wichtiger als das Aufräumen */ } };
-      if (fehler || !(nachlauf > 0)) weg(); else setTimeout(weg, nachlauf);
-      if (fehler) abgelehnt(fehler instanceof Error ? fehler : new Error(String(fehler))); else erfuellt();
-    };
+    const weg = () => { rahmen.remove(); try { if (vorher && typeof vorher.focus === 'function') vorher.focus(); } catch { /* der Fokus ist nicht wichtiger als das Aufräumen */ } };
+    const aufraeumen = () => { if (zu) return; zu = true; clearTimeout(uhr); if (nachlauf > 0) setTimeout(weg, nachlauf); else weg(); };
     rahmen.addEventListener('load', () => {
-      try { const w = rahmen.contentWindow; w.addEventListener('afterprint', () => ende(), { once: true }); uhr = setTimeout(() => ende(), frist); w.focus(); w.print(); } catch (e) { ende(e || new Error('print')); }
+      try { const w = rahmen.contentWindow; w.addEventListener('afterprint', aufraeumen, { once: true }); uhr = setTimeout(aufraeumen, frist); w.focus(); w.print(); }
+      catch (e) { zu = true; clearTimeout(uhr); weg(); abgelehnt(e instanceof Error ? e : new Error(String(e || 'print'))); return; }
+      erfuellt();   /* der Dialog ist offen: der Aufrufer ist frei, das Aufräumen folgt afterprint oder der Frist */
     }, { once: true });
     rahmen.srcdoc = String(html ?? '');
     dok.body.appendChild(rahmen);
