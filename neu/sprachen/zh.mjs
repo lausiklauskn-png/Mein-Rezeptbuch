@@ -1254,7 +1254,6 @@ export default {
   'Tresor-Ordner wählen und die neueste Sicherung einlesen': '选择 Tresor 文件夹并读取最新的备份',
   'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': '此版本的应用还不能分享——已复制到剪贴板。请更新应用。',
   'Teilen geht hier nicht – in die Zwischenablage kopiert.': '此处无法分享——已复制到剪贴板。',
-  'Buch umbenennen': '重命名书',
   'Das Buch ließ sich nicht umbenennen: {0}': '无法重命名这本书：{0}',
   'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': '此版本的应用还不能重命名书。请更新应用。',
   '„{0}“ heißt schon so': '“{0}”已经是这个名字',
@@ -1287,4 +1286,6 @@ export default {
   'Wirklich ersetzen?': '确定替换？',
   'Die {0} Rezepte in „{2}“ werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': '“{2}”中的 {0} 道食谱将被文件中的 {1} 道替换。替换前会在应用保险箱中保存一个状态；“撤销”可恢复。',
   'Die {0} Rezepte, die jetzt da sind, werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': '现有的 {0} 道食谱将被文件中的 {1} 道替换。替换前会在应用保险箱中保存一个状态；“撤销”可恢复。',
+  'Name des Buches': '书名',
+  '„{0}“ umbenennen': '重命名“{0}”',
 };

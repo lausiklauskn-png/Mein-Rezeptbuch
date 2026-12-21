@@ -1257,7 +1257,6 @@ export default {
   'Tresor-Ordner wählen und die neueste Sicherung einlesen': 'Scegli la cartella Tresor e leggi il backup più recente',
   'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': 'Questa versione dell’app non può ancora condividere: copiato negli appunti. Aggiorna l’app.',
   'Teilen geht hier nicht – in die Zwischenablage kopiert.': 'Qui non è possibile condividere: copiato negli appunti.',
-  'Buch umbenennen': 'Rinomina libro',
   'Das Buch ließ sich nicht umbenennen: {0}': 'Impossibile rinominare il libro: {0}',
   'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': 'Questa versione dell’app non può ancora rinominare i libri. Aggiorna l’app.',
   '„{0}“ heißt schon so': '«{0}» si chiama già così',
@@ -1290,4 +1289,6 @@ export default {
   'Wirklich ersetzen?': 'Sostituire davvero?',
   'Die {0} Rezepte in „{2}“ werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': 'Le {0} ricette di «{2}» vengono sostituite dalle {1} del file. Prima uno stato va nella cassaforte dell’app; «Annulla» lo riporta.',
   'Die {0} Rezepte, die jetzt da sind, werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': 'Le {0} ricette presenti vengono sostituite dalle {1} del file. Prima uno stato va nella cassaforte dell’app; «Annulla» lo riporta.',
+  'Name des Buches': 'Nome del libro',
+  '„{0}“ umbenennen': 'Rinomina «{0}»',
 };

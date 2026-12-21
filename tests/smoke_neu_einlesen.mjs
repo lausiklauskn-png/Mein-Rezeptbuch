@@ -49,9 +49,13 @@ const anzahl = (text) => { try { return JSON.parse(text).recipes.length; } catch
 const txt = (p, sel) => p.locator(sel).innerText().catch(() => '');
 const klick = async (p, sel, t) => { const da = await p.locator(sel).count() > 0; if (!da) ok(false, t, sel + ' fehlt'); else await p.click(sel); return da; };
 const sicherung = (namen) => JSON.stringify({ version: 11, exported: new Date().toISOString(), recipes: namen.map((n, i) => ({ uid: 'ein-' + n.toLowerCase().replace(/\W/g, '') + i, name: n, ings: [{ menge: '1', einheit: '', name: 'Mehl' }], steps: ['Backen ' + i] })), menu: [] });
+const kopienDa = (inh) => Object.keys(inh).filter((x) => / \(kopie\) /.test(x)).length;
 const KUCHEN = sicherung(['Zitronenkuchen', 'Marmorkuchen', 'Apfelkuchen']);
 const datei = async (p, name, text) => { await p.setInputFiles('#datei-sicherung', { name, mimeType: 'application/json', buffer: Buffer.from(text) }); };
 const fensterDa = (p) => bis(p, () => document.querySelector('#ein-titel'), null, 6000);
+/* Sichtbarer Text eines Bereichs: innerText (was ein Mensch liest) plus title/aria-label/placeholder. */
+const sichtbar = (p, sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.innerText + ' ' + [...e.querySelectorAll('[title],[aria-label],[placeholder]')].map((x) => [x.title, x.getAttribute('aria-label'), x.placeholder].join(' ')).join(' ')).join(' '), sel);
+const ohneJson = async (p, sel, t) => { const x = await sichtbar(p, sel); ok(x.trim() && !/json/i.test(x), t, (x.match(/.{0,30}json.{0,10}/i) || [x.slice(0, 60)])[0]); };
 const bild = async (p, name) => { if (!BILDER) return; await warte(900); await mkdir(BILDER, { recursive: true }); await p.screenshot({ path: join(BILDER, name) }); };
 
 try {
@@ -72,6 +76,7 @@ try {
     ok(await p.locator('.fenster [data-a=datei-ersetzen]').count() === 0 && await p.locator('.fenster .knopf', { hasText: /^Ersetzen$/ }).count() === 0, '„Ersetzen“ steht NICHT als Knopf da');
     ok(await p.locator('#ein-ersetzen.textlink').count() === 1 && (await txt(p, '#ein-ersetzen')).includes('Stattdessen ersetzen'), 'nur ein kleiner Textlink „Stattdessen ersetzen …“');
     { const bb = async (sel) => (await p.locator(sel).count() ? p.locator(sel).boundingBox() : null), b1 = await bb('#ein-bib'), l = await bb('#ein-ersetzen'); ok(b1 && l && l.y > b1.y && l.height < b1.height, 'der Textlink steht unten und ist kleiner als die Knöpfe', JSON.stringify([b1, l])); }
+    await ohneJson(p, '.fenster', 'Einlese-Fenster: kein „json“ im sichtbaren Text (auch nicht der Dateiname)');
     await p.click('#ein-ab'); await warte(400);
     inh = await ordnerInhalt(p);
     ok(await p.locator('.karte').count() === n0 && !inh[B + 'Kuchen.json'], 'Abbrechen ändert nichts (keine Rezepte, kein Buch)');
@@ -79,6 +84,7 @@ try {
     await datei(p, 'Kuchen.json', KUCHEN); await fensterDa(p); await p.click('#ein-bib');
     ok(await bisNode(async () => anzahl((inh = await ordnerInhalt(p))[B + 'Kuchen.json']) === 3, 8000), 'Bibliothek: Bibliothek/Kuchen.json mit 3 Rezepten', Object.keys(inh).join(', '));
     ok(await bis(p, () => /„Kuchen“ liegt jetzt in der Bibliothek/.test(document.querySelector('#toast')?.innerText || '')), 'Meldung nennt das neue Buch', await toast(p));
+    ok(!/json/i.test(await toast(p)), 'die Meldung ohne „json“', await toast(p));
     ok(await p.locator('.karte').count() === n0, 'die offenen Rezepte bleiben, wie sie sind', String(await p.locator('.karte').count()));
     await bibAuf(p);
     ok(await bis(p, () => document.querySelector('#leiste .bib-b[aria-current]')?.textContent === 'Torten' && [...document.querySelectorAll('#leiste .bib-b')].some((b) => b.textContent === 'Kuchen')), '„Kuchen“ steht in der Bibliothek, „Torten“ bleibt offen');
@@ -117,6 +123,23 @@ try {
     await legeAb(p, B + 'Selbst gelegt.json', sicherung(['Hefezopf']));
     await bibAuf(p); await p.click('#leiste .bib-kopf'); await bibAuf(p);
     ok(await bis(p, () => [...document.querySelectorAll('#leiste .bib-b')].some((b) => b.textContent === 'Selbst gelegt')), 'eine JSON, die man selbst in Bibliothek/ legt, erscheint als Buch');
+    ok(await bisNode(async () => kopienDa(await ordnerInhalt(p)) >= 1, 25000), 'Selbst-Riegel: im Ordner liegt mindestens eine Sicherheitskopie');
+    await legeAb(p, B + 'Torten (kopie) 2026-12-08 10-15.json', sicherung(['Kopie']));
+    await p.click('#leiste .bib-kopf'); await bibAuf(p); await bis(p, () => [...document.querySelectorAll('#leiste .bib-b')].some((b) => b.textContent === 'Selbst gelegt'));
+    ok(!(await p.locator('#leiste .bib-b').allInnerTexts()).some((x) => /kopie|\(auto\)/i.test(x)), 'eine Sicherheitskopie erscheint nie als Buch, auch nicht in Bibliothek/', (await p.locator('#leiste .bib-b').allInnerTexts()).join(' | '));
+    await ohneJson(p, '#leiste .bib-inhalt', 'Bibliothek in der Navi: kein „json“ im sichtbaren Text');
+    /* Fenster „Neues Buch“ und „Umbenennen“ (Klaus 21.12.2026: straffen, Mikrofon) */
+    await p.click('#leiste [data-a=bib-neu]');
+    ok(await p.locator('.fenster #bib-name').count() === 1 && !/(^|\n)\s*Name\s*($|\n)/.test(await txt(p, '.fenster')) && await p.locator('.fenster label:has(#bib-name)').count() === 0, 'Neues Buch: keine Beschriftung „Name“ vor dem Feld');
+    ok((await p.locator('#bib-name').getAttribute('aria-label')) === 'Name des Buches', 'Neues Buch: das Feld heißt für Vorleser „Name des Buches“');
+    ok(await p.locator('.fenster .bib-feld .mik[data-feld="#bib-name"]').count() === 1, 'Neues Buch: Mikrofon im Feld');
+    ok(await p.evaluate(() => { const f = document.querySelector('#bib-name').getBoundingClientRect(), w = document.querySelector('.fenster').getBoundingClientRect(), m = document.querySelector('.fenster .mik').getBoundingClientRect(); return f.width >= w.width - 60 && m.left >= f.left && m.right <= f.right && m.top >= f.top && m.bottom <= f.bottom; }), 'Neues Buch: Feld volle Breite, Mikrofon im Feld rechts');
+    ok(await p.evaluate(() => { const f = document.querySelector('#bib-name'); const st = getComputedStyle(f), el = f.parentElement, pst = getComputedStyle(el); return parseFloat(st.borderTopWidth) > 0 && parseFloat(pst.borderTopWidth) === 0 && parseFloat(st.paddingLeft) >= 8; }), 'Neues Buch: ein Rahmen, Innenabstand');
+    await ohneJson(p, '.fenster', 'Neues Buch: kein „json“');
+    await p.click('.fenster [data-a=fenster-zu]'); await warte(200);
+    await bibAuf(p); await p.click('#leiste .bib-b:text-is("Kuchen")'); await klick(p, '.fenster [data-a=bib-umbenennen]', 'Umbenennen-Knopf');
+    ok(await p.locator('.fenster .bib-feld .mik[data-feld="#bib-umname"]').count() === 1 && await p.locator('.fenster label:has(#bib-umname)').count() === 0, 'Umbenennen: Feld ohne Beschriftung, mit Mikrofon');
+    await p.click('.fenster [data-a=fenster-zu]'); await warte(200);
 
     /* Neustart: dasselbe Buch offen, dieselben Rezepte, kein leeres Buch von selbst */
     await bisNode(async () => anzahl((await ordnerInhalt(p))[B + 'Torten.json']) === 3, 20000);
@@ -141,6 +164,11 @@ try {
     ok((await txt(p, '#ein-bib-hin')).includes('Deine Rezepte bleiben, wie sie sind'), 'und „Deine Rezepte bleiben, wie sie sind“', await txt(p, '#ein-bib-hin'));
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '360 px: nichts läuft quer');
     await bild(p, 'einlesen-360.png');
+    await p.click('#ein-ab'); await warte(300); await bibAuf(p); await p.click('#leiste [data-a=bib-neu]');
+    ok((await txt(p, '.fenster .bib-fkopf')) === 'Neues Buch', '360 px: Kopf nur „Neues Buch“', await txt(p, '.fenster .bib-fkopf'));
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '360 px: Neues Buch läuft nicht quer');
+    await bild(p, 'neues-buch-360.png');
+    await p.click('.fenster [data-a=fenster-zu]'); await warte(200);
     await k.close(); }
 
   console.log('E · breiter Schirm');
@@ -151,6 +179,29 @@ try {
     ok(await fensterDa(p) && (await txt(p, '#ein-titel')).includes('„Kuchen“ einlesen – 3 Rezepte'), '1280 px: das Fenster steht da');
     { const f = await p.locator('.fenster').boundingBox(); ok(f && f.width <= 700, '1280 px: das Fenster bleibt schmal', JSON.stringify(f)); }
     await bild(p, 'einlesen-1280.png');
+    const einzeilig = (sel) => p.evaluate((sel) => { const h = document.querySelector(sel); if (!h) return false; const sp = h.querySelector(':scope>span'); const lh = parseFloat(getComputedStyle(sp).lineHeight) || 24; return sp.getBoundingClientRect().height < lh * 1.6 && !h.querySelector('small') && sp.scrollWidth <= sp.clientWidth + 1; }, sel);
+    ok(await einzeilig('#ein-titel') && (await txt(p, '#ein-titel')).startsWith('Bibliothek · „Kuchen“ einlesen'), '1280 px: Kopf „Bibliothek · „Kuchen“ einlesen – 3 Rezepte“ in einer Zeile', await txt(p, '#ein-titel'));
+    await p.click('#ein-ab'); await warte(300);
+    await p.click('#kopf [data-a=bib-neu]');
+    ok(await einzeilig('.fenster .bib-fkopf') && (await txt(p, '.fenster .bib-fkopf')) === 'Bibliothek · Neues Buch', '1280 px: Kopf „Bibliothek · Neues Buch“ in einer Zeile', await txt(p, '.fenster .bib-fkopf'));
+    await bild(p, 'neues-buch-1280.png');
+    await p.click('.fenster [data-a=fenster-zu]'); await warte(200);
+    await k.close(); }
+
+  console.log('F · Zahlen in der Navi neben dem Symbol');
+  for (const [breite, zu] of [[360, false], [800, false], [1280, false], [1280, true]]) {
+    const { p, k } = await geraet({ breite });
+    await p.goto(ORT); await p.waitForSelector('.karte', { timeout: 30000 });
+    if (zu) { await p.click('#kopf [data-a=rail]'); await warte(300); }
+    await leisteAuf(p); await warte(300);
+    for (const dreistellig of [false, true]) {
+      if (dreistellig) await p.evaluate(() => document.querySelectorAll('.kopf .zahl, #leiste .zahl').forEach((z) => { z.textContent = '123'; }));
+      const r = await p.evaluate(() => [...document.querySelectorAll('.kopf .zahl, #leiste .zahl')].filter((z) => z.offsetParent && z.getBoundingClientRect().width).map((z) => { const k = z.closest('button'), ic = k?.querySelector('svg.ic'), a = z.getBoundingClientRect(), c = ic?.getBoundingClientRect(), kopf = z.closest('.kopf')?.getBoundingClientRect(); return { text: z.textContent, ueber: !!c && a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top, raus: !!kopf && (a.right > kopf.right + 0.5 || a.left < kopf.left - 0.5) }; }));
+      ok(r.length >= 1, `${breite} px${zu ? ' eingeklappt' : ''}: Selbst-Riegel, eine Zahl ist zu sehen`, JSON.stringify(r));
+      ok(r.length && r.every((x) => !x.ueber), `${breite} px${zu ? ' eingeklappt' : ''}${dreistellig ? ' (dreistellig)' : ''}: die Zahl verdeckt das Symbol nicht`, JSON.stringify(r));
+      ok(r.every((x) => !x.raus), `${breite} px${zu ? ' eingeklappt' : ''}${dreistellig ? ' (dreistellig)' : ''}: die Zahl bleibt in der Leiste`, JSON.stringify(r));
+    }
+    if (zu) { const w = await p.locator('#kopf').evaluate((e) => e.getBoundingClientRect().width); ok(w === 62, '1280 px eingeklappt: die Leiste bleibt 62 px breit', String(w)); await bild(p, 'navi-zahl-1280-zu.png'); }
     await k.close(); }
 
   console.log('C · Handy-Browser ohne Ordnerwahl');

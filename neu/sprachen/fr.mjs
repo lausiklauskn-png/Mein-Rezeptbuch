@@ -1257,7 +1257,6 @@ export default {
   'Tresor-Ordner wählen und die neueste Sicherung einlesen': 'Choisir le dossier Tresor et lire la sauvegarde la plus récente',
   'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': 'Cette version de l’app ne peut pas encore partager – copié dans le presse-papiers. Veuillez mettre l’app à jour.',
   'Teilen geht hier nicht – in die Zwischenablage kopiert.': 'Le partage n’est pas possible ici – copié dans le presse-papiers.',
-  'Buch umbenennen': 'Renommer le livre',
   'Das Buch ließ sich nicht umbenennen: {0}': 'Impossible de renommer le livre : {0}',
   'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': 'Cette version de l’app ne peut pas encore renommer les livres. Veuillez mettre l’app à jour.',
   '„{0}“ heißt schon so': '« {0} » porte déjà ce nom',
@@ -1290,4 +1289,6 @@ export default {
   'Wirklich ersetzen?': 'Vraiment remplacer ?',
   'Die {0} Rezepte in „{2}“ werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': 'Les {0} recettes de « {2} » sont remplacées par les {1} du fichier. Un état est d’abord placé dans le coffre de l’app ; « Annuler » le rétablit.',
   'Die {0} Rezepte, die jetzt da sind, werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': 'Les {0} recettes présentes sont remplacées par les {1} du fichier. Un état est d’abord placé dans le coffre de l’app ; « Annuler » le rétablit.',
+  'Name des Buches': 'Nom du livre',
+  '„{0}“ umbenennen': 'Renommer « {0} »',
 };

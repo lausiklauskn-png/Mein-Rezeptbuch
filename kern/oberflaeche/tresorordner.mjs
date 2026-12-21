@@ -219,7 +219,8 @@ export function tresorOrdner({ titel, rezepte = 'Rezepte', nativ }) {
     /* ---------- Bibliothek (Klaus 08.12.2026) ---------- */
     /** Die Bücher: [{ name, datei, datum, groesse }], nach Namen. Die Folge des Menschen legt folgeOrdnen() darüber. */
     async bibliothekListe() {
-      const l = nur(await nativ.liste(ordB).catch(() => []));
+      /* NUR Rezeptbücher (Klaus 21.12.2026): eine Sicherheitskopie oder automatische Sicherung, die in Bibliothek/ gelandet ist, ist kein Buch */
+      const l = nur(await nativ.liste(ordB).catch(() => [])).filter((x) => !istKopie(x.name) && !istAuto(x.name));
       return l.map((x) => ({ name: String(x.name).replace(/\.json$/i, ''), datei: String(x.name), datum: Number(x.datum) || 0, groesse: Number(x.groesse) || 0 }))
         .sort((a, b) => a.name.localeCompare(b.name, 'de'));
     },

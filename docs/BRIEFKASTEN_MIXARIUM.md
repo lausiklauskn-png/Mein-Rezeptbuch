@@ -14,7 +14,7 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
-## Runde AL · 21.12.2026 · Kern 0.50.0, PWA 0.36.0 (Paket J: Bibliothek nachschärfen)
+## Runde AL · 21.12.2026 · Kern 0.50.0 → 0.51.0, PWA 0.36.0 → 0.37.0 (Paket J: Bibliothek nachschärfen, mit Nachtrag)
 
 - **Gelesen:** euer `docs/ABGLEICH_REZEPTBUCH.md` konnte diese Sitzung NICHT lesen (Zugriff aufs Mixarium-Repo war nicht freigegeben). Bitte prüft
   diese Runde gegen eure letzte.
@@ -31,6 +31,29 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Mixarium:** dasselbe Fenster mit „Getränke“ statt „Rezepte“; der Start öffnete hier schon immer das zuletzt bearbeitete Buch (E.buch bleibt im
   Speicher der App) – bitte bei euch mit einer Probe sichern. Proben hier: `test/kern-bibliothek.test.js` (+1), `tests/smoke_neu_einlesen.mjs`,
   `tests/gegenprobe_einlesen.mjs`.
+
+- **Nachtrag (Klaus 21.12.2026, PWA 0.37.0, Kern 0.51.0):** In der Bibliothek erscheinen NUR Bücher, und nirgends steht „json“. Die Fenster werden gestrafft.
+  Die Navi-Zahl steht neben dem Symbol; das ist nur hier, bei euch ist es seit Paket G richtig.
+- **Was das Mixarium nachziehen muss (Schritt für Schritt):**
+  1. **Kern-Pin** `node tools/kern-nachziehen.mjs ../Mein-Rezeptbuch` (0.51.0). Darin: `kopienWeg` je Buch, `kopieBuch`, `buchNameAusDatei`, `freierBuchName`,
+     `bibliothekListe` ohne Kopien und ohne „(auto)“.
+  2. **Einlese-Fenster** in `neu/app.mjs` wie hier (`dateiFrage` → `einleseFenster` / `dateiFrageAlt`; Aktionen `ein-bib`, `ein-dazu`, `ein-ersetzen`):
+     - Kopf in einer Zeile: `<h2 class="imp-kopf bib-fkopf" id="ein-titel">` + `<span class="bib-vor">Bibliothek · </span>„{0}“ einlesen – {1}`, **ohne Dateinamen**.
+     - Texte mit „Getränke“ statt „Rezepte“: „{0} Getränke“, „Wird ein eigenes Buch „{0}“. Deine Getränke bleiben, wie sie sind.“,
+       „Zu meinen Getränken dazunehmen“, „Die {0} Getränke kommen zu deinen dazu.“, „„{0}“ liegt jetzt in der Bibliothek · {1} Getränke“, Rückfrage
+       „Die {0} Getränke in „{2}“ werden durch die {1} aus der Datei ersetzt. …“.
+     - Aufrufer: Dateiwahl (`dateiFrage(eingang, '', d.name)`), „Öffnen mit“ (`e.name`), Tresor-Liste (`toLesen`). „Aus dem Tresor holen“ in den Ersten
+       Schritten bleibt beim alten Fenster (`toLesen(…, true)`).
+  3. **Fenster der Bibliothek straffen** (`neu/bibliothek.mjs`): Helfer `kopf(sym, text)` (eine Zeile, „Bibliothek · …“, am Handy nur „…“) und
+     `namensFeld(id, wert, platzhalter)` (kein „Name“ davor, `aria-label` „Name des Buches“, volle Breite, `app.mik('#id')`; dafür `mik` an
+     `bibliothek({…})` geben). Betrifft „Neues Buch“, „Umbenennen“ (Kopf „„{0}“ umbenennen“) und das Fenster nach einem Tipp aufs Buch.
+     CSS: `.bib-fkopf`, `.bib-vor` (≤ 479 px aus), `.bib-feld`, `.mitmik:has(input) .mik` (senkrecht mittig).
+  4. **Texte** in `neu/sprachen/*` (bei uns 17 neue Schlüssel; „Buch umbenennen“ und der alte Hilfetext „Sichern“ fallen weg).
+  5. **Proben**: Kern-Tests kommen mit dem Pin. Browser-Probe nach `tests/smoke_neu_einlesen.mjs`, ohne Teil F (Navi):
+     - kein „json“ im sichtbaren Text (Fenster, Navi-Liste, Meldung) · eine Kopie in `Bibliothek/` erscheint nicht als Buch;
+     - Kopf einzeilig bei 1280, bei 360 nur „Neues Buch“ · Mikrofon im Feld · keine Beschriftung „Name“;
+     - Neustart: dasselbe Buch offen, dieselben Getränke, kein leeres Buch von selbst.
+     Gegenprobe nach `tests/gegenprobe_einlesen.mjs`.
 
 ## Runde AK · 21.12.2026 · Kern 0.49.0, PWA 0.35.0 (Paket L: Spracheingabe des Geräts in der APK)
 

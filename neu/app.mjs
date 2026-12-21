@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.36.0';
+const FASSUNG = '0.37.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -121,7 +121,7 @@ const euro = (v) => new Intl.NumberFormat(geb(), { style: 'currency', currency: 
 const BIB = { ui: null, laedt: null, uhr: 0 };
 function bibUi() {
   return (BIB.laedt ||= tresorOrdnerBereit().then(() => import('./bibliothek.mjs')).then((m) => {
-    BIB.ui = m.bibliothek({ L, esc, ic, s, E: () => E, t: () => TO.t, m: () => TO.m, tresor: tresorOrdnerBereit, bereit: toBereit, stand: () => TO.stand, klar: toKlar, waehlen: toWaehlen, satz: toSatz,
+    BIB.ui = m.bibliothek({ L, esc, ic, s, mik, E: () => E, t: () => TO.t, m: () => TO.m, tresor: tresorOrdnerBereit, bereit: toBereit, stand: () => TO.stand, klar: toKlar, waehlen: toWaehlen, satz: toSatz,
       navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, text: () => JSON.stringify(schreibe(Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
       lies, ersetzeBuch, dazu: (e) => einfuegen(e), tresorAuto, anzahl: () => Z.rezepte.filter(istInhalt).length });
     Object.assign(A, BIB.ui.A); return BIB.ui;
@@ -1713,7 +1713,8 @@ async function einleseFenster(eingang, herkunft, datei) {
   const wunsch = TO.m.buchNameAusDatei(datei || '', L('Buch', 'Book')), name = TO.m.freierBuchName(wunsch, buecher), n = eingang.rezepte.length, offen = E.buch?.name || '';
   einEingang = { e: eingang, name };
   const nT = n === 1 ? L('1 Rezept', '1 recipe') : fuelle(L('{0} Rezepte', '{0} recipes'), n);
-  fenster(`<h2 class="imp-kopf" id="ein-titel">${ic('bibliothek')}<span>${esc(fuelle(L('„{0}“ einlesen – {1}', 'Read in “{0}” – {1}'), wunsch, nT))}${herkunft && herkunft !== wunsch ? `<small>${esc(herkunft)}</small>` : ''}</span></h2>
+  /* Kopf in EINER Zeile, ohne Dateinamen (Klaus 21.12.2026: nirgends „.json“, nur der Buchname; keine zusätzlichen Zeilen) */
+  fenster(`<h2 class="imp-kopf bib-fkopf" id="ein-titel">${ic('bibliothek')}<span><span class="bib-vor">${L('Bibliothek', 'Library')} · </span>${esc(fuelle(L('„{0}“ einlesen – {1}', 'Read in “{0}” – {1}'), wunsch, nT))}</span></h2>
    ${name !== wunsch ? `<p class="ftext" id="ein-da">${esc(fuelle(L('„{0}“ gibt es schon in der Bibliothek. Das neue Buch heißt „{1}“, nichts wird überschrieben.', '“{0}” already exists in the library. The new book is called “{1}”, nothing is overwritten.'), wunsch, name))}</p>` : ''}
    <div class="ein-wahl">
     <button class="knopf akz gross" data-a="ein-bib" id="ein-bib">${ic('bibliothek')}<span>${L('In die Bibliothek übernehmen', 'Add to the library')}</span><small id="ein-bib-hin">${esc(offen ? fuelle(L('Wird ein eigenes Buch „{0}“. „{1}“ bleibt, wie es ist.', 'Becomes a book of its own, “{0}”. “{1}” stays as it is.'), name, offen) : fuelle(L('Wird ein eigenes Buch „{0}“. Deine Rezepte bleiben, wie sie sind.', 'Becomes a book of its own, “{0}”. Your recipes stay as they are.'), name))}</small></button>
