@@ -149,6 +149,7 @@ export default {
   'Spracheingabe abgebrochen.': 'Saisie vocale annulée.',
   'Netz nicht erreichbar. Spracheingabe gerade nicht möglich, bitte tippen.': 'Réseau inaccessible. La saisie vocale n’est pas possible pour le moment, veuillez saisir le texte.',
   'Diese Sprache kann die Spracherkennung dieses Browsers nicht. Du kannst tippen.': 'La reconnaissance vocale de ce navigateur ne prend pas en charge cette langue. Vous pouvez saisir le texte.',
+  "Auf diesem Gerät ist keine Spracheingabe eingerichtet (Einstellungen von Android › Spracheingabe). In den Einstellungen der App kannst du Whisper laden, oder du tippst.": "Aucune saisie vocale n’est configurée sur cet appareil (paramètres Android › Saisie vocale). Dans les paramètres de l’app, vous pouvez charger Whisper, ou saisir le texte.",
   'Die Spracherkennung gibt es in diesem Browser nicht. Bitte tippen.': 'Ce navigateur ne dispose pas de la reconnaissance vocale. Veuillez saisir le texte.',
   'Spracheingabe gerade nicht möglich. Du kannst tippen.': 'La saisie vocale n’est pas possible pour le moment. Vous pouvez saisir le texte.',
   // die nächsten drei setzt der Satz darunter bei {1} ein; gebeugt, wie der Satz es braucht

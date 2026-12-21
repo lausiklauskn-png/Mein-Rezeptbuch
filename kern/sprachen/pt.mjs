@@ -149,6 +149,7 @@ export default {
   'Spracheingabe abgebrochen.': 'Ditado por voz cancelado.',
   'Netz nicht erreichbar. Spracheingabe gerade nicht möglich, bitte tippen.': 'Rede inacessível. O ditado por voz não é possível de momento; escreva, por favor.',
   'Diese Sprache kann die Spracherkennung dieses Browsers nicht. Du kannst tippen.': 'O reconhecimento de voz deste navegador não suporta este idioma. Pode escrever.',
+  "Auf diesem Gerät ist keine Spracheingabe eingerichtet (Einstellungen von Android › Spracheingabe). In den Einstellungen der App kannst du Whisper laden, oder du tippst.": "Não há entrada de voz configurada neste dispositivo (definições do Android › Entrada de voz). Nas definições da app podes carregar o Whisper, ou escreve.",
   'Die Spracherkennung gibt es in diesem Browser nicht. Bitte tippen.': 'Este navegador não tem reconhecimento de voz. Escreva, por favor.',
   'Spracheingabe gerade nicht möglich. Du kannst tippen.': 'O ditado por voz não é possível de momento. Pode escrever.',
   // die nächsten drei setzt der Satz darunter bei {1} ein; gebeugt, wie der Satz es braucht

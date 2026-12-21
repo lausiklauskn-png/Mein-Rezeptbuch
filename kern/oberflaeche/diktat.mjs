@@ -6,6 +6,9 @@
 // Zwei Hälften: oben die Textlogik (läuft ohne Browser, in Node prüfbar), unten die Erkennung. Die Erkennung kommt als
 // Option herein (`Erkennung`): eine Probe übergibt eine nachgestellte, Android-App und Windows-App später ihre eigene.
 // Hinweis für die Datenschutzerklärung: Chrome schickt den Ton zur Erkennung an Google; ohne Netz geht es dort nicht.
+// In der Android-App (Paket L, Klaus 21.12.2026) ist die Vorgabe die Spracheingabe des Geräts: das Plugin „Sprache“
+// (paket/android/SprachePlugin.java.vorlage) mit derselben Schnittstelle wie die Browser-Erkennung (geraetSprache). Die WebView hat
+// keinen Erkennungsdienst; webkitSpeechRecognition liefert dort nichts. Eine ältere APK ohne das Plugin geht den bisherigen Weg.
 import { text, fuelle } from './sprache.mjs';
 
 /* ---------- Sprachen ---------- */
@@ -143,10 +146,11 @@ const TEXTE = {
   abbruch: ['Spracheingabe abgebrochen.', 'Voice input cancelled.'],
   netz: ['Netz nicht erreichbar. Spracheingabe gerade nicht möglich, bitte tippen.', 'No network. Voice input is not possible right now, please type.'],
   sprache: ['Diese Sprache kann die Spracherkennung dieses Browsers nicht. Du kannst tippen.', 'The speech recognition of this browser does not know this language. You can type.'],
+  geraet: ['Auf diesem Gerät ist keine Spracheingabe eingerichtet (Einstellungen von Android › Spracheingabe). In den Einstellungen der App kannst du Whisper laden, oder du tippst.', 'No voice input is set up on this device (Android settings › Voice input). In the app settings you can load Whisper, or type.'],
   fehlt: ['Die Spracherkennung gibt es in diesem Browser nicht. Bitte tippen.', 'This browser has no speech recognition. Please type.'],
   unbekannt: ['Spracheingabe gerade nicht möglich. Du kannst tippen.', 'Voice input is not possible right now. You can type.'],
 };
-/** Ordnet einen Fehler ein: 'erlaubnis' | 'stille' | 'mikrofon' | 'abbruch' | 'netz' | 'sprache' | 'fehlt' | 'unbekannt'.
+/** Ordnet einen Fehler ein: 'erlaubnis' | 'stille' | 'mikrofon' | 'abbruch' | 'netz' | 'sprache' | 'geraet' | 'fehlt' | 'unbekannt'.
  *  Nimmt das Fehler-Ereignis der Erkennung ({ error }), einen geworfenen Fehler ({ name, message }) oder das Kennwort selbst. */
 export function fehlerArt(fehler) {
   const istText = typeof fehler === 'string', name = istText ? fehler : String((fehler && (fehler.error || fehler.name)) || ''), wort = istText ? fehler : String((fehler && fehler.message) || '');
@@ -156,6 +160,7 @@ export function fehlerArt(fehler) {
   if (name === 'audio-capture' || name === 'NotFoundError') return 'mikrofon';
   if (name === 'aborted' || name === 'AbortError') return 'abbruch';
   if (name === 'language-not-supported') return 'sprache';
+  if (name === 'kein-erkenner') return 'geraet';   /* Plugin „Sprache“: am Gerät ist kein Erkenner eingerichtet */
   if (name === 'network') return 'netz';
   if (name === 'InvalidStateError') return 'unbekannt';
   if (/denied|permission/i.test(wort)) return 'erlaubnis';
@@ -174,8 +179,44 @@ export function schriftHinweis(gehoert, sprache, oberflaeche = 'de') {
   return fuelle(text(o, 'Der Browser hat vermutlich nicht in {0} gehört: Der Text steht nicht in {1} Schrift. Du kannst ihn stehen lassen oder tippen.', 'The browser probably did not listen in {0}: the text is not in {1} script. You can leave it or type.'), sprechName(sprache), text(o, s[1], s[2]));
 }
 
+/* ---------- Die Erkennung des Geräts (Android-App, Plugin „Sprache“) ---------- */
+/** Das Plugin „Sprache“ der APK, sonst null (Browser, Windows, ältere APK ohne das Plugin). */
+export const spracheBruecke = (w = globalThis) => { try { const c = w.Capacitor; return (c?.isNativePlatform?.() && c.Plugins?.Sprache) || null; } catch { return null; } };
+const klassen = new WeakMap();
+/** Eine Erkennung mit der Schnittstelle der Browser-Erkennung (lang, interimResults, onresult, onerror, onend, start, stop, abort)
+ *  über das Plugin: ein Lauf = ein Satz (hoeren), Zwischenergebnisse über das Ereignis „zwischen“. Das Dauer-Diktat trägt der
+ *  Wiederanlauf in diktiere(), wie in Chrome auf Android. Fehler kommen als Code der Browser-Erkennung (oder 'kein-erkenner'). */
+export function geraetSprache(P) {
+  if (!P) return null;
+  if (klassen.has(P)) return klassen.get(P);
+  class GeraetSprache {
+    constructor() { this.lang = 'de-DE'; this.continuous = false; this.interimResults = true; this.maxAlternatives = 1; this.onresult = this.onerror = this.onend = null; this._aus = false; this._ende = false; }
+    start() {
+      const self = this; let hoer = null;
+      const fertig = () => { if (self._ende) return; self._ende = true; try { if (hoer && hoer.remove) hoer.remove(); } catch { /* schon weg */ } if (self.onend) self.onend(); };
+      const melde = (t, fest) => { if (self.onresult) self.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t, confidence: fest ? 1 : 0 }], { isFinal: fest })] }); };
+      Promise.resolve(typeof P.addListener === 'function' ? P.addListener('zwischen', (d) => { if (!self._ende && !self._aus && self.interimResults && d && d.text) melde(String(d.text), false); }) : null)
+        .then((h) => { hoer = h; if (self._halt && !self._aus) { fertig(); return null; } if (self._ende || self._aus) throw Object.assign(new Error('aborted'), { code: 'aborted' }); return P.hoeren({ sprache: self.lang, zwischen: !!self.interimResults, offline: true }); })
+        .then((r) => { if (self._ende) return; const t = String((r && r.text) || ''); if (t.trim() && !self._aus) melde(t, true); fertig(); },
+          (f) => { if (self._ende) return; const code = String((f && (f.code || f.message)) || 'unbekannt'); if (!(self._aus && code === 'aborted') && self.onerror) self.onerror({ error: code }); fertig(); });
+    }
+    stop() { this._halt = true; try { Promise.resolve(P.halt()).catch(() => {}); } catch { /* schon aus */ } }
+    abort() { this._aus = true; try { Promise.resolve(P.abbrechen()).catch(() => {}); } catch { /* schon aus */ } }
+  }
+  klassen.set(P, GeraetSprache);
+  return GeraetSprache;
+}
+/** Gibt es am Gerät einen Erkenner? { da, offline } vom Plugin; ohne Plugin null. Wirft nie. */
+export async function geraetVerfuegbar(P = spracheBruecke()) {
+  if (!P || typeof P.verfuegbar !== 'function') return null;
+  try { const r = await P.verfuegbar(); return { da: !!(r && r.da), offline: !!(r && r.offline) }; } catch { return { da: false, offline: false }; }
+}
+
 /* ---------- Die Erkennung (Browser) ---------- */
-const erkennung = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+/** Die Erkennung des Browsers (Google in Chrome), ohne die des Geräts. */
+export const browserErkennung = (w = globalThis) => w.SpeechRecognition || w.webkitSpeechRecognition;
+/* Vorgabe: in der APK mit Plugin die Spracheingabe des Geräts, sonst die des Browsers. */
+const erkennung = () => geraetSprache(spracheBruecke()) || browserErkennung();
 const istAndroid = (nav = globalThis.navigator) => /Android/i.test(String((nav && nav.userAgent) || ''));
 const hatFokus = (feld) => { const d = feld.ownerDocument || globalThis.document; return !!d && d.activeElement === feld; };
 const STILLE_RUNDEN = 6;   /* so viele Läufe ohne ein Wort in Folge, dann geht das Mikrofon von selbst aus */

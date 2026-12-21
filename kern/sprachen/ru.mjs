@@ -149,6 +149,7 @@ export default {
   'Spracheingabe abgebrochen.': 'Голосовой ввод отменён.',
   'Netz nicht erreichbar. Spracheingabe gerade nicht möglich, bitte tippen.': 'Сеть недоступна. Голосовой ввод сейчас невозможен, введите текст вручную.',
   'Diese Sprache kann die Spracherkennung dieses Browsers nicht. Du kannst tippen.': 'Распознавание речи в этом браузере не поддерживает этот язык. Можно ввести текст вручную.',
+  "Auf diesem Gerät ist keine Spracheingabe eingerichtet (Einstellungen von Android › Spracheingabe). In den Einstellungen der App kannst du Whisper laden, oder du tippst.": "На этом устройстве не настроен голосовой ввод (настройки Android › Голосовой ввод). В настройках приложения можно загрузить Whisper или ввести текст вручную.",
   'Die Spracherkennung gibt es in diesem Browser nicht. Bitte tippen.': 'В этом браузере нет распознавания речи. Введите текст вручную.',
   'Spracheingabe gerade nicht möglich. Du kannst tippen.': 'Голосовой ввод сейчас невозможен. Можно ввести текст вручную.',
   // die nächsten drei setzt der Satz darunter bei {1} ein; gebeugt, wie der Satz es braucht
