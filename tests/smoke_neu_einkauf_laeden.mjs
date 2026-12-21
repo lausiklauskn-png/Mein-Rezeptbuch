@@ -26,11 +26,11 @@ const GERICHTE = ['Bandnudeln mit Lachs', 'Rotbarschfilet mit Möhren und Senfcr
 /* Gestellt: zwölf Gerichte auf der Liste (lang), zwei Läden im ALTEN Format (nur Gruppenfolgen, kein zuLaden). */
 async function seite(breite, hoehe, handy, extra = {}) {
   const k = await browser.newContext({ locale: 'de-DE', viewport: { width: breite, height: hoehe }, serviceWorkers: 'block', hasTouch: handy, isMobile: handy });
-  const p = await k.newPage(); p.fehler = []; p.on('pageerror', (e) => p.fehler.push(e.message));
+  const p = await k.newPage(); p.fehler = []; p.geladen = []; p.on('pageerror', (e) => p.fehler.push(e.message)); p.on('request', (q) => p.geladen.push(q.url()));
   await p.goto(ORT); await p.waitForSelector('#suchfeld', { timeout: 30000 }); await warte(800);
   const z = await stand(p), uid = (n) => z.zustand.rezepte.find((r) => r.name === n)?.uid;
   z.zustand.einkauf = { posten: GERICHTE.map((n) => ({ uid: uid(n), portionen: 4 })).filter((x) => x.uid), haken: {}, eigene: [], laeden: { Supermarkt: ['gemuese', 'fleisch'], Fischladen: ['fleisch', 'gemuese'] }, laden: 'Fischladen', ...extra };
-  await idb(p, 'schreibe', z); await p.reload(); await p.waitForSelector('#suchfeld'); await warte(900); await geh(p, 'einkauf'); await p.waitForSelector('.ek-laden, .ek-gruppe'); await warte(300);
+  await idb(p, 'schreibe', z); p.geladen = []; await p.reload(); await p.waitForSelector('#suchfeld'); await warte(900); p.vorEinkauf = p.geladen.some((u) => u.includes('einkauf-ziehen')); await geh(p, 'einkauf'); await p.waitForSelector('.ek-laden, .ek-gruppe'); await warte(300);
   return { p, k, cdp: handy ? await k.newCDPSession(p) : null, uid };
 }
 const laden = (p, l) => p.locator(`.ek-laden[data-l="${l}"]`);
@@ -55,6 +55,8 @@ try {
   await block('A', async () => {
   console.log('1 · 1280 px: alte Daten, Spalten nebeneinander');
   ({ p, k } = await seite(1280, 820, false));
+  ok(!p.vorEinkauf, 'der Start lädt den Baustein fürs Ziehen nicht (erst die Einkaufsliste)');
+  ok(p.geladen.some((u) => u.includes('einkauf-ziehen')), 'mit der Einkaufsliste ist er geladen');
   ok(await p.locator('.ek-laden').count() === 2, 'beide Läden aus den alten Daten stehen da, jeder als eigene Liste', String(await p.locator('.ek-laden').count()));
   ok(await laden(p, 'Fischladen').locator('.ek-zeile').count() === 0 && await laden(p, 'Supermarkt').locator('.ek-zeile').count() > 30, 'ohne Zuordnung steht alles im ersten Laden (Übernahme ohne Verlust)', String(await laden(p, 'Supermarkt').locator('.ek-zeile').count()));
   ok((await laden(p, 'Supermarkt').locator('.ek-gruppe').evaluateAll((g) => g.map((x) => x.dataset.g))).slice(0, 2).join() === 'gemuese,fleisch', 'die Gruppenfolge des Ladens aus den alten Daten bleibt');
@@ -64,8 +66,8 @@ try {
 
   console.log('2 · Maus: Zutat in einen anderen Laden, eine andere Gruppe, an eine andere Stelle');
   const lachs = await zeileK(p, 'Lachs'); const grVor = await gruppeVonK(p, lachs);
-  await p.locator(zeileSel(lachs)).scrollIntoViewIfNeeded(); von = await mitteVon(p, zeileSel(lachs)); nach = await mitteVon(p, '.ek-laden[data-l="Fischladen"] .ek-laden-leer');
-  await mausZug(p, von, nach); ok(await laden(p, 'Fischladen').evaluate((e) => e.classList.contains('ek-ziel-in')), 'ein Rahmen zeigt, in welchen Laden es fällt'); await p.mouse.up(); await warte(200);
+  await oben(p, zeileSel(lachs), 600); von = await mitteVon(p, zeileSel(lachs)); nach = { x: (await mitteVon(p, '.ek-laden[data-l="Fischladen"]')).x, y: von.y };   /* seitlich in die leere Spalte, weit unter ihrem Inhalt */
+  await mausZug(p, von, nach); ok(await laden(p, 'Fischladen').evaluate((e) => e.classList.contains('ek-ziel-in')), 'ein Rahmen zeigt, in welchen Laden es fällt – auch weit unter dem Inhalt einer kurzen Spalte'); await p.mouse.up(); await warte(200);
   e = await standWenn(p, (x) => x.zuLaden?.[lachs]);
   ok(e.zuLaden?.[lachs] === 'Fischladen' && await ladenVonK(p, lachs) === 'Fischladen', 'Lachs steht jetzt im Fischladen, gespeichert', JSON.stringify(e.zuLaden));
   ok(await gruppeVonK(p, lachs) === grVor && !e.haken[lachs], 'seine Warengruppe bleibt, und das Ziehen hat nicht abgehakt', `${grVor} → ${await gruppeVonK(p, lachs)}`);

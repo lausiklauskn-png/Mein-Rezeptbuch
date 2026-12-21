@@ -1,7 +1,8 @@
 // Proben: Läden der Einkaufsliste als eigene Listen (kern/modell/einkauf.mjs) – Paket K, Klaus 21.12.2026.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aufteilen, zeileVerschieben, zeilenInLaden, ladenNeu, ladenUmbenennen, ladenLoeschen, zuordnungAufraeumen, ladenVon, gruppeVon, einkaufMit } from '../kern/modell/einkauf.mjs';
+import { zuordnungAufraeumen } from '../kern/modell/einkauf.mjs';
+import { aufteilen, zeileVerschieben, zeilenInLaden, ladenNeu, ladenUmbenennen, ladenLoeschen, ladenVon, gruppeVon, ladenMit } from '../kern/modell/laeden.mjs';
 import { schreibe, lies } from '../kern/sicherung/sicherung.mjs';
 
 const Z = [{ schluessel: 'lachs', gruppe: 'fleisch' }, { schluessel: 'tomat', gruppe: 'gemuese' }, { schluessel: 'zwiebel', gruppe: 'gemuese' }, { schluessel: 'gurk', gruppe: 'gemuese' }, { schluessel: 'eig:1', gruppe: 'sonstiges' }];
@@ -71,9 +72,9 @@ test('eine Gruppe, die die Ausgabe nicht kennt, geht nicht verloren: sie steht u
   assert.deepEqual(keys(a[0]), ['sonstiges:x']);
 });
 
-test('einkaufMit bindet die Warengruppen der Ausgabe (Mixarium) an aufteilen und die Gruppen-Überschreibung', () => {
+test('ladenMit bindet die Warengruppen der Ausgabe (Mixarium) an aufteilen und die Gruppen-Überschreibung', () => {
   const GR = [{ id: 'saft', de: 'Säfte', worte: [] }, { id: 'sirup', de: 'Sirup', worte: [] }, { id: 'sonstiges', de: 'Sonstiges', worte: [] }];
-  const E_ = einkaufMit({ gruppen: GR }), lae = { laeden: { Bar: ['sirup'] } };
+  const E_ = ladenMit({ gruppen: GR }), lae = { laeden: { Bar: ['sirup'] } };
   const e = E_.zeileVerschieben(lae, '7', { laden: 'Bar', gruppe: 'sirup', natur: 'saft', reihe: [] });
   assert.deepEqual(e.zuGruppe, { 7: 'sirup' }, 'eine Gruppe der Ausgabe gilt');
   assert.deepEqual(E_.aufteilen(e, [{ schluessel: '7', gruppe: 'saft' }, { schluessel: '8', gruppe: 'saft' }])[0].gruppen.map((g) => g.gid + ':' + g.zeilen.map((z) => z.schluessel)), ['sirup:7', 'saft:8']);
@@ -84,4 +85,10 @@ test('Sicherung trägt Zuordnung, Gruppe und Reihenfolge und liest sie wieder', 
   const einkauf = { ...ALT, zuLaden: { lachs: 'Fischladen' }, zuGruppe: { gurk: 'fleisch' }, reihen: { Supermarkt: ['gurk'] } };
   const d = schreibe({ rezepte: [], einkauf }); const z = lies(JSON.stringify(d));
   assert.deepEqual(z.einkauf.zuLaden, { lachs: 'Fischladen' }); assert.deepEqual(z.einkauf.zuGruppe, { gurk: 'fleisch' }); assert.deepEqual(z.einkauf.reihen, { Supermarkt: ['gurk'] });
+});
+
+test('einkauf.mjs (Startweg) lädt laeden.mjs nicht: die Laden-Funktionen kommen erst mit der Einkaufsliste', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.ok(!/(from|import)\s*\(?\s*['"]\.\/laeden\.mjs/.test(readFileSync(new URL('../kern/modell/einkauf.mjs', import.meta.url), 'utf8')));
+  assert.ok(!/from\s*['"][^'"]*modell\/laeden\.mjs/.test(readFileSync(new URL('../neu/app.mjs', import.meta.url), 'utf8')), 'app.mjs holt laeden.mjs nicht statisch');
 });
