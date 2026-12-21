@@ -149,6 +149,7 @@ export default {
   'Spracheingabe abgebrochen.': '语音输入已取消。',
   'Netz nicht erreichbar. Spracheingabe gerade nicht möglich, bitte tippen.': '网络不可用。暂时无法使用语音输入，请打字输入。',
   'Diese Sprache kann die Spracherkennung dieses Browsers nicht. Du kannst tippen.': '此浏览器的语音识别不支持这种语言。您可以打字输入。',
+  "Auf diesem Gerät ist keine Spracheingabe eingerichtet (Einstellungen von Android › Spracheingabe). In den Einstellungen der App kannst du Whisper laden, oder du tippst.": "此设备未设置语音输入（Android 设置 › 语音输入）。可在应用设置中加载 Whisper，或直接输入。",
   'Die Spracherkennung gibt es in diesem Browser nicht. Bitte tippen.': '此浏览器没有语音识别功能。请打字输入。',
   'Spracheingabe gerade nicht möglich. Du kannst tippen.': '暂时无法使用语音输入。您可以打字输入。',
   // die nächsten drei setzt der Satz darunter bei {1} ein; gebeugt, wie der Satz es braucht

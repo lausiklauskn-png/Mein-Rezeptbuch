@@ -2247,3 +2247,33 @@ immer, oder wenigstens per Klick der Name geändert werden können“* – und *
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen; **Gradle läuft erst im Release** – `teileText` und `renameDocument` sind nicht kompiliert · eine
   ältere APK teilt weiter über die Zwischenablage (sagt es jetzt) · Windows (Electron) kennt kein Teilen: dort nur „Link kopieren“ · mit dem Finger
   kein Langdruck-Menü (Langdruck = Ziehen), Umbenennen über den Tipp · das Mixarium ist mit umgestellt (eigener PR).
+
+## 🎙 Spracheingabe des Geräts in der Android-App (Klaus 21.12.2026, Paket L, PWA 0.35.0, Kern 0.49.0)
+
+Klaus: *„Es gibt die Standard-Handy-Einstellungen für die Spracheingabe. Die sind meistens schon sehr gut. Nimm für Android. Bei Windows bitte Google
+oder Whisper. Das kann man dann laden, weil Windows ist sehr schlecht zurzeit.“*
+- **Befund vorher:** Die Android-WebView hat keinen Erkennungsdienst (Chromium bringt ihn nur im Browser mit, siehe `docs/BAU_APK_WINDOWS.md`). „Google“ in
+  der APK hieß: gibt es `webkitSpeechRecognition` in der WebView, erscheint der Knopf, und der Start endet mit einem Fehler oder ohne Text; sonst kein Knopf.
+  ⚠ Aus dem Quelltext geschlossen, **am Gerät nicht gemessen**. Electron hat ebenso keinen Dienst (Chromium ohne Googles Schlüssel; nicht gemessen).
+- **Android:** Plugin **Sprache** (`paket/android/SprachePlugin.java.vorlage`, `nachbessern.mjs` Schritt 12): Androids `SpeechRecognizer` = die am Gerät
+  eingestellte Spracheingabe. `verfuegbar` {da, offline} · `hoeren` {sprache, zwischen, offline} → {text}, Zwischenergebnisse als Ereignis `zwischen` ·
+  `halt` · `abbrechen`. EXTRA_PREFER_OFFLINE; lehnt der Erkenner die Sprache offline ab, einmal ohne. Fehler als Code der Browser-Erkennung, ohne Erkenner
+  `kein-erkenner`. Mikrofon frei bei `handleOnPause`. Im Manifest `<queries>` mit `android.speech.RecognitionService` (Paket-Sichtbarkeit ab Android 11).
+- **Kern `diktat.mjs`:** `spracheBruecke`, `geraetSprache(P)` (Schnittstelle der Browser-Erkennung, ein Lauf = ein Satz; das Dauer-Diktat trägt der
+  Wiederanlauf wie in Chrome auf Android), `geraetVerfuegbar`, `browserErkennung`. **Die Vorgabe-Erkennung ist in der APK mit Plugin das Gerät** – alle
+  Mikrofon-Knöpfe ziehen ohne Änderung mit. Neuer Fehler `kein-erkenner` → eigener Satz mit dem Weg zu Whisper.
+- **Einstellungen › Spracherkennung (`neu/spracherkennung.mjs`):** Wege `'system'` (nur APK mit Plugin, dort Vorgabe: „Spracheingabe des Geräts
+  (empfohlen)“), `'geraet'` („Auf dem Gerät (Whisper)“), `'google'` **nur im Browser** (`googleDa()`: nicht in der APK, nicht in der Hülle).
+  `wegGewaehlt()`: eine gespeicherte, hier nicht vorhandene Wahl fällt auf Gerät › Google › Whisper › keiner (ein altes „Google“ wird in der APK nicht
+  stumm). Ohne Erkenner am Gerät: Hinweis in den Einstellungen, und Whisper hört zu, wenn eine Stufe geladen ist (einmal gesagt). Testfeld: Knopf „Gerät“
+  (APK), misst über dasselbe Diktat wie Google. Windows-Hülle: „Google gibt es in der Windows-App nicht. Lade eine Whisper-Stufe …“.
+- Proben: `test/paket-android-sprache.test.js` (8, auf main rot), `test/kern-diktat-geraet.test.js` (9, auf main rot), `tests/smoke_neu_sprache_geraet.mjs`
+  **28 grün** (APK gestellt, Browser, alte Wahl, ohne Erkenner, ältere APK; auf main 2 grün · 9 ROT), Gegenprobe `tests/gegenprobe_sprache_geraet.mjs`
+  (`NUR_ANKER=1`, `NUR_FALL=…`) **19 gefangen · 0 · 0 · 0**. ⚠ Der erste volle Lauf meldete **18 gefangen · 1 durchgerutscht**: „abort meldet keinen
+  Fehler“ ist über `diktiere()` unsichtbar (es hört nach dem Abbrechen nichts mehr); geprüft wird jetzt die Klasse direkt.
+  ⚠ Benannte Grenzen der Gegenprobe (zwei Riegel decken einander): Vorgabe `'system'` in `Ez()` neben dem Rückfall in `wegGewaehlt()`; `diktatWahl()`
+  neben der Vorgabe-Erkennung des Kerns – je Partner ein eigener Fall. In der Probe muss Chromiums `SpeechRecognition` (ohne Präfix) mit nachgestellt werden.
+  `npm test` grün; `smoke_neu_spracherkennung` 15 grün.
+- ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, Gradle nicht gelaufen · der Rückfall auf Whisper ohne Erkenner ist nicht im Browser
+  geprobt (braucht eine geladene Stufe) · die Hülle ist nicht geprobt (Protokoll `app:` im Browser nicht nachstellbar) · ob Samsungs Erkenner
+  EXTRA_PREFER_OFFLINE beachtet, entscheidet das Gerät · eine ältere APK ohne Plugin hat weder Gerät noch Google, nur Whisper.
