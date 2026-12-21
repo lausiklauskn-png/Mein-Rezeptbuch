@@ -2273,7 +2273,10 @@ oder Whisper. Das kann man dann laden, weil Windows ist sehr schlecht zurzeit.�
   Fehler“ ist über `diktiere()` unsichtbar (es hört nach dem Abbrechen nichts mehr); geprüft wird jetzt die Klasse direkt.
   ⚠ Benannte Grenzen der Gegenprobe (zwei Riegel decken einander): Vorgabe `'system'` in `Ez()` neben dem Rückfall in `wegGewaehlt()`; `diktatWahl()`
   neben der Vorgabe-Erkennung des Kerns – je Partner ein eigener Fall. In der Probe muss Chromiums `SpeechRecognition` (ohne Präfix) mit nachgestellt werden.
-  `npm test` grün; `smoke_neu_spracherkennung` 15 grün.
+  `npm test` 587 · 0; Nachbarn grün: smoke_neu 188, smoke_neu_spracherkennung 15, notiz 71, menue 27, erste 20.
+- **Lighthouse** (lokal, python http.server ohne Kompression, Handy-Profil, Median): Runde 1+2 je 10 Läufe abwechselnd: main 69 · FCP 3,07 s · LCP 9,75 s,
+  Branch 69 · FCP 3,10 s · LCP 9,91 s. ⚠ Darum eine Kontrolle mit **main auf einem zweiten Port** (je 4): main 9,84 s / main 9,71 s / Branch 9,79 s –
+  der Unterschied liegt in der Streuung zwischen zwei Servern derselben Fassung. Auf dem Startweg +3,1 KB gepackt (diktat.mjs +1,4, spracherkennung.mjs +1,7).
 - ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, Gradle nicht gelaufen · der Rückfall auf Whisper ohne Erkenner ist nicht im Browser
   geprobt (braucht eine geladene Stufe) · die Hülle ist nicht geprobt (Protokoll `app:` im Browser nicht nachstellbar) · ob Samsungs Erkenner
   EXTRA_PREFER_OFFLINE beachtet, entscheidet das Gerät · eine ältere APK ohne Plugin hat weder Gerät noch Google, nur Whisper.
