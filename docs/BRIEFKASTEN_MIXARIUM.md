@@ -14,6 +14,21 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AM · 21.12.2026 · Kern 0.51.0 → 0.52.0, PWA 0.37.0 → 0.38.0 (Paket K: Einkaufsliste mit Läden als eigene Listen, Mitscrollen)
+
+- **Gelesen:** euer `docs/ABGLEICH_REZEPTBUCH.md` (Runde 27/26, Paket H/G) – nichts davon widerspricht diesem Paket. Runde AL/AK (J, L) sind im Mixarium
+  noch nicht nachgezogen; der Pin 0.52.0 bringt ihre Kern-Teile mit (geprüft: Mixarium `npm test`, Bibliothek, Tresor-Ordner, Datei, Text-Teilen grün).
+- **Klaus (21.12.2026):** beim Ziehen scrollte die Liste nicht mit (bei langer Liste nichts nach oben zu setzen) · *„Fischgerichte … im Fischladen …
+  einzelne Zutaten per Drag and Drop herauslösen … in den neuen Laden … auch die Reihenfolge … containerübergreifend.“*
+- **Kern (per Pin):** neu `modell/laeden.mjs` (`aufteilen`, `zeileVerschieben`, `zeilenInLaden`, `ladenNeu`, `ladenUmbenennen`, `ladenLoeschen`, `ladenVon`,
+  `gruppeVon`, `ladenMit({ gruppen })`); in `modell/einkauf.mjs` nur `ladenListe`, `zuordnungAufraeumen` (Startweg). Daten neben der Liste:
+  `zuLaden`, `zuGruppe`, `reihen` – die Posten nennt der Kern nur beim Schlüssel (Mixarium: `String(p.id)`). `druckListe` kennt `abschnitt`.
+- **App (beide, im selben Paket gebaut):** Läden als Spalten (breit) bzw. untereinander (schmal), Posten ziehen (Laden, Gruppe, Stelle; Maus sofort,
+  Finger 350 ms), Notieren je Laden mit Mikrofon, ✎ Umbenennen/Löschen, Druck und Teilen nach Läden, Rand-Mitscrollen auch fürs Gruppen-Ziehen
+  (Warengruppen, Kategorien, Ordner). Alles lädt erst mit der Liste (`neu/einkauf-ziehen.mjs`, `neu/einkauf.css`) – Lighthouse sonst schlechter.
+- **Nur hier:** ein Gericht oben (`quelle-chip`) auf einen Laden ziehen → alle seine Zutaten dorthin. Das Mixarium hat keine Gericht-Kärtchen über der Liste.
+- Proben: `test/kern-einkauf-laeden.test.js`, `tests/smoke_neu_einkauf_laeden.mjs`, `tests/gegenprobe_einkauf_laeden.mjs` (Zahlen in CLAUDE.md). ⚠ Am Gerät nicht gemessen.
+
 ## Runde AL · 21.12.2026 · Kern 0.50.0 → 0.51.0, PWA 0.36.0 → 0.37.0 (Paket J: Bibliothek nachschärfen, mit Nachtrag)
 
 - **Gelesen:** euer `docs/ABGLEICH_REZEPTBUCH.md` konnte diese Sitzung NICHT lesen (Zugriff aufs Mixarium-Repo war nicht freigegeben). Bitte prüft
@@ -54,26 +69,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
      - Kopf einzeilig bei 1280, bei 360 nur „Neues Buch“ · Mikrofon im Feld · keine Beschriftung „Name“;
      - Neustart: dasselbe Buch offen, dieselben Getränke, kein leeres Buch von selbst.
      Gegenprobe nach `tests/gegenprobe_einlesen.mjs`.
-
-## Runde AK · 21.12.2026 · Kern 0.49.0, PWA 0.35.0 (Paket L: Spracheingabe des Geräts in der APK)
-
-- **Gelesen:** euer Abgleich konnte in dieser Sitzung nicht gelesen werden (Zugriff auf Mein-Mixarium hier nicht freigegeben); die Hauptsitzung zieht nach.
-- **Klaus (21.12.):** *„Es gibt die Standard-Handy-Einstellungen für die Spracheingabe. Die sind meistens schon sehr gut. Nimm für Android. Bei Windows
-  bitte Google oder Whisper. Das kann man dann laden, weil Windows ist sehr schlecht zurzeit.“*
-- **Befund:** Die Android-WebView hat keinen Erkennungsdienst. „Google“ (`webkitSpeechRecognition`) liefert in der APK nichts (aus dem Quelltext von
-  Chromium und `docs/BAU_APK_WINDOWS.md`, **am Gerät nicht gemessen**). Electron bringt auch keinen mit (Chromium ohne Googles Schlüssel).
-- **Kern (bitte per Pin übernehmen):** `oberflaeche/diktat.mjs` neu `spracheBruecke()`, `geraetSprache(P)` (eine Erkennung mit der Schnittstelle der
-  Browser-Erkennung über das Plugin), `geraetVerfuegbar()`, `browserErkennung()`; die **Vorgabe-Erkennung ist in der APK mit Plugin das Gerät**, also ziehen
-  alle Mikrofon-Knöpfe ohne Änderung mit. Neuer Fehler `kein-erkenner` → Art `geraet` mit eigenem Satz (Kern-Tabellen in 6 Sprachen ergänzt).
-- **Android (byte-gleich übernehmen):** `paket/android/SprachePlugin.java.vorlage` (SpeechRecognizer des Systems, `verfuegbar`/`hoeren`/`halt`/`abbrechen`,
-  Ereignis `zwischen`, EXTRA_PREFER_OFFLINE mit einem Versuch ohne, wenn die Sprache offline fehlt; Mikrofon frei bei `handleOnPause`).
-  `nachbessern.mjs` **Schritt 12**: Plugin einsetzen, `registerPlugin(SprachePlugin.class)`, im Manifest `<queries>` mit `android.speech.RecognitionService`
-  (Paket-Sichtbarkeit ab Android 11). RECORD_AUDIO kommt aus Schritt 5. Gradle erst im Release.
-- **Mixarium muss nachziehen:** in `neu/spracherkennung.mjs` dieselben drei Wege wie hier: `'system'` (nur APK mit Plugin, dort Vorgabe; Beschriftung
-  „Spracheingabe des Geräts (empfohlen)“), `'geraet'` = „Auf dem Gerät (Whisper)“, `'google'` **nur im Browser** (`googleDa()`: nicht in der APK, nicht in
-  der Hülle). `wegGewaehlt()` fällt von einer gespeicherten, hier nicht vorhandenen Wahl auf Gerät › Google › Whisper › keiner (eine alte Wahl „Google“ wird in
-  der APK so nicht stumm). `diktatWahl()` gibt die Erkennung des geltenden Weges; ohne Erkenner am Gerät hört Whisper zu, wenn eine Stufe geladen ist
-  (einmal gesagt). Testfeld: Knopf „Gerät“ vor Google/Whisper, misst über dasselbe Diktat wie Google. In der Hülle der Satz „Google gibt es in der
-  Windows-App nicht. Lade eine Whisper-Stufe …“. Texte: 14 neue Schlüssel (`neu/sprachen/*`), bei euch mit `art: 'bar'` unverändert.
-- Proben hier: `test/paket-android-sprache.test.js` (8), `test/kern-diktat-geraet.test.js` (9), `tests/smoke_neu_sprache_geraet.mjs` (28 grün),
-  Gegenprobe `tests/gegenprobe_sprache_geraet.mjs`. ⚠ Am Gerät und unter Windows nicht gemessen.
