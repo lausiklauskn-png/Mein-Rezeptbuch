@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.35.0';
+const FASSUNG = '0.36.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1380,7 +1380,7 @@ const frag = (t) => `<details class="frag"><summary aria-label="${L('Erklärung'
 function werkstattHtml() {
   const n = Z.rezepte.filter(istInhalt).length, b = Z.rezepte.filter((r) => r.beispiel).length, bilder = Z.rezepte.filter((r) => istInhalt(r) && r.img).length;
   const themen = [
-    ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. Mit einem Tresor-Ordner liegen alle Sicherungen an einem Ort, den alle Apps teilen: von Hand gespeicherte, einmal am Tag eine automatische (die letzten fünf bleiben), einzelne Rezepte und die Rezeptbücher der Bibliothek. KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. With a vault folder all backups are in one place that all apps share: those saved by hand, one automatic backup a day (the last five stay), single recipes and the recipe books of the library. AI keys never go into a backup.'),
+    ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. Mit einem Tresor-Ordner liegen alle Sicherungen an einem Ort, den alle Apps teilen: von Hand gespeicherte, einmal am Tag eine automatische (die letzten fünf bleiben), einzelne Rezepte und die Rezeptbücher der Bibliothek (von jedem Buch bleiben die fünf neuesten Sicherheitskopien). KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. With a vault folder all backups are in one place that all apps share: those saved by hand, one automatic backup a day (the last five stay), single recipes and the recipe books of the library (the five newest safety copies of each book stay). AI keys never go into a backup.'),
       zeile('sichern', 'laden', toBereit() ? L('Sicherung in den Tresor-Ordner', 'Backup to the vault folder') : L('Sicherung als Datei', 'Backup as a file')) + toZeilen() + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('qr-paket', 'qr', L('Mehrere Rezepte per QR-Code', 'Several recipes by QR code'), L('ohne Bilder, etwa 4 bis 8 je Code', 'without pictures, about 4 to 8 per code')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
     ['ki', 'funken', WF.violett, L('KI-Schlüssel', 'AI keys'), L('KI läuft nur mit deinem eigenen Schlüssel und nur, wenn du es auslöst. Anthropic (Claude) liest Fotos und Webseiten, OpenAI malt Bilder, Mistral liest Text (EU). Ein Schlüssel bleibt in diesem Gerät und kommt in keine Sicherung; die Kosten rechnet der Anbieter direkt mit dir ab.', 'AI runs only with your own key and only when you start it. Anthropic (Claude) reads photos and web pages, OpenAI draws pictures, Mistral reads text (EU). A key stays on this device and is in no backup; the provider bills you directly.'),
       `<div id="schl-liste">${Object.keys(ANBIETER).map((a) => zeile('schluessel', 'schluessel', ANBIETER[a].name, SK[a] ? L('gespeichert', 'saved') : L('noch keiner', 'none yet'), `data-anbieter="${a}"`)).join('')}</div>` + kiZeile('alle-uebersetzen', 'welt', L('Alle übersetzen', 'Translate all'), helferHinaus('uebersetzung', Z.rezepte.find(istInhalt) || { name: '–' }, spr()))],
@@ -1559,8 +1559,8 @@ async function toListeFenster() {
    ${teil(L('Einzelne Rezepte', 'Single recipes'), 'rezepte', l.rezepte, L('Noch keine einzelnen Rezepte im Tresor-Ordner.', 'No single recipes in the vault folder yet.'))}
    <div class="reihe" style="margin-top:12px"><button class="knopf" data-a="einlesen-datei">${ic('datei')}${L('Andere Datei wählen …', 'Choose another file …')}</button><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
 }
-async function toLesen(art, name) {
-  try { const text = await W.mit(L('Datei wird eingelesen …', 'Reading the file …'), () => TO.t.lies(art, name)); dateiFrage(lies(text), name); }
+async function toLesen(art, name, wiederherstellen = false) {   /* wiederherstellen (Erste Schritte): ausdrücklich gewollt, also die bisherige Frage */
+  try { const text = await W.mit(L('Datei wird eingelesen …', 'Reading the file …'), () => TO.t.lies(art, name)); (wiederherstellen ? dateiFrageAlt : dateiFrage)(lies(text), name); }
   catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); }
 }
 /* Komplett-Sicherung von Hand in den Ordner. Ohne Ordner (oder ohne Tür) wie bisher als Datei. */
@@ -1616,7 +1616,7 @@ async function toWiederherstellen() {
   let l; try { l = await TO.t.liste(); } catch { l = { sicherungen: [] }; }
   const neu = l.sicherungen.find((x) => x.groesse > 0);   /* eine leere Datei (Schreiben unterbrochen) ist keine Sicherung */
   if (!neu) { melde(fuelle(L('Im Tresor-Ordner liegt noch keine Sicherung von {0}.', 'There is no backup of {0} in the vault folder yet.'), TO.t.ordner.app)); return toListeFenster(); }
-  await toLesen('sicherungen', neu.name);
+  await toLesen('sicherungen', neu.name, true);
 }
 function einfuegen(eingang, beispiel = false) {
   if (beispiel) eingang = { ...eingang, rezepte: eingang.rezepte.map((r) => ({ ...r, beispiel: true })) };
@@ -1696,7 +1696,53 @@ const merkZeichen = (r) => { const m = merkmaleVon(r); return m.length ? ` <span
 const merkLeiste = (r) => `<div class="merkmale" role="group" aria-label="${L('Variante', 'Variant')}">${MERKMALE.map((m) => { const an = merkmaleVon(r).includes(m); return `<button class="chip merk" data-a="merkmal" data-m="${m}" aria-pressed="${an}" title="${esc(an ? fuelle(L('Als {0} markiert. Tippen nimmt es weg.', 'Marked as {0}. Tap to remove.'), MERK[m][1]()) : fuelle(L('Als {0} markieren', 'Mark as {0}'), MERK[m][1]()))}"><span aria-hidden="true">${MERK[m][0]}</span>${an ? '<i class="merk-h" aria-hidden="true">✓</i>' : ''}${esc(MERK[m][1]())}</button>`; }).join('')}</div>`;
 /* Klaus 24.11.: nach dem Wählen einer Datei die Wahl „Hinzufügen“ (wie bisher, vorne) oder „Ersetzen“. Beispielpakete fragen nicht. */
 let dateiEingang = null;
-function dateiFrage(eingang, herkunft = '') {
+/* Paket J (Klaus 21.12.2026): eine Komplett-Sicherung kommt herein (Dateiwahl, „Öffnen mit“/Teilen, Tresor-Liste) und ein Tresor-Ordner ist
+   gewählt → zuerst die Frage „In die Bibliothek übernehmen“ (ein eigenes Buch, das offene bleibt, wie es ist) oder „Zu <Buch> dazunehmen“.
+   „Ersetzen“ steht nur als kleiner Textlink darunter und führt in die Rückfrage – es geht nicht verloren, passiert aber nie aus Versehen.
+   Einzelrezept-Dateien, eine Datei ohne Rezepte und Geräte ohne Tresor-Ordner (Handy-Browser) gehen den bisherigen Weg. */
+async function dateiFrage(eingang, herkunft = '', datei = herkunft) {
+  if (!eingang.einzeln && eingang.rezepte.length && tresorMoeglich()) {   /* der Ordner-Baustein lädt erst hier, nie auf dem Startweg */
+    let ja = false; try { const t = await tresorOrdnerBereit(); await toStandNeu(); ja = !!(t.kann && TO.stand?.gewaehlt); } catch { ja = false; }
+    if (ja) return einleseFenster(eingang, herkunft, datei);
+  }
+  dateiFrageAlt(eingang, herkunft);
+}
+let einEingang = null;
+async function einleseFenster(eingang, herkunft, datei) {
+  let buecher = []; try { if (toBereit()) buecher = await TO.t.bibliothekListe(); } catch { buecher = []; }
+  const wunsch = TO.m.buchNameAusDatei(datei || '', L('Buch', 'Book')), name = TO.m.freierBuchName(wunsch, buecher), n = eingang.rezepte.length, offen = E.buch?.name || '';
+  einEingang = { e: eingang, name };
+  const nT = n === 1 ? L('1 Rezept', '1 recipe') : fuelle(L('{0} Rezepte', '{0} recipes'), n);
+  fenster(`<h2 class="imp-kopf" id="ein-titel">${ic('bibliothek')}<span>${esc(fuelle(L('„{0}“ einlesen – {1}', 'Read in “{0}” – {1}'), wunsch, nT))}${herkunft && herkunft !== wunsch ? `<small>${esc(herkunft)}</small>` : ''}</span></h2>
+   ${name !== wunsch ? `<p class="ftext" id="ein-da">${esc(fuelle(L('„{0}“ gibt es schon in der Bibliothek. Das neue Buch heißt „{1}“, nichts wird überschrieben.', '“{0}” already exists in the library. The new book is called “{1}”, nothing is overwritten.'), wunsch, name))}</p>` : ''}
+   <div class="ein-wahl">
+    <button class="knopf akz gross" data-a="ein-bib" id="ein-bib">${ic('bibliothek')}<span>${L('In die Bibliothek übernehmen', 'Add to the library')}</span><small id="ein-bib-hin">${esc(offen ? fuelle(L('Wird ein eigenes Buch „{0}“. „{1}“ bleibt, wie es ist.', 'Becomes a book of its own, “{0}”. “{1}” stays as it is.'), name, offen) : fuelle(L('Wird ein eigenes Buch „{0}“. Deine Rezepte bleiben, wie sie sind.', 'Becomes a book of its own, “{0}”. Your recipes stay as they are.'), name))}</small></button>
+    <button class="knopf gross" data-a="ein-dazu" id="ein-dazu">${ic('plus')}<span>${esc(offen ? fuelle(L('Zu „{0}“ dazunehmen', 'Add to “{0}”'), offen) : L('Zu meinen Rezepten dazunehmen', 'Add to my recipes'))}</span><small id="ein-dazu-hin">${esc(n === 1 ? L('Das Rezept kommt zu deinen dazu.', 'The recipe is added to yours.') : fuelle(L('Die {0} Rezepte kommen zu deinen dazu.', 'The {0} recipes are added to yours.'), n))}</small></button>
+    <button class="knopf" data-a="fenster-zu" id="ein-ab">${L('Abbrechen', 'Cancel')}</button>
+   </div>
+   <p class="ein-ersetzen"><button type="button" class="textlink" data-a="ein-ersetzen" id="ein-ersetzen">${L('Stattdessen ersetzen …', 'Replace instead …')}</button></p>`);
+  zuTun = () => { einEingang = null; };
+}
+async function einBib() {
+  const w = einEingang; fensterZu(); if (!w) return;
+  if (!(await toKlar(false))) return;
+  const text = JSON.stringify(schreibe(fuehreZusammen({ ...leererZustand(), kategorien: leereKategorien() }, w.e, 'ersetzen').zustand));
+  let name = w.name, r;
+  try {
+    for (let i = 0; i < 3; i++) { r = await W.mit(L('Buch wird angelegt …', 'Creating the book …'), () => TO.t.buchNeu(name, text)); if (r.art !== 'da') break; name = TO.m.freierBuchName(name, await TO.t.bibliothekListe()); }
+  } catch (f) { melde(fuelle(L('Das Buch ließ sich nicht anlegen: {0}', 'The book could not be created: {0}'), String(f?.message || f))); return; }
+  if (r?.art === 'da') { melde(fuelle(L('„{0}“ gibt es schon', '“{0}” already exists'), r.name)); return; }
+  BIB.ui?.neu(); s.bibAuf = true; kopfZeichnen(); leisteZeichnen();
+  melde(fuelle(L('„{0}“ liegt jetzt in der Bibliothek · {1} Rezepte', '“{0}” is now in the library · {1} recipes'), r.name, w.e.rezepte.length), L('Öffnen', 'Open'), () => bibUi().then((u) => u.A['bib-buch']({ dataset: { buch: r.name } })).catch(() => {}));
+}
+async function einErsetzen() {
+  const w = einEingang; if (!w) return;
+  const jetzt = Z.rezepte.filter(istInhalt).length, n = w.e.rezepte.length, offen = E.buch?.name || '';
+  const ja = await frageP(L('Wirklich ersetzen?', 'Really replace?'), `<p class="ftext" id="ein-rueckfrage">${esc(fuelle(offen ? L('Die {0} Rezepte in „{2}“ werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.', 'The {0} recipes in “{2}” are replaced by the {1} from the file. A state goes into the app vault first; “Undo” brings it back.') : L('Die {0} Rezepte, die jetzt da sind, werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.', 'The {0} recipes here now are replaced by the {1} from the file. A state goes into the app vault first; “Undo” brings it back.'), jetzt, n, offen))}</p>`, L('Ersetzen', 'Replace'));
+  einEingang = null; if (!ja) return; fensterZu();
+  ersetze(w.e, L('Ersetzt: {0} Rezepte', 'Replaced: {0} recipes'));
+}
+function dateiFrageAlt(eingang, herkunft = '') {
   dateiEingang = eingang; const n = eingang.rezepte.length;
   fenster(`<h2>${L('Datei einlesen', 'Read a file')}</h2>${herkunft ? `<p class="ftext" id="datei-name">${esc(herkunft)}</p>` : ''}<p id="datei-inhalt">${n === 1 ? L('1 Rezept in der Datei', '1 recipe in the file') : fuelle(L('{0} Rezepte in der Datei', '{0} recipes in the file'), n)}</p><div class="reihe"><button class="knopf akz" data-a="datei-dazu">${L('Hinzufügen', 'Add')}</button><button class="knopf" data-a="datei-ersetzen">${L('Ersetzen', 'Replace')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
   zuTun = () => { dateiEingang = null; };
@@ -2126,6 +2172,9 @@ const A = {
   'bib-auf': () => { s.bibAuf = !s.bibAuf; if (s.bibAuf && E.railZu && breit()) { E.railZu = false; sichern(true); } if (s.bibAuf) BIB.ui?.neu(); kopfZeichnen(); leisteZeichnen(); },   /* aufklappen liest den Ordner neu */
   'to-liste': () => { fensterZu(); toListeFenster(); },
   'datei-dazu': () => { const e = dateiEingang; fensterZu(); if (e) einfuegen(e); },
+  'ein-bib': () => einBib(),
+  'ein-dazu': () => { const w = einEingang; fensterZu(); if (w) einfuegen(w.e); },
+  'ein-ersetzen': () => einErsetzen(),
   'datei-ersetzen': () => { const e = dateiEingang; fensterZu(); if (!e) return; if (!e.rezepte.length) { melde(L('Keine Rezepte in der Datei, nichts ersetzt', 'No recipes in the file, nothing replaced')); return; } ersetze(e, L('Ersetzt: {0} Rezepte', 'Replaced: {0} recipes')); },
   beispiel: () => beispielLaden(),
   pakete: () => paketeFenster(),
@@ -2274,7 +2323,7 @@ document.addEventListener('touchstart', (ev) => { wischX = ev.target.closest?.('
 document.addEventListener('touchend', (ev) => { if (wischX == null) return; const d = ev.changedTouches[0].clientX - wischX; wischX = null; if (Math.abs(d) > 60) A['k-schritt']({ dataset: { d: d < 0 ? 1 : -1 } }); }, { passive: true });
 matchMedia('(min-width:1000px)').addEventListener('change', () => zeichne());
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && s.ansicht !== 'kochen') { if (document.querySelector('.vollbild')) A['voll-zu'](); else if (document.querySelector('.bildvoll')) A['bv-zu'](); else if ($('fensterort').innerHTML) fensterZu(); else if (s.leisteAuf) { s.leisteAuf = false; leisteZeichnen(); } } });
-$('datei-sicherung').addEventListener('change', async (ev) => { const d = ev.target.files[0]; ev.target.value = ''; if (!d) return; try { dateiFrage(lies(await W.mit(L('Datei wird eingelesen …', 'Reading the file …'), () => d.text()))); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
+$('datei-sicherung').addEventListener('change', async (ev) => { const d = ev.target.files[0]; ev.target.value = ''; if (!d) return; try { dateiFrage(lies(await W.mit(L('Datei wird eingelesen …', 'Reading the file …'), () => d.text())), '', d.name); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
 $('datei-bild').addEventListener('change', async (ev) => { const d = ev.target.files[0]; ev.target.value = ''; if (!d) return; if (s.bildZiel) { const uid = s.bildZiel; s.bildZiel = null; try { const img = await W.mit(L('Foto wird aufbereitet …', 'Preparing the photo …'), () => bildAusDatei(d)); Z.rezepte = Z.rezepte.map((r) => (r.uid === uid ? { ...r, img, imgCrop: { x: 50, y: 50, scale: 1 } } : r)); sichern(); zeichne(); melde(L('Bild eingefügt', 'Picture added'), L('Gerade ziehen', 'Straighten'), () => A['blatt-gerade']({ dataset: { uid } })); } catch { melde(L('Das Bild konnte nicht gelesen werden.', 'The picture could not be read.')); } return; }
   if (!s.form) return; try { s.form.img = await W.mit(L('Foto wird aufbereitet …', 'Preparing the photo …'), () => bildAusDatei(d)); zeichne(); } catch { melde(L('Das Bild konnte nicht gelesen werden.', 'The picture could not be read.')); } });
 for (const id of ['datei-scan', 'datei-kamera']) $(id).addEventListener('change', (ev) => { const d = [...ev.target.files]; ev.target.value = ''; if (d.length) scanGewaehlt(d); });
@@ -2340,7 +2389,7 @@ async function start() {
     const text = typeof e.text === 'string' ? e.text : '', link = text && teilLinkIn(text);
     if (link && !empfangGesehen.has(link)) { empfangen(link); return; }
     if (e.bytes || (text && !/^\s*[{[]/.test(text) && (/\.txt$/i.test(e.name || '') || /^text\/plain/.test(e.typ || '')))) { kostenUi().then((k) => k.bonEingang(e)).catch((f) => melde(fehlerText(f, L('Der Bon konnte nicht gelesen werden.', 'The receipt could not be read.')))); return; }
-    try { dateiFrage(lies(text)); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
+    try { dateiFrage(lies(text), '', e.name || ''); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
   NB.beimStart();   /* heute fällige Notizen: eine Meldung beim Öffnen */
   KB.beimStart();   /* kam die App aus einer abgebrochenen Bildwahl im Kreativbuch zurück? */
   ZI.laden(); ZI.nachziehen();   /* die Sammlung „Meine Food-Zine-Bilder“; alte Seiten am Rezept wandern einmal hinein */

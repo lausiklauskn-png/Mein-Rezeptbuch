@@ -9,7 +9,8 @@
 //                                       je Buch EINE Datei „<Buch>.json“ (Komplett-Sicherung ohne KI-Schlüssel). Das offene Buch wird in
 //                                       seine Datei ÜBERSCHRIEBEN – nie „ (2)“, nie „(1)“. Vor der ersten Änderung nach dem Öffnen und danach
 //                                       höchstens alle KOPIE_ABSTAND kommt der alte Inhalt als „<Buch> (kopie) <Datum Uhrzeit>.json“ nach
-//                                       Sicherungen/; von diesen Kopien bleiben die KOPIEN_BEHALTEN neuesten (über alle Bücher zusammen).
+//                                       Sicherungen/; von diesen Kopien bleiben JE BUCH die KOPIEN_BEHALTEN neuesten (Klaus 21.12.2026; bis Kern 0.48
+//                                       galten die 5 über alle Bücher zusammen – ersetzt, nicht still getauscht).
 // App-neutral: Titel und Name des Rezepte-Ordners kommen von der App (Mein Rezeptbuch, Muttis Rezeptbuch, Mein Mixarium).
 // Der In-App-Tresor (kern/speicher/tresor.mjs) bleibt davon unberührt.
 //
@@ -75,13 +76,32 @@ export const istKopie = (name) => / \(kopie\) \d{4}-\d\d-\d\d \d\d-\d\d(?: \(\d+
 /** Die Datei eines Buchs: sein Name, bereinigt, mit .json. Derselbe Name ergibt IMMER dieselbe Datei (kein „ (2)“). */
 export const buchDatei = (name) => dateiName(name, 'Buch') + '.json';
 /** Welche Sicherheitskopien weg dürfen: alle außer den `behalten` neuesten. Automatische und von Hand gespeicherte stehen nie darin. */
+/** Zu welchem Buch eine Sicherheitskopie gehört (Groß/Klein egal): der Name vor „ (kopie) <Datum>“. */
+export const kopieBuch = (name) => String(name).replace(/ \(kopie\) \d{4}-\d\d-\d\d \d\d-\d\d(?: \(\d+\))?\.json$/i, '').toLowerCase();
+/** Welche Sicherheitskopien weg dürfen: JE BUCH alle außer den `behalten` neuesten. Ein zweites Buch verdrängt die Kopien des ersten nicht.
+ *  Automatische und von Hand gespeicherte stehen nie darin. */
 export function kopienWeg(liste, behalten = KOPIEN_BEHALTEN) {
-  return neuesteZuerst(liste.filter((x) => istKopie(x.name))).slice(behalten).map((x) => x.name);
+  const je = new Map();
+  for (const x of neuesteZuerst(liste.filter((x) => istKopie(x.name)))) { const b = kopieBuch(x.name); if (!je.has(b)) je.set(b, []); je.get(b).push(x); }
+  return [...je.values()].flatMap((l) => l.slice(behalten).map((x) => x.name));
 }
 /** Ist eine Sicherheitskopie fällig? Noch keine seit dem Öffnen (merker.kopie leer), oder die letzte ist KOPIE_ABSTAND alt. */
 export function kopieFaellig(merker, jetzt = new Date()) {
   const k = Number(merker?.kopie) || 0;
   return !k || jetzt.getTime() - k >= KOPIE_ABSTAND;
+}
+/** Ein Buchname aus einem Dateinamen (Einlese-Fenster, Klaus 21.12.2026): ohne Ordner, „.json“, „ (auto)“, „ (kopie)“, Datum mit Uhrzeit
+ *  und „ (2)“. „Kuchen 2026-12-07 14-30 (auto).json“ → „Kuchen“. Bleibt nichts, kommt `ersatz`. */
+export function buchNameAusDatei(datei, ersatz = 'Buch') {
+  let n = String(datei ?? '').split(/[\\/]/).pop().replace(/\.json$/i, '');
+  for (let alt = ''; alt !== n;) { alt = n; n = n.replace(/\s*\((?:auto|kopie|\d+)\)\s*$/i, '').replace(/\s*\d{4}-\d\d-\d\d(?:[ _T]\d\d[-:.]\d\d(?:[-:.]\d\d)?)?\s*$/, '').trim(); }
+  return dateiName(n, ersatz);
+}
+/** Ein freier Buchname: `name`, wenn in `buecher` (Namen ohne .json, Groß/Klein egal) frei, sonst „name (2)“, „name (3)“ … – nie überschreiben. */
+export function freierBuchName(name, buecher = []) {
+  const n = dateiName(name, 'Buch'), da = new Set([...buecher].map((x) => String(x?.name ?? x).replace(/\.json$/i, '').toLowerCase()));
+  if (!da.has(n.toLowerCase())) return n;
+  for (let i = 2; ; i++) { const k = `${n} (${i})`; if (!da.has(k.toLowerCase())) return k; }
 }
 /** Die Bücher in der Folge, die der Mensch gezogen hat; Bücher, die (noch) nicht in der Folge stehen, behalten ihren Platz nach Namen dahinter. */
 export function folgeOrdnen(buecher, folge = []) {

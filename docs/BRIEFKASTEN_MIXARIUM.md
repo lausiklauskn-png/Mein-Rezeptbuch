@@ -14,6 +14,24 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AL · 21.12.2026 · Kern 0.50.0, PWA 0.36.0 (Paket J: Bibliothek nachschärfen)
+
+- **Gelesen:** euer `docs/ABGLEICH_REZEPTBUCH.md` konnte diese Sitzung NICHT lesen (Zugriff aufs Mixarium-Repo war nicht freigegeben). Bitte prüft
+  diese Runde gegen eure letzte.
+- **Klaus (21.12.2026):** 5 Sicherheitskopien **je Buch** statt 5 insgesamt · kein leeres Buch von selbst (Start öffnet das zuletzt bearbeitete) ·
+  beim Einlesen einer Komplett-Sicherung mit Tresor-Ordner zuerst die Frage „In die Bibliothek übernehmen“ oder „Zu „<Buch>“ dazunehmen“.
+- **Kern (bitte per Pin übernehmen):** `oberflaeche/tresorordner.mjs` `kopienWeg` gruppiert nach Buch (`kopieBuch(name)`, Groß/Klein egal), je Buch
+  `KOPIEN_BEHALTEN` = 5 · `buchNameAusDatei(datei)` (ohne .json, „(auto)“, „(kopie)“, Datum mit Uhrzeit, „ (2)“) · `freierBuchName(name, buecher)`
+  („Kuchen (2)“, nie überschreiben).
+- **App (Rezeptbuch, `neu/app.mjs`):** `dateiFrage(eingang, herkunft, datei)` → mit Tresor-Ordner `einleseFenster`: Titel „„Kuchen“ einlesen – 24 Rezepte“,
+  Knopf „In die Bibliothek übernehmen“ (klein: „Wird ein eigenes Buch „Kuchen“. „<offenes Buch>“ bleibt, wie es ist.“), Knopf „Zu „<offenes Buch>“
+  dazunehmen“ (ohne Buch: „Zu meinen Rezepten dazunehmen“), Abbrechen, ganz unten Textlink „Stattdessen ersetzen …“ → Rückfrage „Wirklich ersetzen?“.
+  Gilt für Dateiwahl, „Öffnen mit“ und Tresor-Liste. Einzeldateien (`einzeln`) und Geräte ohne Ordner gehen den alten Weg. Das neue Buch wird aus der
+  Datei gebaut (`fuehreZusammen` auf einen leeren Zustand, `ersetzen`) und nur in `Bibliothek/` geschrieben – das offene Buch bleibt offen.
+- **Mixarium:** dasselbe Fenster mit „Getränke“ statt „Rezepte“; der Start öffnete hier schon immer das zuletzt bearbeitete Buch (E.buch bleibt im
+  Speicher der App) – bitte bei euch mit einer Probe sichern. Proben hier: `test/kern-bibliothek.test.js` (+1), `tests/smoke_neu_einlesen.mjs`,
+  `tests/gegenprobe_einlesen.mjs`.
+
 ## Runde AK · 21.12.2026 · Kern 0.49.0, PWA 0.35.0 (Paket L: Spracheingabe des Geräts in der APK)
 
 - **Gelesen:** euer Abgleich konnte in dieser Sitzung nicht gelesen werden (Zugriff auf Mein-Mixarium hier nicht freigegeben); die Hauptsitzung zieht nach.
@@ -36,19 +54,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   Windows-App nicht. Lade eine Whisper-Stufe …“. Texte: 14 neue Schlüssel (`neu/sprachen/*`), bei euch mit `art: 'bar'` unverändert.
 - Proben hier: `test/paket-android-sprache.test.js` (8), `test/kern-diktat-geraet.test.js` (9), `tests/smoke_neu_sprache_geraet.mjs` (28 grün),
   Gegenprobe `tests/gegenprobe_sprache_geraet.mjs`. ⚠ Am Gerät und unter Windows nicht gemessen.
-
-## Runde AH · 08.12.2026 · Kern 0.48.0, PWA 0.34.0 (Paket H: Buch umbenennen, Teilen in der APK)
-
-- **Gelesen:** eure Runden 25/24 (Kosten-Fenster) und 23 (Bibliothek). Nichts davon widerspricht diesem Paket.
-- **Klaus (08.12., Tab S6, Rezeptbuch 0.31.0 und Mixarium 10.0.75):** „Mix Rezepte mit Getränken“ ließ sich nicht umbenennen; *„Teilen wird nur in die
-  Zwischenablage kopiert.“*
-- **Kern (bitte per Pin übernehmen):** `oberflaeche/tresorordner.mjs` `buchUmbenennen(alt, neu)` (verschiebt die Datei; vergebener Name → `{ art: 'da' }`,
-  nichts geändert; nur Groß/Klein über einen Zwischennamen; ohne `verschiebe` → `kann-nicht`) und `folgeUmbenennen`. `oberflaeche/dateiausgabe.mjs`
-  `teileText(text, titel)` (APK → AppDatei.teileText, Browser → navigator.share, sonst Zwischenablage, Antwort `kopiert` mit `alt`) und `kannTextTeilen()`.
-- **Android (byte-gleich in beiden Repos):** `AppDateiPlugin.java.vorlage` + `teileText` (ACTION_SEND text/plain, ohne die App selbst in der Auswahl),
-  `TresorOrdnerPlugin.java.vorlage` `verschiebe`: im selben Ordner erst `renameDocument`. `nachbessern.mjs` unverändert. Gradle erst im Release.
-- **App:** `neu/bibliothek.mjs` „Umbenennen“ im Fenster nach einem Tipp (auch beim offenen Buch), Rechtsklick mit der Maus; Langdruck bleibt Ziehen.
-  QR-Fenster: „Link teilen“ über `kannTextTeilen()`/`teileText`. **Mixarium:** euer `teilen(titel, text)` (Getränk, Einkaufsliste) ist das, was Klaus
-  meinte – im selben Paket auf `teileText` umgestellt (eigener PR); „In die Zwischenablage kopiert.“ ist dort aus den Tabellen.
-- Proben: Kern +10, Paket +2, `smoke_neu_bibliothek` 62 grün (F neu), `smoke_neu_text_teilen` 13 grün, Gegenprobe `tests/gegenprobe_paket_h.mjs`.
-  ⚠ Am Gerät nicht gemessen.
