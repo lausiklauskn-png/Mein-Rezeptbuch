@@ -5,7 +5,7 @@
 //    andere an seiner Stelle) · „Dazunehmen“ (die Rezepte kommen zum offenen Buch, Doppel nur einmal) · „Abbrechen“.
 //  - Das offene Buch wird automatisch in SEINE Datei geschrieben – überschrieben, nie „ (2)“ und nie „(1)“ –, gebündelt im Leerlauf
 //    und beim Verlassen der App. Sicherheitskopien macht der Kern (vor der ersten Änderung nach dem Öffnen, dann höchstens alle 30 min,
-//    die 5 neuesten bleiben).
+//    je Buch bleiben die 5 neuesten – Klaus 21.12.2026, vorher 5 über alle Bücher).
 //  - Ziehen sortiert um (am Griff sofort, an der Zeile nach langem Drücken); die Folge steht in E.bibFolge (app-eigener Speicher).
 //  - Umbenennen (Paket H): im Fenster nach einem Tipp, mit der Maus auch per Rechtsklick; Folge und offenes Buch ziehen mit.
 // Wird erst geladen, wenn die Bibliothek aufgeklappt wird oder ein Buch offen ist – nichts davon liegt auf dem Startweg.

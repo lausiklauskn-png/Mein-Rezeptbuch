@@ -2,7 +2,7 @@
 // überschrieben, keine neue angelegt“ · Sicherheitskopien höchstens 5). kern/oberflaeche/tresorordner.mjs, mit einem gestellten `nativ`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tresorOrdner, inhaltPruef, buchDatei, kopieName, istKopie, istAuto, kopienWeg, kopieFaellig, folgeOrdnen, folgeVerschieben, KOPIEN_BEHALTEN, KOPIE_ABSTAND, AUTO_BEHALTEN } from '../kern/oberflaeche/tresorordner.mjs';
+import { tresorOrdner, inhaltPruef, buchDatei, kopieName, istKopie, istAuto, kopienWeg, kopieBuch, kopieFaellig, folgeOrdnen, folgeVerschieben, KOPIEN_BEHALTEN, KOPIE_ABSTAND, AUTO_BEHALTEN } from '../kern/oberflaeche/tresorordner.mjs';
 import { schreibe, lies, fuehreZusammen } from '../kern/sicherung/sicherung.mjs';
 import { leererZustand } from '../kern/modell/zustand.mjs';
 
@@ -60,6 +60,21 @@ test('Höchstens 5 Kopien, Handsicherungen und automatische bleiben unberührt',
   assert.deepEqual(kopienWeg([{ name: 'Hand.json', datum: 0 }, { name: 'X (auto).json', datum: 0 }]), []);
   assert.ok(!istAuto(kopieName('Suppen', d0) + '.json') && !istKopie('Mein Rezeptbuch 2026-01-01 08-00.json'));
   assert.equal(AUTO_BEHALTEN, 5, 'auch die Tages-Sicherungen: fünf');
+});
+
+test('Je Buch 5 Kopien: ein zweites Buch verdrängt die Kopien des ersten nicht (Klaus 21.12.2026)', async () => {
+  const n = gestellt(), t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n }), d0 = new Date(2026, 11, 8, 8, 0);
+  let ms = (await t.buchNeu('Suppen', 's0')).merker;
+  for (let i = 1; i <= 5; i++) { const r = await t.buchSpeichern('Suppen', 's' + i, ms, new Date(d0.getTime() + min(31 * i))); ms = r.merker; }
+  let mk = (await t.buchNeu('Kuchen', 'k0')).merker;
+  for (let i = 1; i <= 7; i++) { const r = await t.buchSpeichern('Kuchen', 'k' + i, mk, new Date(d0.getTime() + min(400 + 31 * i))); mk = r.merker; }
+  const k = inOrdner(n, S).filter(istKopie);
+  assert.equal(k.filter((x) => kopieBuch(x) === 'suppen').length, 5, 'Suppen behält seine 5 Kopien');
+  assert.equal(k.filter((x) => kopieBuch(x) === 'kuchen').length, 5, 'Kuchen hat höchstens 5');
+  assert.ok(k.includes(kopieName('Suppen', new Date(d0.getTime() + min(31))) + '.json'), 'die älteste Suppen-Kopie bleibt (sie gehört zu einem anderen Buch als die neuen)');
+  assert.ok(!k.includes(kopieName('Kuchen', new Date(d0.getTime() + min(431))) + '.json'), 'die älteste Kuchen-Kopie ist weg');
+  assert.equal(kopieBuch('Kuchen (kopie) 2026-12-08 10-15 (2).json'), 'kuchen');
+  assert.deepEqual(kopienWeg([{ name: 'A (kopie) 2026-12-08 10-15.json', datum: 1 }, { name: 'B (kopie) 2026-12-08 10-16.json', datum: 2 }], 1), []);
 });
 
 test('Neues Buch: Name bereinigt; gibt es ihn schon, wird nichts geschrieben (fragen statt anhängen)', async () => {

@@ -1384,3 +1384,9 @@ img.vorschau{filter:blur(6px)}   /* Vorschaubild der Startrezepte, bis das schar
 .erste-k{min-width:0}
 .erste-k span{min-width:0;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
 .erste-k strong,.erste-k small{min-width:0;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
+/* Paket J: Einlese-Fenster – zwei große Wege, „Ersetzen“ nur als kleiner Textlink */
+.ein-wahl{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.ein-wahl .knopf.gross{flex:0 0 auto;min-height:56px;white-space:normal;text-align:center}
+.ein-wahl .knopf.gross small{overflow-wrap:anywhere}
+.ein-ersetzen{margin:10px 0 0;text-align:center}
+.textlink{background:none;border:0;padding:6px 4px;font:inherit;font-size:13px;color:var(--mut,inherit);text-decoration:underline;cursor:pointer;opacity:.85}

@@ -2280,3 +2280,23 @@ oder Whisper. Das kann man dann laden, weil Windows ist sehr schlecht zurzeit.�
 - ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, Gradle nicht gelaufen · der Rückfall auf Whisper ohne Erkenner ist nicht im Browser
   geprobt (braucht eine geladene Stufe) · die Hülle ist nicht geprobt (Protokoll `app:` im Browser nicht nachstellbar) · ob Samsungs Erkenner
   EXTRA_PREFER_OFFLINE beachtet, entscheidet das Gerät · eine ältere APK ohne Plugin hat weder Gerät noch Google, nur Whisper.
+## 📚 Bibliothek nachgeschärft: Kopien je Buch, Einlese-Fenster (Klaus 21.12.2026, Paket J, PWA 0.36.0, Kern 0.50.0)
+
+- **5 Sicherheitskopien JE BUCH** (Kern `kopienWeg` gruppiert über `kopieBuch(name)`, Groß/Klein egal). ⚠ **Ersetzt:** bis Kern 0.48 galten die 5 über
+  alle Bücher zusammen – wer oft wechselte, verlor die Kopien des anderen Buchs. Hilfetext „Sichern“ in 8 Sprachen nachgezogen.
+- **Kein leeres Buch von selbst – geprüft, nichts umgebaut:** `E.buch` und die Rezepte liegen im Speicher der App; der Start liest keine Buch-Datei und legt
+  keine an. Probe: Neustart → dasselbe Buch markiert, dieselben Rezepte, keine neue Datei in `Bibliothek/`. „＋ Neues Buch“ bleibt eine Kopie der offenen Rezepte.
+- **Einlese-Fenster** (`einleseFenster` in `neu/app.mjs`): kommt eine Komplett-Sicherung über die Dateiwahl, „Öffnen mit“/Teilen oder die Tresor-Liste und
+  ein Tresor-Ordner ist gewählt: „„Kuchen“ einlesen – 24 Rezepte“ · **In die Bibliothek übernehmen** (klein: „Wird ein eigenes Buch „Kuchen“. „Torten“ bleibt,
+  wie es ist.“) · **Zu „Torten“ dazunehmen** (ohne offenes Buch „Zu meinen Rezepten dazunehmen“) · Abbrechen · ganz unten nur der Textlink **„Stattdessen
+  ersetzen …“** → Rückfrage „Wirklich ersetzen?“ (mit Zahl und Buchname) → bisheriges `ersetze` mit „Rückgängig“. Buchname aus dem Dateinamen
+  (`buchNameAusDatei`: ohne .json, „(auto)“, „(kopie)“, Datum mit Uhrzeit, „ (2)“); vergeben → `freierBuchName` schlägt „Kuchen (2)“ vor und sagt es, nichts
+  wird überschrieben. Das neue Buch entsteht aus der Datei (`fuehreZusammen` auf einen leeren Zustand) und liegt nur in `Bibliothek/`; die offenen Rezepte
+  und das offene Buch bleiben. Einzelrezept-Dateien (`einzeln`), eine Datei ohne Rezepte und Geräte ohne Tresor-Ordner (Handy-Browser) gehen den bisherigen
+  Weg; ebenso „Erste Schritte → Aus dem Tresor holen“ (dort ist Wiederherstellen ausdrücklich gewollt). Der Ordner-Baustein lädt erst beim Einlesen, nie auf dem Startweg (kein Lighthouse-Lauf nötig; der Startweg ist unverändert).
+- Proben: `test/kern-bibliothek.test.js` (+1 „Je Buch 5 Kopien“; mit der alten Gruppierung rot) · `tests/smoke_neu_einlesen.mjs` (OPFS-Ordner, kein Buch offen
+  bei 360 px, Handy-Browser, APK gestellt mit „Öffnen mit“; `BILDER=docs/bilder` legt Bilder ab) · Gegenprobe `tests/gegenprobe_einlesen.mjs`
+  (`NUR_ANKER=1`, `NUR_FALL=…`).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Sitzung hatte keinen Zugriff aufs Mixarium (dort nicht nachgezogen, steht im Briefkasten, Runde AL) ·
+  im Browser nach einem Neustart fragt „In die Bibliothek übernehmen“ erst nach „Zugriff bestätigen“ · ein Buch aus einer Datei bekommt Einkaufsliste und
+  Wochenplan nur, wenn die Datei welche trägt · die sechs übrigen Sprachen sind maschinell übersetzt.
