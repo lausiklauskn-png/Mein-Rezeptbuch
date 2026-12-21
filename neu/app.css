@@ -313,7 +313,29 @@ body:has(.koch) .fl{display:none}
 .laeden .chip{flex:none;font-weight:600}
 .laeden .chip .ic{width:15px;height:15px}
 .chip[aria-pressed="true"]{background:var(--vl);color:var(--vl-schrift);border-color:var(--vl-rand)}
-#ek-liste{max-width:720px}
+/* Läden als eigene Listen (Paket K): schmal untereinander, breit nebeneinander als Spalten; mehr als passt → waagrecht scrollen, nie quetschen. */
+.ek-laeden{display:flex;flex-direction:column;gap:14px;max-width:720px}
+.ek-laden{min-width:0;border-radius:18px;padding:2px 0 4px;transition:box-shadow .12s}
+.ek-laden-kopf{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:0 2px}
+.ek-laden-kopf h3{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:700;margin:0;min-width:0}
+.ek-laden-kopf h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ek-laden-kopf h3 .ic{width:18px;height:18px;flex:none}
+.ek-laden-kopf small{color:var(--mut);font-size:12px;margin-right:auto}
+.ek-laden-leer{border:2px dashed var(--line);border-radius:16px;padding:16px 12px;color:var(--mut);font-size:13px;text-align:center;margin-bottom:10px}
+.ek-eigen{margin-top:2px}
+.ek-laden.ek-ziel-in{box-shadow:0 0 0 3px var(--akz)}
+.ek-gruppe.ek-ziel-in{box-shadow:0 0 0 3px var(--akz)}
+.ek-zeile.ek-ziel-vor{box-shadow:inset 0 3px 0 0 var(--akz)}
+.ek-zeile.ek-ziel-nach{box-shadow:inset 0 -3px 0 0 var(--akz)}
+.ek-zeile.zieht{opacity:.35}
+.ek-zeile,.quelle-chip{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+@media (hover:hover){.ek-laden .ek-zeile,.quellen .quelle-chip{cursor:grab}}
+.ek-geist{background:var(--fl);border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.28);opacity:.96;display:flex;align-items:center;gap:10px}
+.ek-geist.quelle-chip{width:auto!important}
+@media (min-width:700px){
+ .ek-laeden{flex-direction:row;align-items:flex-start;max-width:none;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+ .ek-laden{flex:1 0 290px;max-width:440px;scroll-snap-align:start}
+}
 .ek-gruppe{background:var(--fl);border-radius:16px;box-shadow:var(--schatten);margin-bottom:10px;overflow:hidden}
 .ek-gruppe h3{display:flex;align-items:center;gap:6px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:7px 12px 2px;font-weight:600;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .ek-gruppe h3 .ic{width:15px;height:15px;opacity:.7}

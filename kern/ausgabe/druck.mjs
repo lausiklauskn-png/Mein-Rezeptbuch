@@ -81,6 +81,8 @@ ol li{display:flex;gap:10pt;margin-bottom:10pt;break-inside:avoid;page-break-ins
  *  nur stehen Rezeptname und Abschnitts-Überschrift dort unter anderen Elementen (stufe 3: h3 und h4). So gibt es EINE Anmutung. */
 export const rezeptStil = (stufe = 1) => grund('h' + stufe, 'h' + (stufe + 1)) + REZEPT_STIL;
 const LISTEN_STIL = `h1{font-size:18pt}
+h2.abschnitt{font-size:14pt;margin:14pt 0 4pt;border-bottom:1pt solid #ccc;break-after:avoid;page-break-after:avoid}
+h3{font-size:10.5pt;margin:6pt 0 2pt}
 .datum{font-size:9pt;color:#777;margin:0 0 14pt}
 section{break-inside:avoid;page-break-inside:avoid}
 ul{list-style:none;margin:0 0 6pt;padding:0}
@@ -172,15 +174,19 @@ export function rezeptTeile(rezept, { portionen, sprache = 'de', mitBild = true,
  *  sprache, farbe, fuss, datum wie bei druckRezept. */
 export function druckListe(titel, zeilen, { sprache = 'de', farbe, fuss = '', datum = new Date() } = {}) {
   const kopf = String(titel ?? '').trim() || text(sprache, 'Liste', 'List'), gruppen = new Map();
+  let mitAbschnitt = false;
   for (const z of Array.isArray(zeilen) ? zeilen : []) {
-    const e = typeof z === 'string' || typeof z === 'number' ? { text: z } : z || {}, t = String(e.text ?? '').trim(), m = String(e.menge ?? '').trim(), g = String(e.gruppe ?? '').trim();
+    const e = typeof z === 'string' || typeof z === 'number' ? { text: z } : z || {}, t = String(e.text ?? '').trim(), m = String(e.menge ?? '').trim(), g = String(e.gruppe ?? '').trim(), a = String(e.abschnitt ?? '').trim();
     if (!t && !m) continue;
-    if (!gruppen.has(g)) gruppen.set(g, []);
-    gruppen.get(g).push(`<li><span class="kasten"></span>${m ? `<span class="lm">${esc(m)}</span>` : ''}<span class="lt">${esc(t)}</span></li>`);
+    if (a) mitAbschnitt = true;
+    const k = a + '\u0000' + g; if (!gruppen.has(k)) gruppen.set(k, { a, g, li: [] });
+    gruppen.get(k).li.push(`<li><span class="kasten"></span>${m ? `<span class="lm">${esc(m)}</span>` : ''}<span class="lt">${esc(t)}</span></li>`);
   }
-  const tag = druckDatum(datum, sprache);
+  /* `abschnitt` (Paket K: die Läden der Einkaufsliste) steht als eigene Überschrift über seinen Gruppen; ohne ihn bleibt alles wie bisher. */
+  const tag = druckDatum(datum, sprache), hg = mitAbschnitt ? 'h3' : 'h2'; let vorA = null;
   const rumpf = [`<h1>${esc(kopf)}</h1>`, tag ? `<p class="datum">${esc(tag)}</p>` : '',
-    ...[...gruppen].map(([g, li]) => `<section>\n${g ? `<h2>${esc(g)}</h2>\n` : ''}<ul>\n${li.join('\n')}\n</ul>\n</section>`),
+    ...[...gruppen.values()].map(({ a, g, li }) => { const kopfA = mitAbschnitt && a !== vorA ? `<h2 class="abschnitt">${esc(a)}</h2>\n` : ''; vorA = a;
+      return `${kopfA}<section>\n${g ? `<${hg}>${esc(g)}</${hg}>\n` : ''}<ul>\n${li.join('\n')}\n</ul>\n</section>`; }),
     gruppen.size ? '' : `<p>${esc(text(sprache, 'Die Liste ist leer.', 'The list is empty.'))}</p>`,
     fuss ? fussZeile(fuss, null, sprache) : ''].filter(Boolean).join('\n');
   return dokument(kopf, sprache, farbe, LISTEN_STIL, rumpf);
