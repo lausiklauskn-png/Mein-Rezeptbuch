@@ -2296,7 +2296,11 @@ oder Whisper. Das kann man dann laden, weil Windows ist sehr schlecht zurzeit.�
   Weg; ebenso „Erste Schritte → Aus dem Tresor holen“ (dort ist Wiederherstellen ausdrücklich gewollt). Der Ordner-Baustein lädt erst beim Einlesen, nie auf dem Startweg (kein Lighthouse-Lauf nötig; der Startweg ist unverändert).
 - Proben: `test/kern-bibliothek.test.js` (+1 „Je Buch 5 Kopien“; mit der alten Gruppierung rot) · `tests/smoke_neu_einlesen.mjs` (OPFS-Ordner, kein Buch offen
   bei 360 px, Handy-Browser, APK gestellt mit „Öffnen mit“; `BILDER=docs/bilder` legt Bilder ab) · Gegenprobe `tests/gegenprobe_einlesen.mjs`
-  (`NUR_ANKER=1`, `NUR_FALL=…`).
+  (`NUR_ANKER=1`, `NUR_FALL=…`). Gemessen 21.12.2026: `smoke_neu_einlesen` **37 grün · 0 ROT** (auf main 1 grün · 7 ROT, dann Absturz am fehlenden
+  Fenster) · Kern-Test mit alter Gruppierung rot · Gegenprobe **15 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**. ⚠ Der erste Lauf
+  meldete **14 · 1 durchgerutscht**: im Handy-Browser deckt `tresorMoeglich()` den inneren Riegel „Ordner gewählt“; gemessen wird er jetzt am
+  Computer-Browser, bevor ein Ordner gewählt ist. Nachbarn grün: bibliothek 62, tresorordner 40 (erst nach dem Ausnehmen von „Aus dem Tresor holen“;
+  vorher 2 ROT), datei 16, erste 20.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Sitzung hatte keinen Zugriff aufs Mixarium (dort nicht nachgezogen, steht im Briefkasten, Runde AL) ·
   im Browser nach einem Neustart fragt „In die Bibliothek übernehmen“ erst nach „Zugriff bestätigen“ · ein Buch aus einer Datei bekommt Einkaufsliste und
   Wochenplan nur, wenn die Datei welche trägt · die sechs übrigen Sprachen sind maschinell übersetzt.
