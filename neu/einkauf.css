@@ -1,0 +1,24 @@
+/* Mein Rezeptbuch · Einkaufsliste: Läden als eigene Listen (Paket K, Klaus 21.12.2026). Lädt mit neu/einkauf-ziehen.mjs, nicht beim Start
+   (app.css blockiert den ersten Anstrich; Lighthouse 21.12.2026: mit diesem Teil darin FCP 3,05 → 3,15 s). */
+.ek-laeden{display:flex;flex-direction:column;gap:14px;max-width:720px}
+.ek-laden{min-width:0;border-radius:18px;padding:2px 0 4px;transition:box-shadow .12s}
+.ek-laden-kopf{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:0 2px}
+.ek-laden-kopf h3{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:700;margin:0;min-width:0}
+.ek-laden-kopf h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ek-laden-kopf h3 .ic{width:18px;height:18px;flex:none}
+.ek-laden-kopf small{color:var(--mut);font-size:12px;margin-right:auto}
+.ek-laden-leer{border:2px dashed var(--line);border-radius:16px;padding:16px 12px;color:var(--mut);font-size:13px;text-align:center;margin-bottom:10px}
+.ek-eigen{margin-top:2px}
+.ek-laden.ek-ziel-in{box-shadow:0 0 0 3px var(--akz)}
+.ek-gruppe.ek-ziel-in{box-shadow:0 0 0 3px var(--akz)}
+.ek-zeile.ek-ziel-vor{box-shadow:inset 0 3px 0 0 var(--akz)}
+.ek-zeile.ek-ziel-nach{box-shadow:inset 0 -3px 0 0 var(--akz)}
+.ek-zeile.zieht{opacity:.35}
+.ek-zeile,.quelle-chip{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+@media (hover:hover){.ek-laden .ek-zeile,.quellen .quelle-chip{cursor:grab}}
+.ek-geist{background:var(--fl);border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.28);opacity:.96;display:flex;align-items:center;gap:10px}
+.ek-geist.quelle-chip{width:auto!important}
+@media (min-width:700px){
+ .ek-laeden{flex-direction:row;align-items:stretch;max-width:none;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+ .ek-laden{flex:1 0 290px;max-width:440px;scroll-snap-align:start}
+}

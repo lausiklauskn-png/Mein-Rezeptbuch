@@ -2321,3 +2321,45 @@ oder Whisper. Das kann man dann laden, weil Windows ist sehr schlecht zurzeit.�
   - Nachbarn grün: optik 61, bibliothek 62, smoke_neu 188, navi 59; `npm test` 589.
   - Gegenprobe `gegenprobe_einlesen` (jetzt 24 Fälle, 9 neu): **24 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**.
 - ⚠ **Benannte Grenze:** Eine vierstellige Zahl ragt über die eingeklappte Leiste hinaus. Am Gerät nicht gemessen.
+
+## 🛒 Einkaufsliste: Läden als eigene Listen, Ziehen über Läden und Gruppen, Mitscrollen (Klaus 21.12.2026, Paket K, PWA 0.38.0, Kern 0.52.0)
+
+Klaus: *„Fischgerichte … gerne im Fischladen kaufen … einzelne Zutaten per Drag and Drop herauslösen … in den neuen Laden einfügen … auch die
+Reihenfolge … containerübergreifend.“* Und der Fehler: beim Ziehen scrollte die Liste nicht mit, bei langer Liste ließ sich nichts nach oben setzen.
+- **Vorher** war ein Laden nur eine Reihenfolge der Warengruppen: jeder Laden zeigte dieselben Zutaten, sichtbar immer nur einer (Chips oben).
+  **Jetzt** gehört jede Zutat einem Laden (Vorgabe: der erste). Breit (≥ 700 px) stehen die Läden als Spalten nebeneinander (je ≥ 290 px, mehr →
+  waagrecht scrollen im Kasten, nie quetschen; Spalten gehen über die volle Höhe, damit man auch von weit unten seitlich in eine kurze Spalte zieht),
+  schmal untereinander. „＋ Laden“ legt eine Spalte an (Gruppenfolge des ersten Ladens), ✎ am Laden: umbenennen oder löschen (Rückfrage, seine
+  Zutaten gehen in den ersten Laden, „Rückgängig“).
+- **Kern** `modell/laeden.mjs` (für das Mixarium über `ladenMit({ gruppen })`): `aufteilen`, `zeileVerschieben`, `zeilenInLaden`, `ladenNeu`,
+  `ladenUmbenennen`, `ladenLoeschen`, `ladenVon`, `gruppeVon`; in `modell/einkauf.mjs` nur, was der Start braucht: `ladenListe`,
+  `zuordnungAufraeumen`. Daten neben der Liste der App:
+  `zuLaden { schluessel: Laden }`, `zuGruppe { schluessel: Gruppe }` (nur Abweichungen), `reihen { Laden: [schluessel] }`. Was nicht mehr auf der
+  Liste steht, verliert seine Zuordnung. Alte Daten (nur `laeden` + `laden`) bleiben gültig: alles im ersten Laden, jede Gruppenfolge bleibt.
+  Eine unbekannte Warengruppe fällt unter „sonstiges“ statt zu verschwinden. `druckListe` kennt `abschnitt` (Laden als Überschrift über den Gruppen).
+- **Laden bei Bedarf:** Liste, Ziehen, Mitscrollen, Laden-Fenster, Notieren und Druckzeilen stehen in `neu/einkauf-ziehen.mjs`, das CSS in
+  `neu/einkauf.css`, die Laden-Rechnung in `kern/modell/laeden.mjs` – alles lädt erst mit der Einkaufsliste (oder beim ersten Gruppen-Ziehen);
+  vorher steht nur die Überschrift da. Lighthouse (Handy, je 5 Läufe abwechselnd, Median, python http.server): alles in `app.mjs`/`app.css`/
+  `einkauf.mjs` → FCP 3,05 → 3,20 s; nur das Ziehen draußen → 3,06 → 3,15 s; auch die Liste draußen → 3,06 → 3,15 s (das CSS blockiert);
+  so wie jetzt **3,13 → 3,15 s, LCP 9,77 → 9,84 s** (Spannen 3,00–3,15 / 3,04–3,38 s und 9,69–9,92 / 9,72–9,87 s), gleichauf.
+- **Ziehen** (`ez` in `neu/einkauf-ziehen.mjs`): Maus sofort (ab 6 px), Finger nach 350 ms Langdruck (vorher rollt die Seite, ein kurzer Tipp hakt ab; der
+  Klick nach dem Loslassen wird verschluckt). Ziel: eine Zeile (Strich davor/dahinter), eine Gruppe (ans Ende; dort gilt für die Zutat die neue
+  Gruppe), ein Laden (Rahmen; ihre Gruppe, ans Ende). Ein Gericht oben (`quelle-chip`) auf einen Laden: alle seine Zutaten dorthin.
+- **Mitscrollen** (`randScroll`, ebenda): 64-px-Streifen am oberen/unteren Rand dessen, was scrollt (ein Kasten um das gezogene Stück, sonst die Seite;
+  unter einer klebenden Kopfleiste), je näher am Rand desto schneller (24 px je Bild, darüber hinaus bis doppelt), waagrecht ebenso. Gilt auch für das
+  Gruppen-Ziehen `gz` (Warengruppen, Kategorien, Ordner); die gezogene Gruppe bleibt dabei unter dem Zeiger.
+- **Notieren je Laden:** jede Spalte hat ihr Feld „Noch etwas …“ mit Mikrofon; der Posten landet in genau diesem Laden und ist ziehbar wie alle.
+- Druck nach Läden gegliedert (mit nur einem Laden wie bisher). Sicherung/Tresor tragen `zuLaden`, `zuGruppe`, `reihen` (Teil von `einkauf`), der QR-Code nicht.
+- Proben: `test/kern-einkauf-laeden.test.js` (10) · `tests/smoke_neu_einkauf_laeden.mjs` **45 grün · 0 ROT** (A 1280 px Maus, B Mitscrollen im kurzen
+  Fenster, C 360 px Finger über CDP; `NUR=A,B,C`), auf main **2 grün · 7 ROT** (u. a. „am oberen Rand scrollt die Liste mit — 3720 → 3720“) · Gegenprobe
+  `tests/gegenprobe_einkauf_laeden.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`) **24 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker** (Rückgabewert direkt gelesen). `smoke_neu` Abschnitt 10 benannt nachgezogen („neuer Laden …
+  ist gewählt“ → „steht als eigene Liste da“). `npm test` **599 · 0**. Nachbarn grün: smoke_neu 188 (ein Lauf 187 · 1 ROT „Vorschaubilder“ – auf main genauso, wackelt), navi 59, zusatz 107, bibliothek 62, event 49, plan_aufraeumen 14, menue 27, optik 61. Wie auf main: `smoke_neu_ziehen` 3 ROT, `smoke_neu_kosten` ohne `WFPDF_KLON` Abbruch.
+- ⚠ Eigene Fehler unterwegs, alle von der Probe gefunden: der Randstreifen lag am Handy unter der (dann ausgeblendeten) Kopfleiste und der Finger
+  stand außerhalb; im Mixarium scrollt ein innerer Kasten unter der Kopfleiste, und ein Zeiger über ihr wurde zuerst als „nicht über dem Kasten“
+  übergangen; eine kurze Spalte endete oben (`align-items:flex-start`), man konnte von weit unten nicht seitlich hineinziehen; ein Klick direkt nach dem Ziehen wurde bis 400 ms verschluckt.
+  Der erste volle Gegenprobe-Lauf meldete 21 gefangen · 2 durchgerutscht: die Lage der gezogenen Gruppe beim Mitscrollen (der Wächter misst sie jetzt)
+  und die Fingerbewegung vor dem Langdruck (unten als Grenze benannt).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen (Tab S6, Handy) · „eine Bewegung vor dem Langdruck bricht ab“ hat keinen Gegenprobe-Fall
+  (Chromium beendet den Zug beim Rollen selbst mit `pointercancel`) · die Kopfleisten-Kante im Randstreifen (`obenVerdeckt`) ist ungegenprobt ·
+  mit dem Finger kein Mitscrollen waagrecht gemessen · Zuordnung und Reihenfolge gelten je Schlüssel der Zutat (gleicher Name = gleiche Zeile) ·
+  eine Zutat, die von der Liste fällt und wiederkommt, steht wieder im ersten Laden.

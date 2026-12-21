@@ -16,7 +16,7 @@ import { schriftSetzen, schriftRegler, schriftWert } from '../kern/oberflaeche/s
 import { bildAusDatei, platzSparen, datenGroesse, aufloesung, ausschnittRechteck } from '../kern/oberflaeche/bild.mjs';
 import { zutatenFuerSchritt, zeitImSchritt } from '../kern/modell/kochen.mjs';
 import { GERAETE, erkenne, geraetSvg } from '../kern/oberflaeche/geraete.mjs';
-import { einkaufsliste, gruppenFolge, gruppeVerschieben, WARENGRUPPEN } from '../kern/modell/einkauf.mjs';
+import { einkaufsliste, gruppeVerschieben, zuordnungAufraeumen, ladenListe } from '../kern/modell/einkauf.mjs';
 import { rezeptAusText, zutatAusZeile, zutatZeile } from '../kern/import/text.mjs';
 import { diktat, diktatAus, diktatMoeglich, diktatLaeuft } from '../kern/oberflaeche/diktat.mjs';
 import { kiBild, gratisBild, KOSTEN } from '../kern/ki/bild.mjs';
@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.37.0';
+const FASSUNG = '0.38.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -80,8 +80,8 @@ let ausgabe = null, lager = null;
 let Z = leererZustand();                     // Rezepte, Wochenplan, Ordner, Kategorien
 let E = { sprache: null, farbe: 'braun', leiste: { seite: 'r', pos: 64 }, zuletzt: null, ton: 'geraet', schrift: 100, railZu: false, sinn: false };   // Einstellungen dieses Geräts
 const s = { ansicht: 'start', uid: null, frage: '', kat: 'alle', portion: {}, werkzeug: false, leisteAuf: false, form: null, nurDies: false, planTag: new Date(), bilder: { gross: false, filter: 'alle', wahl: new Set() }, bildZiel: null, rleiste: false, scan: null, web: null, scanMehr: false, werkAuf: new Set(), original: null, baum: { q: '', auf: new Set(), wahl: null, teilAuf: new Set() } };
-const LEER_EINKAUF = () => ({ posten: [], haken: {}, eigene: [], laeden: { Supermarkt: [] }, laden: 'Supermarkt' });
-function ergaenze() { Z.einkauf = { ...LEER_EINKAUF(), ...(Z.einkauf || {}) }; if (!Z.einkauf.laeden[Z.einkauf.laden]) Z.einkauf.laden = Object.keys(Z.einkauf.laeden)[0] || 'Supermarkt'; if (!Z.einkauf.laeden[Z.einkauf.laden]) Z.einkauf.laeden[Z.einkauf.laden] = []; if (!Z.plan) Z.plan = ausAltemMenu(Z.menu, Z.rezepte); if (!Z.planPortionen || typeof Z.planPortionen !== 'object') Z.planPortionen = {}; return verwaisteWeg(); }
+const LEER_EINKAUF = () => ({ posten: [], haken: {}, eigene: [], laeden: { Supermarkt: [] }, laden: 'Supermarkt', zuLaden: {}, zuGruppe: {}, reihen: {} });
+function ergaenze() { Z.einkauf = { ...LEER_EINKAUF(), ...(Z.einkauf || {}) }; if (!Z.einkauf.laeden[Z.einkauf.laden]) Z.einkauf.laden = Object.keys(Z.einkauf.laeden)[0] || 'Supermarkt'; if (!Z.einkauf.laeden[Z.einkauf.laden]) Z.einkauf.laeden[Z.einkauf.laden] = []; if (!Z.plan) Z.plan = ausAltemMenu(Z.menu, Z.rezepte); if (!Z.planPortionen || typeof Z.planPortionen !== 'object') Z.planPortionen = {}; const v = verwaisteWeg(), e0 = Z.einkauf; ekAufraeumen(); return v || e0 !== Z.einkauf; }
 /* Klaus 08.12.2026: ein gelöschtes Rezept bleibt nicht als unsichtbare Kennung in Wochenplan, Portionen und Einkaufsliste liegen. */
 const standVorher = () => ({ r: Z.rezepte, p: Z.plan, pp: Z.planPortionen, e: Z.einkauf });
 const standZurueck = (v) => { Z.rezepte = v.r; Z.plan = v.p; Z.planPortionen = v.pp; Z.einkauf = v.e; };
@@ -776,31 +776,21 @@ const rezeptZahl = () => Z.rezepte.filter(istInhalt).length;
 const ordnerZahl = () => (Z.ordner || []).length;
 const zahlPille = (n) => (n ? ` <span class="zahl">${n}</span>` : '');
 const mitZahl = (knopf, n) => (n ? knopf.replace(/<\/button>$/, `<span class="zahl">${n}</span></button>`) : knopf);
-/* Die offenen Posten der Einkaufsliste in der Reihenfolge des gewählten Ladens, für den Druck: [{ text, menge, gruppe }]. */
-function einkaufDruckZeilen() {
-  const E_ = Z.einkauf, liste = einkaufsliste(ekPosten()), aus = [];
-  for (const gid of gruppenFolge(E_.laeden[E_.laden])) { const g = jeSprache(WARENGRUPPEN.find((x) => x.id === gid));
-    for (const x of liste.filter((y) => y.gruppe === gid && !E_.haken[y.schluessel])) aus.push({ text: x.name, menge: x.menge, gruppe: g });
-    if (gid === 'sonstiges') for (const x of E_.eigene.filter((y) => !E_.haken['eig:' + y.id])) aus.push({ text: x.text, menge: '', gruppe: g }); }
-  return aus;
-}
+/* Läden als eigene Listen (Klaus 21.12.2026, Paket K): jede Zutat gehört einem Laden (Vorgabe: der erste), kann in eine andere
+   Warengruppe und an eine eigene Stelle gezogen werden. Die Zuordnung führt der Kern (modell/einkauf: aufteilen, zeileVerschieben …);
+   eine Zeile nennt er nur bei ihrem Schlüssel – selbst notierte Posten heißen „eig:<id>“ wie beim Abhaken. */
+const ekZeilen = () => [...einkaufsliste(ekPosten()), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
+function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einkauf, new Set(ekZeilen().map((x) => x.schluessel))); }
+/* Die Einkaufsliste selbst (Läden als Spalten), Ziehen, Mitscrollen und das Laden-Fenster laden erst mit der Einkaufsliste (oder beim ersten
+   Gruppen-Ziehen): neu/einkauf-ziehen.mjs.
+   Auf dem Startweg liegt davon nichts (Lighthouse 21.12.2026: mit allem in app.mjs FCP 3,05 → 3,20 s, mit dem Ziehen allein draußen noch 3,15 s). */
+const EKZ = { m: null, laedt: null };
+const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, druckKnopf: (a) => ZU.druckKnopf(a) })))));
 function einkaufHtml() {
-  const E_ = Z.einkauf, posten = ekPosten(), liste = einkaufsliste(posten), folge = gruppenFolge(E_.laeden[E_.laden]);
-  let h = `<div class="ueber"><h2 style="font-size:19px">${L('Einkaufsliste', 'Shopping list')}</h2><small>${fuelle(L('{0} offen', '{0} open'), ekOffen())}</small>${posten.length || E_.eigene.length ? ZU.druckKnopf('ek-drucken') : ''}</div>`;
-  if (!posten.length && !E_.eigene.length) return h + `<div class="leer"><div class="reihe"><button class="knopf" data-a="geh" data-zu="start">${ic('buch')}${L('Zu den Rezepten', 'To the recipes')}</button><button class="knopf" data-a="geh" data-zu="plan">${ic('plan')}${L('Zum Wochenplan', 'To the week plan')}</button></div></div>` + ekEigenForm();
-  h += `<div class="quellen">${posten.map((p) => `<span class="quelle-chip">${p.rezept.img ? `<img src="${esc(p.rezept.img)}" alt="">` : ''}${esc(p.rezept.name)} · ${p.portionen}<button data-a="ek-rezept-weg" data-uid="${esc(p.rezept.uid)}" aria-label="${esc(fuelle(L('{0} von der Liste nehmen', 'Take {0} off the list'), p.rezept.name))}">${ic('x')}</button></span>`).join('')}</div>
-   <div class="laeden">${Object.keys(E_.laeden).map((l) => `<button class="chip" data-a="ek-laden" data-l="${esc(l)}" aria-pressed="${l === E_.laden}">${ic('markt')}${esc(ladenName(l))}</button>`).join('')}<button class="chip" data-a="ek-laden-neu">${ic('plus')}${L('Laden', 'Shop')}</button>${frag(L('Jeder Laden merkt sich seine eigene Reihenfolge der Gruppen. Eine Gruppe an der Überschrift lange drücken oder mit der Maus festhalten und an ihre Stelle ziehen.', 'Each shop keeps its own order of groups. Long-press a group at its heading, or hold it with the mouse, and drag it into place.'))}</div><div id="ek-liste">`;
-  for (const gid of folge) {
-    const g = WARENGRUPPEN.find((x) => x.id === gid), zeilen = liste.filter((x) => x.gruppe === gid);
-    const eig = gid === 'sonstiges' ? E_.eigene : [];
-    if (!zeilen.length && !eig.length) continue;
-    h += `<div class="ek-gruppe" data-g="${gid}"><h3 title="${L('Zum Verschieben lange drücken oder ziehen', 'Long-press or drag to move')}">${ic('griff')}${esc(jeSprache(g))}</h3>`
-      + zeilen.map((x) => `<button class="ek-zeile ${E_.haken[x.schluessel] ? 'ok' : ''}" data-a="ek-haken" data-k="${esc(x.schluessel)}" aria-pressed="${!!E_.haken[x.schluessel]}"><span class="ek-box">${E_.haken[x.schluessel] ? ic('haken') : ''}</span><span class="was">${esc(x.name)}<small>${esc(x.aus.join(', '))}</small></span><b>${esc(x.menge)}</b></button>`).join('')
-      + eig.map((x) => `<button class="ek-zeile ${E_.haken['eig:' + x.id] ? 'ok' : ''}" data-a="ek-haken" data-k="eig:${esc(x.id)}" aria-pressed="${!!E_.haken['eig:' + x.id]}"><span class="ek-box">${E_.haken['eig:' + x.id] ? ic('haken') : ''}</span><span class="was">${esc(x.text)}<small>${L('selbst notiert', 'added by hand')}</small></span></button>`).join('') + `</div>`;
-  }
-  return h + `</div>` + ekEigenForm() + `<div class="reihe" style="margin-top:12px"><button class="knopf" data-a="ek-abgehakt-weg">${L('Abgehaktes entfernen', 'Remove ticked items')}</button><button class="knopf rot" data-a="ek-leeren">${L('Liste leeren', 'Clear list')}</button></div>`;
+  if (EKZ.m) return EKZ.m.html();
+  ekZiehen().then(() => { if (s.ansicht === 'einkauf') zeichne(); });
+  return `<div class="ueber"><h2 style="font-size:19px">${L('Einkaufsliste', 'Shopping list')}</h2></div>`;
 }
-const ekEigenForm = () => `<form class="suche" data-form="ek-eigen" style="margin-top:12px;max-width:720px">${ic('plus')}<input name="t" id="ek-feld" placeholder="${L('Noch etwas, z. B. Küchenrolle', 'Something else, e.g. kitchen roll')}" aria-label="${L('Eigenen Posten notieren', 'Add an item of your own')}" autocomplete="off" enterkeyhint="done">${mik('#ek-feld')}</form>`;
 /* Der erste Laden heißt im Speicher „Supermarkt“ (Kennung der Reihenfolge); gezeigt wird er in der Sprache der Oberfläche. Eigene Läden bleiben, wie sie heißen. */
 const ladenName = (l) => (l === 'Supermarkt' ? L('Supermarkt', 'Supermarket') : l);
 
@@ -2025,12 +2015,14 @@ const A = {
     Z.einkauf = { ...Z.einkauf, posten: da ? Z.einkauf.posten.map((p) => (p.uid === r.uid ? { ...p, portionen: n } : p)) : [...Z.einkauf.posten, { uid: r.uid, portionen: n }] }; sichern(); kopfZeichnen(); leisteZeichnen();
     melde(da ? L('Steht schon auf der Liste, Portionen angepasst', 'Already on the list, servings adjusted') : fuelle(L('„{0}“ steht auf der Einkaufsliste', '“{0}” is on the shopping list'), r.name), L('Zur Liste', 'To the list'), () => geh('einkauf')); },
   'ek-haken': (e) => { const k = e.dataset.k, h = { ...Z.einkauf.haken }; if (h[k]) delete h[k]; else h[k] = true; Z.einkauf = { ...Z.einkauf, haken: h }; sichern(); zeichne(); },
-  'ek-rezept-weg': (e) => { Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => p.uid !== e.dataset.uid) }; sichern(); zeichne(); },
+  'ek-rezept-weg': (e) => { Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => p.uid !== e.dataset.uid) }; ekAufraeumen(); sichern(); zeichne(); },
+  /* Laden umbenennen oder löschen (Paket K): das Fenster steht im Baustein einkauf-ziehen.mjs, der mit der Einkaufsliste lädt */
+  'ek-laden-menue': (e) => { ekZiehen().then((m) => m.menue(e)); },
   'ek-laden': (e) => { Z.einkauf = { ...Z.einkauf, laden: e.dataset.l }; sichern(); zeichne(); },
   'ek-laden-neu': () => fenster(`<h2>${L('Neuer Laden', 'New shop')}</h2><form class="felder" data-form="laden"><label>${L('Name', 'Name')}<input class="feld" name="n" placeholder="${L('z. B. Wochenmarkt', 'e.g. weekly market')}" required autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Anlegen', 'Create')}</button><button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`),
   'ek-abgehakt-weg': () => { const vorher = Z.einkauf, l = einkaufsliste(ekPosten()); const offenJe = (uid) => l.some((x) => !Z.einkauf.haken[x.schluessel] && x.aus.includes(rezept(uid)?.name));
-    Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => offenJe(p.uid)), eigene: Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]) }; sichern(); zeichne(); melde(L('Erledigtes entfernt', 'Done items removed'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
-  'ek-leeren': () => { const vorher = Z.einkauf; Z.einkauf = { ...Z.einkauf, posten: [], haken: {}, eigene: [] }; sichern(); zeichne(); melde(L('Liste geleert', 'List cleared'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
+    Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => offenJe(p.uid)), eigene: Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]) }; ekAufraeumen(); sichern(); zeichne(); melde(L('Erledigtes entfernt', 'Done items removed'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
+  'ek-leeren': () => { const vorher = Z.einkauf; Z.einkauf = { ...Z.einkauf, posten: [], haken: {}, eigene: [] }; ekAufraeumen(); sichern(); zeichne(); melde(L('Liste geleert', 'List cleared'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
   planen: () => planWahlFenster(null, s.uid),
   kosten: () => { const uid = s.uid; kostenUi().then((k) => k.oeffnen(uid)).catch((f) => melde(fehlerText(f, L('Der Rechner lädt gerade nicht.', 'The calculator does not load right now.')))); },
   'plan-waehlen': (e) => planWahlFenster(e.dataset.tag),
@@ -2209,7 +2201,7 @@ const A = {
 /* Zusätze (neu/zusatz.mjs): KI-Richter der Suche, KI-Bilder für alle, Prüfung des Bildauftrags, alte Tresor-Stände, Wochenplan-Vorschlag, Buch, Handbuch. */
 const ZU = zusatz({ L, spr, dateiGeben, dateiTeilenGeben, esc, ic, A, s, SK, W, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, sichern, zeichne, rezept, istInhalt, schluesselFenster, bildAusDatei, tresorAuto, sinnTreffer,
   zeichneStart: () => { if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest(); }, katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept,
-  tr: () => tr, ausgabe: () => ausgabe, planTage: () => woche(s.planTag).tage, einkaufZeilen: einkaufDruckZeilen });
+  tr: () => tr, ausgabe: () => ausgabe, planTage: () => woche(s.planTag).tage, einkaufZeilen: () => ekZiehen().then((m) => m.druckZeilen()) });
 /* Drehende Punkte mit laufender Zeit an einem Feld, solange ein Modell lädt, erkennt oder sucht (Klaus 01.12.2026, wie Mein Mixarium:
    „damit jeder sieht, das Modell arbeitet“). anker: Feld eines Mikrofons ('#suchfeld') oder ein Selektor. Ohne Neuzeichnen: der Takt
    hängt die Anzeige nach einem zeichne() von selbst wieder an. */
@@ -2280,7 +2272,6 @@ document.addEventListener('submit', (ev) => { ev.preventDefault(); const f = ev.
     (k ? S.setz(a, k) : S.weg(a)).then(() => { SK[a] = k; fensterZu(); zeichne(); melde(!k ? L('Schlüssel gelöscht', 'Key deleted') : formPasst(a, k) ? L('Schlüssel gespeichert', 'Key saved') : L('Gespeichert. Der Schlüssel sieht ungewohnt aus, bitte prüfen.', 'Saved. The key looks unusual, please check it.')); if (k && danach === 'scan') neuFenster('scan'); else if (k && danach === 'web') neuFenster('web'); else if (k && danach === 'rmenue') rezeptMenue(); else if (k && danach === 'alle-ueb') alleUebFenster(); else if (k && A[danach]) A[danach]({ dataset: {} }); else if (k && danach.startsWith('gratis:')) A['gratis-bild']({ dataset: { uid: danach.slice(7) } }); else if (k && danach) A['ki-bild']({ dataset: { uid: danach } }); }).catch(() => melde(L('Der Schlüssel ließ sich nicht speichern.', 'The key could not be saved.'))); }
   else if (f === 'tresor') { const n = String(new FormData(ev.target).get('name') || '').trim(); tr.ablegen(schreibe(Z), 'benannt', n).then(() => { tresorFenster(); melde(L('Stand im Tresor gesichert', 'State saved in the vault')); }).catch(() => melde(L('Der Tresor ließ sich nicht beschreiben.', 'The vault could not be written.'))); }
   else if (f === 'plan-port') { const n = +new FormData(ev.target).get('n'); const r = rezept(ev.target.dataset.uid); if (!r || !(n > 0)) return; Z.planPortionen = portionenSetzen(Z.planPortionen, ev.target.dataset.tag, r.uid, n === r.servings ? 0 : n); sichern(); fensterZu(); zeichne(); }
-  else if (f === 'ek-eigen') { const t = String(new FormData(ev.target).get('t') || '').trim(); if (!t) return; Z.einkauf = { ...Z.einkauf, eigene: [...Z.einkauf.eigene, { id: Date.now().toString(36), text: t }] }; sichern(); zeichne(); document.querySelector('[data-form="ek-eigen"] input')?.focus(); }
   else if (f === 'baum-suche') { $('baumfeld')?.blur(); }
   else if (f === 'baum-ordner-neu') { const n = String(new FormData(ev.target).get('n') || '').trim(); if (!n) return; const a = ordNeu(n); s.baum.auf.add(bzKey('ord', a.id)); (s.baum.teilAuf || (s.baum.teilAuf = new Set())).add('ord');   /* sein Ast ist offen */ sichern(); fensterZu(); zeichne(); melde(a.neu ? fuelle(L('Event-Ordner „{0}“ angelegt – zieh Rezepte hinein', 'Event folder “{0}” created – drag recipes into it'), n) : fuelle(L('Den Event-Ordner „{0}“ gibt es schon', 'The event folder “{0}” already exists'), n)); }
   else if (f === 'ordner-neu-zu') { const n = String(new FormData(ev.target).get('n') || '').trim(), uid = ev.target.dataset.uid; if (!n || !uid) return; const a = ordNeu(n); A['ordner-setzen']({ dataset: { uid, oid: a.id } }); }
@@ -2289,21 +2280,26 @@ document.addEventListener('submit', (ev) => { ev.preventDefault(); const f = ev.
   else if (f === 'kat-umbenennen') { const n = String(new FormData(ev.target).get('n') || '').trim(), id = ev.target.dataset.kid; if (!n) return; katNameSetzen(id, n); sichern(); fensterZu(); zeichne(); melde(L('Kategorie umbenannt', 'Category renamed')); }
   else if (f === 'kat-alle-neu') { const n = String(new FormData(ev.target).get('n') || '').trim(), id = ev.target.dataset.kid; if (!n) return; const a = katAnlegen(Z.kategorien, n); Z.kategorien = a.kat; A['kat-alle-ziel']({ dataset: { kid: id, ziel: a.id } }); }
   else if (f === 'kat-neu-zu') { const n = String(new FormData(ev.target).get('n') || '').trim(), uid = document.querySelector('[data-a="kat-setzen"]')?.dataset.uid; if (!n || !uid) return; const a = katAnlegen(Z.kategorien, n); Z.kategorien = a.kat; A['kat-setzen']({ dataset: { uid, ziel: a.id } }); }
-  else if (f === 'laden') { const n = String(new FormData(ev.target).get('n') || '').trim(); if (!n) return; Z.einkauf = { ...Z.einkauf, laeden: { ...Z.einkauf.laeden, [n]: Z.einkauf.laeden[n] || [...(Z.einkauf.laeden[Z.einkauf.laden] || [])] }, laden: n }; sichern(); fensterZu(); zeichne(); }
+
 });
-/* Warengruppe verschieben: lange drücken (350 ms) oder mit der Maus ziehen; die Reihenfolge gilt für den gewählten Laden */
+const scrollStand = () => { const sc = document.scrollingElement || document.documentElement; return sc.scrollTop; };
+/* Warengruppe verschieben: lange drücken (350 ms) oder mit der Maus ziehen; die Reihenfolge gilt für den Laden, in dem die Gruppe steht */
 let gz = null;
-const gzAn = () => { if (!gz || gz.weit) return; gz.weit = true; gz.gr.classList.add('zieht'); };
-document.addEventListener('pointerdown', (ev) => { const h = ev.target.closest?.('.ek-gruppe h3, .kat-zeile .griff'); if (!h) return; const gr = h.closest('.ek-gruppe, .kat-zeile'); gz = { gr, art: gr.classList.contains('ord-zeile') ? 'ord' : gr.classList.contains('kat-zeile') ? 'kat' : 'ek', y: ev.clientY, weit: false, ziel: null, uhr: setTimeout(gzAn, 350) }; try { h.setPointerCapture(ev.pointerId); } catch { /* ohne */ } });
-document.addEventListener('pointermove', (ev) => { if (!gz) return; if (!gz.weit && Math.abs(ev.clientY - gz.y) < 8) return; gzAn(); gz.gr.style.transform = `translateY(${ev.clientY - gz.y}px)`;
-  const andere = [...document.querySelectorAll(gz.art === 'ek' ? '.ek-gruppe' : '.kat-zeile')].filter((g) => g !== gz.gr); andere.forEach((g) => g.classList.remove('ziel-vor', 'ziel-nach')); let ziel = null, vor = true;
-  for (const g of andere) { const r = g.getBoundingClientRect(); ziel = g; if (ev.clientY < r.top + r.height / 2) { vor = true; break; } vor = false; }
-  if (ziel) { ziel.classList.add(vor ? 'ziel-vor' : 'ziel-nach'); gz.ziel = { id: ziel.dataset.g || ziel.dataset.kid || ziel.dataset.oid, vor, nach: ziel.nextElementSibling === gz.gr ? ziel.nextElementSibling?.nextElementSibling : ziel.nextElementSibling }; } });
-const gzLos = () => { if (!gz) return; const g = gz; gz = null; clearTimeout(g.uhr); if (!g.weit) return;
+const gzAn = () => { if (!gz || gz.weit) return; gz.weit = true; gz.gr.classList.add('zieht'); const lauf = () => { if (!gz?.weit) return; if (EKZ.m?.randScroll(gz.x, gz.cy, gz.gr)) gzZiel(); gz.raf = requestAnimationFrame(lauf); }; gz.raf = requestAnimationFrame(lauf); };
+const gzRahmenTop = () => { let t = 0; for (let e = gz.gr.parentElement; e && e !== document.body; e = e.parentElement) t += e.scrollTop || 0; return t + scrollStand(); };
+function gzZiel() {
+  gz.gr.style.transform = `translateY(${gz.cy - gz.y + gzRahmenTop() - gz.s0}px)`;
+  const andere = [...(gz.art === 'ek' ? gz.gr.closest('.ek-laden').querySelectorAll('.ek-gruppe') : document.querySelectorAll('.kat-zeile'))].filter((g) => g !== gz.gr); andere.forEach((g) => g.classList.remove('ziel-vor', 'ziel-nach')); let ziel = null, vor = true;
+  for (const g of andere) { const r = g.getBoundingClientRect(); ziel = g; if (gz.cy < r.top + r.height / 2) { vor = true; break; } vor = false; }
+  if (ziel) { ziel.classList.add(vor ? 'ziel-vor' : 'ziel-nach'); gz.ziel = { id: ziel.dataset.g || ziel.dataset.kid || ziel.dataset.oid, vor, nach: ziel.nextElementSibling === gz.gr ? ziel.nextElementSibling?.nextElementSibling : ziel.nextElementSibling }; }
+}
+document.addEventListener('pointerdown', (ev) => { const h = ev.target.closest?.('.ek-gruppe h3, .kat-zeile .griff'); if (!h) return; ekZiehen(); const gr = h.closest('.ek-gruppe, .kat-zeile'); gz = { gr, art: gr.classList.contains('ord-zeile') ? 'ord' : gr.classList.contains('kat-zeile') ? 'kat' : 'ek', y: ev.clientY, cy: ev.clientY, x: ev.clientX, weit: false, ziel: null, uhr: setTimeout(gzAn, 350) }; gz.s0 = gzRahmenTop(); try { h.setPointerCapture(ev.pointerId); } catch { /* ohne */ } });
+document.addEventListener('pointermove', (ev) => { if (!gz) return; gz.cy = ev.clientY; gz.x = ev.clientX; if (!gz.weit && Math.abs(ev.clientY - gz.y) < 8) return; gzAn(); gzZiel(); });
+const gzLos = () => { if (!gz) return; const g = gz; gz = null; clearTimeout(g.uhr); cancelAnimationFrame(g.raf); if (!g.weit) return;
   if (g.ziel) { const vorId = g.ziel.vor ? g.ziel.id : (g.ziel.nach?.dataset.g || g.ziel.nach?.dataset.kid || g.ziel.nach?.dataset.oid || null);
     if (g.art === 'ord') Z.ordner = ordUmsortieren(Z.ordner, g.gr.dataset.oid, vorId);
     else if (g.art === 'kat') Z.kategorien = katUmsortieren(Z.rezepte, Z.kategorien, g.gr.dataset.kid, vorId);
-    else Z.einkauf = { ...Z.einkauf, laeden: { ...Z.einkauf.laeden, [Z.einkauf.laden]: gruppeVerschieben(Z.einkauf.laeden[Z.einkauf.laden], g.gr.dataset.g, vorId) } };
+    else { const l = g.gr.closest('.ek-laden')?.dataset.l || ladenListe(Z.einkauf)[0]; Z.einkauf = { ...Z.einkauf, laeden: { ...Z.einkauf.laeden, [l]: gruppeVerschieben(Z.einkauf.laeden[l], g.gr.dataset.g, vorId) } }; }
     sichern(); }
   zeichne(); };
 document.addEventListener('pointerup', gzLos); document.addEventListener('pointercancel', gzLos);

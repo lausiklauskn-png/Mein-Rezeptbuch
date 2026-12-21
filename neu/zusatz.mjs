@@ -193,7 +193,7 @@ export function zusatz(app) {
   /* ── Einkaufsliste und Wochenplan drucken (kern/ausgabe/druck.mjs, druckListe): ein kleiner Knopf, kein neues Fenster. ── */
   const druckKnopf = (a) => `<button class="chip nur-symbol" data-a="${a}" aria-label="${esc(L('Drucken', 'Print'))}" title="${esc(L('Drucken', 'Print'))}">${ic('drucken')}</button>`;
   const liste = (titel, zeilen) => drucke(druckListe(titel, zeilen, { sprache: spr(), fuss: app.ausgabe().titel }), { sprache: spr() }).catch((f) => melde(f.message));
-  A['ek-drucken'] = () => { const z = app.einkaufZeilen(); if (!z.length) { melde(L('Auf der Liste steht nichts Offenes', 'Nothing open on the list')); return; } liste(L('Einkaufsliste', 'Shopping list'), z); };
+  A['ek-drucken'] = async () => { const z = await app.einkaufZeilen(); if (!z.length) { melde(L('Auf der Liste steht nichts Offenes', 'Nothing open on the list')); return; } liste(L('Einkaufsliste', 'Shopping list'), z); };
   A['plan-drucken'] = () => {
     const plan = app.Z().plan || {}, z = [];
     for (const t of app.planTage()) { const g = t.toLocaleDateString(gebiet(spr()), { weekday: 'long', day: 'numeric', month: 'long' }); for (const uid of plan[tagIso(t)] || []) { const x = app.rezept(uid); if (x) z.push({ text: x.name, gruppe: g }); } }

@@ -75,3 +75,15 @@ export function einkaufMit({ gruppen = WARENGRUPPEN, einheiten = {} } = {}) {
     zahlAus, stamm,
   };
 }
+
+/* Läden der Einkaufsliste (Paket K): was die App beim Start braucht, steht hier; alles Übrige in ./laeden.mjs, das erst mit der Liste lädt. */
+const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+export function ladenListe(lae) { const l = Object.keys(obj(lae?.laeden)); return l.length ? l : ['Supermarkt']; }
+/** Was nicht mehr auf der Liste steht, verliert seine Zuordnung (Klaus: „solange die Zutat auf der Liste steht“). Nichts zu tun → dasselbe Objekt. */
+export function zuordnungAufraeumen(lae, schluesselDa) {
+  const da = schluesselDa instanceof Set ? schluesselDa : new Set(schluesselDa); let anders = false;
+  const nur = (o) => Object.fromEntries(Object.entries(obj(o)).filter(([k]) => { const b = da.has(k); if (!b) anders = true; return b; }));
+  const zuLaden = nur(lae?.zuLaden), zuGruppe = nur(lae?.zuGruppe), reihen = {};
+  for (const [n, r] of Object.entries(obj(lae?.reihen))) { const f = Array.isArray(r) ? r.filter((k) => da.has(k)) : []; if (!Array.isArray(r) || f.length !== r.length) anders = true; reihen[n] = f; }
+  return anders ? { ...lae, zuLaden, zuGruppe, reihen } : lae;
+}

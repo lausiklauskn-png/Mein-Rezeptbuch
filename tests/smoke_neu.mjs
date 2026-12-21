@@ -130,8 +130,9 @@ try {
   await p.mouse.move(hb.x + 40, hb.y + 8); await p.mouse.down(); await p.waitForTimeout(400); await p.mouse.move(hb.x + 40, zb.y + 4, { steps: 8 }); await p.mouse.up();
   const nachG = await gruppen(); ok(nachG[0] === zweite && nachG[1] === 'gemuese' && nachG.length === vorG.length, 'Gruppe ziehen: die zweite Gruppe steht jetzt oben', nachG.join(','));
   await p.click('[data-a=ek-laden-neu]'); await p.fill('[data-form=laden] input', 'Wochenmarkt'); await p.click('[data-form=laden] button[type=submit]');
-  ok((await gruppen())[0] === zweite && await p.locator('.laeden [aria-pressed=true]').innerText() === 'Wochenmarkt', 'neuer Laden übernimmt die Reihenfolge und ist gewählt');
-  await p.locator('.laeden .chip', { hasText: 'Supermarkt' }).click(); await p.fill('[data-form=ek-eigen] input', 'Küchenrolle'); await p.keyboard.press('Enter');
+  /* Paket K (21.12.2026): ein neuer Laden ist eine eigene Liste daneben, nicht mehr eine Wahl oben – benannt ersetzt („… und ist gewählt“) */
+  ok((await gruppen())[0] === zweite && await p.locator('.ek-laden[data-l="Wochenmarkt"]').count() === 1, 'neuer Laden steht als eigene Liste da, die Reihenfolge im Supermarkt bleibt');
+  await p.fill('.ek-laden[data-l="Supermarkt"] [data-form=ek-eigen] input', 'Küchenrolle'); await p.keyboard.press('Enter');
   ok(await p.locator('.ek-zeile', { hasText: 'Küchenrolle' }).count() === 1, 'eigener Posten steht auf der Liste');
   await p.waitForTimeout(350); await p.reload(); await p.waitForSelector('.gruss'); await p.click('#leiste .fl-griff'); await p.click('#leiste [data-zu=einkauf]'); await p.waitForSelector('.ek-gruppe');
   ok((await gruppen())[0] === zweite && await p.locator('.ek-zeile.ok').count() === 1 && await p.locator('.ek-zeile', { hasText: 'Küchenrolle' }).count() === 1, 'nach Neuladen: Reihenfolge, Haken und eigener Posten sind da');
