@@ -24,8 +24,16 @@ const FAELLE = [
   { name: 'Öffnen mit am Fenster vorbei', datei: A, alt: "try { dateiFrage(lies(text), '', e.name || ''); }", neu: 'try { dateiFrageAlt(lies(text)); }', probe: 'browser', rot: 'APK: „Öffnen mit“' },
   { name: 'Dateiwahl ohne Dateinamen', datei: A, alt: "() => d.text())), '', d.name); }", neu: "() => d.text()))); }", probe: 'browser', rot: 'Titel: Buchname aus dem Dateinamen' },
   { name: 'Neustart vergisst das Buch', datei: A, alt: 'E = { ...E, ...(da.einstellungen || {}) };', neu: 'E = { ...E, ...(da.einstellungen || {}), buch: null };', probe: 'browser', rot: 'Neustart: „Torten“ ist wieder offen' },
-];
-const PROBE = { browser: ['node', ['tests/smoke_neu_einlesen.mjs']], node: ['node', ['--test', 'test/kern-bibliothek.test.js']] };
+  { name: 'Navi zeigt „.json“', datei: 'neu/bibliothek.mjs', alt: 'title="${esc(x.name)}">${esc(x.name)}</button>', neu: 'title="${esc(x.name)}">${esc(x.name)}.json</button>', probe: 'browser', rot: 'Bibliothek in der Navi: kein „json“' },
+  { name: 'Einlese-Kopf mit Dateinamen', datei: A, alt: "wunsch, nT))}</span></h2>", neu: "wunsch, nT))} (${esc(datei)})</span></h2>", probe: 'browser', rot: 'Einlese-Fenster: kein „json“' },
+  { name: 'Kopie als Buch (Kern)', datei: K, alt: '.filter((x) => !istKopie(x.name) && !istAuto(x.name));', neu: ';', probe: 'node', rot: 'NUR Bücher' },
+  { name: 'Kopie als Buch (Browser)', datei: K, alt: '.filter((x) => !istKopie(x.name) && !istAuto(x.name));', neu: ';', probe: 'browser', rot: 'eine Sicherheitskopie erscheint nie als Buch' },
+  { name: 'Beschriftung „Name“ zurück', datei: 'neu/bibliothek.mjs', alt: "=> `<span class=\"mitmik bib-feld\">", neu: "=> `<label class=\"feld\">Name</label><span class=\"mitmik bib-feld\">", probe: 'browser', rot: 'keine Beschriftung „Name“' },
+  { name: 'kein Mikrofon im Namensfeld', datei: 'neu/bibliothek.mjs', alt: "${app.mik ? app.mik('#' + id) : ''}", neu: '', probe: 'browser', rot: 'Neues Buch: Mikrofon im Feld' },
+  { name: 'Kopf zweizeilig', datei: 'neu/bibliothek.mjs', alt: "<span class=\"bib-vor\">${L('Bibliothek', 'Library')} · </span>${text}</span></h2>", neu: "${text}<small>${L('Bibliothek', 'Library')}</small></span></h2>", probe: 'browser', rot: 'Kopf „Bibliothek · Neues Buch“ in einer Zeile' },
+  { name: 'Handy-Kopf mit „Bibliothek ·“', datei: 'neu/app.css', alt: '@media (max-width:479px){.bib-vor{display:none}}', neu: '', probe: 'browser', rot: '360 px: Kopf nur „Neues Buch“' },
+  { name: 'Zahl wieder auf dem Symbol', datei: 'neu/app.css', alt: 'left:calc(100% - 8px);right:auto;', neu: 'right:1px;left:auto;', probe: 'browser', rot: 'die Zahl verdeckt das Symbol nicht' },
+];const PROBE = { browser: ['node', ['tests/smoke_neu_einlesen.mjs']], node: ['node', ['--test', 'test/kern-bibliothek.test.js']] };
 const nur = process.env.NUR_FALL || '', faelle = FAELLE.filter((f) => !nur || f.name.includes(nur));
 
 let tot = 0;

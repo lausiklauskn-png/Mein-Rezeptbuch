@@ -18,6 +18,10 @@ export function bibliothek(app) {
   const { L, esc, ic, melde } = app;
   const E = () => app.E();
   const $ = (id) => document.getElementById(id);
+  /* Kopf der Fenster in EINER Zeile (Klaus 21.12.2026: „keine zusätzlichen Zeilen erfinden“): „Bibliothek · …“; am Handy nur „…“ (CSS .bib-vor). */
+  const kopf = (sym, text) => `<h2 class="imp-kopf bib-fkopf">${ic(sym)}<span><span class="bib-vor">${L('Bibliothek', 'Library')} · </span>${text}</span></h2>`;
+  /* Namensfeld ohne Beschriftung davor, volle Breite, mit Mikrofon wie die Suchfelder (Spracheingabe des Geräts, Google oder Whisper). */
+  const namensFeld = (id, wert, platzhalter = '') => `<span class="mitmik bib-feld"><input class="feld" id="${id}" maxlength="80" value="${esc(wert)}"${platzhalter ? ` placeholder="${esc(platzhalter)}"` : ''} aria-label="${L('Name des Buches', 'Name of the book')}" autocomplete="off">${app.mik ? app.mik('#' + id) : ''}</span>`;
   let liste = null, gelesen = false, kette = Promise.resolve(), gezogenZeit = 0;
   /* Alle Arbeiten an Buch-Dateien laufen nacheinander: ein Wechsel wartet, bis ein Speichern fertig ist. */
   const reihe = (f) => (kette = kette.then(f, f));
@@ -51,12 +55,12 @@ export function bibliothek(app) {
     if (Date.now() - gezogenZeit < 400) return;   /* das Loslassen nach dem Ziehen ist kein Tipp */
     const offen = E().buch?.name || '';
     if (offen === name) {   /* das offene Buch: nichts zu wechseln, aber umbenennen (Paket H) */
-      app.fenster(`<h2 class="imp-kopf">${ic('bibliothek')}<span>${esc(name)}<small>${L('Bibliothek', 'Library')}</small></span></h2>
+      app.fenster(`${kopf('bibliothek', esc(name))}
        <p class="ftext" id="bib-frage">${esc(fuelle(L('„{0}“ ist schon offen', '“{0}” is already open'), name))}</p>
        <div class="reihe"><button class="knopf" data-a="bib-umbenennen" data-buch="${esc(name)}">${ic('stift')}${L('Umbenennen', 'Rename')}</button><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
       return;
     }
-    app.fenster(`<h2 class="imp-kopf">${ic('bibliothek')}<span>${esc(name)}<small>${L('Bibliothek', 'Library')}</small></span></h2>
+    app.fenster(`${kopf('bibliothek', esc(name))}
      <p class="ftext" id="bib-frage">${esc(offen
       ? fuelle(L('Offen ist „{0}“. Wechseln: „{0}“ wird in seine Datei gespeichert, dann öffnet „{1}“ an seiner Stelle. Dazunehmen: die Rezepte aus „{1}“ kommen zu „{0}“ dazu, doppelte nur einmal.', '“{0}” is open. Switch: “{0}” is saved to its file, then “{1}” opens in its place. Add: the recipes from “{1}” are added to “{0}”, duplicates only once.'), offen, name)
       : fuelle(L('Die Rezepte, die jetzt da sind, gehören zu keinem Buch. Öffnen: „{0}“ tritt an ihre Stelle (vorher kommt ein Stand in den Tresor der App). Dazunehmen: die Rezepte aus „{0}“ kommen dazu, doppelte nur einmal.', 'The recipes here now belong to no book. Open: “{0}” takes their place (a state goes into the app’s vault first). Add: the recipes from “{0}” are added, duplicates only once.'), name))}</p>
@@ -67,8 +71,8 @@ export function bibliothek(app) {
      werden können“). Ein Tipp → im Fenster „Umbenennen“; mit der Maus auch der Rechtsklick. Langdruck mit dem Finger bleibt Ziehen.
      Die Datei wird verschoben, nicht neu geschrieben; Folge und Merker des offenen Buchs ziehen mit; ein vergebener Name wird nie überschrieben. ---------- */
   function umbenennenFenster(name, vorschlag = name) {
-    app.fenster(`<h2 class="imp-kopf">${ic('stift')}<span>${L('Buch umbenennen', 'Rename book')}<small>${esc(name)}</small></span></h2>
-     <label class="feld">${L('Neuer Name', 'New name')}<input id="bib-umname" maxlength="80" value="${esc(vorschlag)}"></label>
+    app.fenster(`${kopf('stift', esc(fuelle(L('„{0}“ umbenennen', 'Rename “{0}”'), name)))}
+     ${namensFeld('bib-umname', vorschlag)}
      <div class="reihe" style="margin-top:12px"><button class="knopf akz" data-a="bib-umbenennen-los" data-buch="${esc(name)}">${L('Umbenennen', 'Rename')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
     setTimeout(() => { const f = $('bib-umname'); if (f) { f.focus(); f.select(); } }, 30);
   }
@@ -121,8 +125,8 @@ export function bibliothek(app) {
   /* ---------- neues Buch ---------- */
   function neuFenster(vorschlag = '') {
     const n = app.anzahl();
-    app.fenster(`<h2 class="imp-kopf">${ic('bibliothek')}<span>${L('Neues Buch', 'New book')}<small>${L('Bibliothek', 'Library')}</small></span></h2>
-     <label class="feld">${L('Name', 'Name')}<input id="bib-name" maxlength="80" value="${esc(vorschlag)}" placeholder="${L('zum Beispiel: Torten & Backwaren', 'for example: Cakes & baking')}"></label>
+    app.fenster(`${kopf('bibliothek', L('Neues Buch', 'New book'))}
+     ${namensFeld('bib-name', vorschlag, L('zum Beispiel: Torten & Backwaren', 'for example: Cakes & baking'))}
      <div class="liste" style="margin-top:8px"><label class="zeile"><input type="radio" name="bib-inhalt" value="jetzt" checked><span>${L('mit den Rezepten, die jetzt da sind', 'with the recipes that are here now')}<small>${esc(n === 1 ? L('1 Rezept', '1 recipe') : fuelle(L('{0} Rezepte', '{0} recipes'), n))}</small></span></label>
      <label class="zeile"><input type="radio" name="bib-inhalt" value="leer"><span>${L('leer', 'empty')}<small>${L('das offene Buch wird vorher gespeichert', 'the open book is saved first')}</small></span></label></div>
      <div class="reihe" style="margin-top:12px"><button class="knopf akz" data-a="bib-neu-los">${L('Anlegen', 'Create')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);

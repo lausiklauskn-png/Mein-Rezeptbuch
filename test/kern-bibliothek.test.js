@@ -173,3 +173,13 @@ test('folgeUmbenennen: der neue Name steht an der Stelle des alten', async () =>
   assert.deepEqual(folgeUmbenennen(['A', 'Mix', 'C'], 'mix', 'Getränke'), ['A', 'Getränke', 'C']);
   assert.deepEqual(folgeUmbenennen(undefined, 'Mix', 'X'), []);
 });
+
+test('In der Bibliothek erscheinen NUR Bücher, nie Sicherheitskopien (Klaus 21.12.2026)', async () => {
+  const n = gestellt(), t = tresorOrdner({ titel: 'Mein Rezeptbuch', nativ: n }), d0 = new Date(2026, 11, 8, 8, 0);
+  let m = (await t.buchNeu('Suppen', 'a')).merker; m = (await t.buchSpeichern('Suppen', 'b', m, d0)).merker;
+  n.dateien.set(`${B}/${kopieName('Suppen', d0)}.json`, { text: 'x', datum: 1 });   /* von Hand in Bibliothek/ gelegt */
+  n.dateien.set(`${B}/Mein Rezeptbuch 2026-12-01 08-00 (auto).json`, { text: 'x', datum: 1 });
+  const l = await t.bibliothekListe();
+  assert.deepEqual(l.map((x) => x.name), ['Suppen']);
+  assert.ok(l.every((x) => !/json/i.test(x.name)), 'kein „json“ im Namen');
+});

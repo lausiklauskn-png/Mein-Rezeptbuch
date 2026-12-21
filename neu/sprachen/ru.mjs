@@ -1254,7 +1254,6 @@ export default {
   'Tresor-Ordner wählen und die neueste Sicherung einlesen': 'Выбрать папку «Tresor» и загрузить самую новую резервную копию',
   'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': 'Эта версия приложения пока не умеет делиться — скопировано в буфер обмена. Обновите приложение.',
   'Teilen geht hier nicht – in die Zwischenablage kopiert.': 'Здесь поделиться нельзя — скопировано в буфер обмена.',
-  'Buch umbenennen': 'Переименовать книгу',
   'Das Buch ließ sich nicht umbenennen: {0}': 'Не удалось переименовать книгу: {0}',
   'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': 'Эта версия приложения пока не умеет переименовывать книги. Обновите приложение.',
   '„{0}“ heißt schon so': '«{0}» уже так называется',
@@ -1287,4 +1286,6 @@ export default {
   'Wirklich ersetzen?': 'Действительно заменить?',
   'Die {0} Rezepte in „{2}“ werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': 'Рецепты в «{2}» (сейчас: {0}) заменяются рецептами из файла (в файле: {1}). Сначала состояние сохраняется в сейфе приложения; «Отменить» вернёт его.',
   'Die {0} Rezepte, die jetzt da sind, werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': 'Рецепты, которые есть сейчас (сейчас: {0}), заменяются рецептами из файла (в файле: {1}). Сначала состояние сохраняется в сейфе приложения; «Отменить» вернёт его.',
+  'Name des Buches': 'Название книги',
+  '„{0}“ umbenennen': 'Переименовать «{0}»',
 };

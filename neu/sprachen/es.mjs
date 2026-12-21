@@ -1257,7 +1257,6 @@ export default {
   'Tresor-Ordner wählen und die neueste Sicherung einlesen': 'Elegir la carpeta Tresor y leer la copia de seguridad más reciente',
   'Diese Fassung der App kann noch nicht teilen – in die Zwischenablage kopiert. Bitte die App aktualisieren.': 'Esta versión de la app aún no puede compartir: copiado al portapapeles. Actualiza la app.',
   'Teilen geht hier nicht – in die Zwischenablage kopiert.': 'Aquí no se puede compartir: copiado al portapapeles.',
-  'Buch umbenennen': 'Renombrar libro',
   'Das Buch ließ sich nicht umbenennen: {0}': 'No se pudo renombrar el libro: {0}',
   'Diese Fassung der App kann Bücher noch nicht umbenennen. Bitte die App aktualisieren.': 'Esta versión de la app aún no puede renombrar libros. Actualiza la app.',
   '„{0}“ heißt schon so': '«{0}» ya se llama así',
@@ -1290,4 +1289,6 @@ export default {
   'Wirklich ersetzen?': '¿Reemplazar de verdad?',
   'Die {0} Rezepte in „{2}“ werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': 'Las {0} recetas de «{2}» se reemplazan por las {1} del archivo. Antes se guarda un estado en el baúl de la app; «Deshacer» lo recupera.',
   'Die {0} Rezepte, die jetzt da sind, werden durch die {1} aus der Datei ersetzt. Vorher kommt ein Stand in den Tresor der App; „Rückgängig“ holt ihn zurück.': 'Las {0} recetas que hay ahora se reemplazan por las {1} del archivo. Antes se guarda un estado en el baúl de la app; «Deshacer» lo recupera.',
+  'Name des Buches': 'Nombre del libro',
+  '„{0}“ umbenennen': 'Renombrar «{0}»',
 };

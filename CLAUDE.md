@@ -2304,3 +2304,20 @@ oder Whisper. Das kann man dann laden, weil Windows ist sehr schlecht zurzeit.�
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Sitzung hatte keinen Zugriff aufs Mixarium (dort nicht nachgezogen, steht im Briefkasten, Runde AL) ·
   im Browser nach einem Neustart fragt „In die Bibliothek übernehmen“ erst nach „Zugriff bestätigen“ · ein Buch aus einer Datei bekommt Einkaufsliste und
   Wochenplan nur, wenn die Datei welche trägt · die sechs übrigen Sprachen sind maschinell übersetzt.
+
+### Nachtrag: nur Bücher, kein „json“, gestraffte Fenster, Navi-Zahl neben dem Symbol (Klaus 21.12.2026, PWA 0.37.0, Kern 0.51.0)
+
+- **Nur Bücher in der Bibliothek:** `bibliothekListe` lässt Sicherheitskopien und automatische Sicherungen weg, auch wenn eine in `Bibliothek/` liegt.
+- **Nirgends „json“:** Der Kopf des Einlese-Fensters nennt nur den Buchnamen; der Dateiname als zweite Zeile ist weg.
+- **Fenster der Bibliothek gestrafft:**
+  - Der Kopf steht in einer Zeile („Bibliothek · Neues Buch“, „Bibliothek · „X“ umbenennen“, „Bibliothek · „Kuchen“ einlesen – 24 Rezepte“); bis 479 px fällt „Bibliothek ·“ weg.
+  - Das Namensfeld hat keine Beschriftung „Name“ mehr (`aria-label` „Name des Buches“). Es hat einen Rahmen, Innenabstand, volle Breite und das Mikrofon rechts (`mik()`: in der APK die Spracheingabe des Geräts).
+- **Navi-Zahl:** In der eingeklappten Seitenleiste steht die Zahl rechts neben dem Symbol, nicht mehr darauf. Sie ist absolut gesetzt, die Leiste bleibt 62 px breit; auch eine dreistellige Zahl bleibt in der Leiste.
+  - In der breiten Leiste und in der fliegenden Leiste stand die Zahl schon rechts: gemessen bei 360, 800 und 1280 px, dort lag sie nie auf dem Symbol.
+- **Proben:**
+  - `kern-bibliothek` +1 „NUR Bücher“; ohne Filter rot.
+  - `smoke_neu_einlesen` **78 grün · 0 ROT** (Teil F: Navi bei 360/800/1280, eingeklappt, zwei- und dreistellig).
+  - Bilder `docs/bilder/neues-buch-360.png`, `-1280.png`, `navi-zahl-1280-zu.png`.
+  - Nachbarn grün: optik 61, bibliothek 62, smoke_neu 188, navi 59; `npm test` 589.
+  - Gegenprobe `gegenprobe_einlesen` (jetzt 24 Fälle, 9 neu): **24 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**.
+- ⚠ **Benannte Grenze:** Eine vierstellige Zahl ragt über die eingeklappte Leiste hinaus. Am Gerät nicht gemessen.
