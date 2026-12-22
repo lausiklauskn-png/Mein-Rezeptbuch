@@ -229,9 +229,10 @@ try {
   await k.close();
   ({ p, k, netz } = await seite());
   await geh(p, 'werkstatt'); await p.locator('.gruppe[data-g=hilfe] [data-a=handbuch]').click(); await p.waitForSelector('#handbuch');
-  const absatz = await p.locator('#handbuch details', { hasText: 'Drucken und Buch' }).evaluate((d) => [...d.querySelectorAll('p')].map((x) => x.textContent).join(' | '));
-  ok(/Kreativbuch/.test(absatz) && /acht Stilen/.test(absatz) && /Auftrag in einen Chat/.test(absatz), 'das Handbuch erklärt das Kreativbuch unter „Drucken und Buch“', absatz.slice(0, 120));
-  ok(/Aus Bildern/.test(absatz) && /30 Bilder/.test(absatz) && /15 MB/.test(absatz) && /Projekte/.test(absatz) && /\.kreativbuch/.test(absatz) && /Sicherung stehen Projekte nicht/.test(absatz), 'das Handbuch nennt „Aus Bildern“ mit seinen Grenzen und die Projekte', absatz.slice(-200));
+  /* Benannt ersetzt (Klaus 22.12.2026, Handbuch in Stichpunkten): eigenes Thema „Kreativbuch und Food-Zine“ statt Absätzen unter „Drucken und Buch“. */
+  const absatz = await p.locator('#handbuch details', { hasText: 'Kreativbuch und Food-Zine' }).evaluate((d) => [...d.querySelectorAll('li')].map((x) => x.textContent).join(' | '));
+  ok(/„Kreativbuch“ →/.test(absatz) && /Stil wählen/.test(absatz) && /Claude schreibt/.test(absatz), 'das Handbuch erklärt das Kreativbuch unter „Kreativbuch und Food-Zine“', absatz.slice(0, 120));
+  ok(/Aus Bildern/.test(absatz) && /bis 30/.test(absatz) && /Projekte/.test(absatz) && /als Datei mitnehmen/.test(absatz), 'das Handbuch nennt „Aus Bildern“ mit seiner Grenze und die Projekte', absatz.slice(-200));
   await k.close();
   }
   /* ── Teil 2 ── echte Dateien, im Browser erzeugt: ein großes Querformat-Foto (Rauschen, JPEG), ein Hochformat-PNG mit durchsichtiger Ecke, ein PDF mit zwei Seiten. */

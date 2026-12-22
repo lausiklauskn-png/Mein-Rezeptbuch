@@ -11,7 +11,6 @@ import { fuelle, gebiet } from '../kern/oberflaeche/sprache.mjs';
 import { tagIso } from '../kern/modell/plan.mjs';
 import { buchInhalt, buchTeile, buchBlaettern, buchGroesse, buchGroesseText } from '../kern/ausgabe/buch.mjs';
 import { drucke, druckListe } from '../kern/ausgabe/druck.mjs';
-import { handbuch } from './handbuch.mjs';
 
 /** app: { L, spr, esc, ic, A, s, SK, W, Z(), setzeZ(z), E(), fenster, fensterZu, beiZu(f), melde, sichern, zeichne, zeichneStart, rezept(uid),
  *         istInhalt, katNamen() → Map, katVon(r), schluesselFenster(a, danach), bildAusDatei(blob), tresorAuto(), tr(), ausgabe() } */
@@ -192,8 +191,25 @@ export function zusatz(app) {
 
   /* ── Handbuch: kurze Themen zum Aufklappen (neu/handbuch.mjs). Auf den Blättern steht kein Erklärtext; nachlesen kann man hier. ── */
   const hilfeThema = (zeile, farbe) => ['hilfe', 'hilfe', farbe, L('Hilfe', 'Help'), '', zeile('handbuch', 'buch', L('Handbuch', 'Manual'))];
-  A.handbuch = () => fenster(`<h2>${L('Handbuch', 'Manual')}</h2><div class="handbuch" id="handbuch">${handbuch(L).map(([i, titel, abs]) => `<details><summary>${ic(i)}<span>${esc(titel)}</span></summary>${abs.map((a) => `<p>${esc(a)}</p>`).join('')}</details>`).join('')}</div>
+  /* Klaus 22.12.2026: Stichpunkte statt Absätze, vorne „Was das Rezeptbuch kann“, oben ein Suchfeld. Lädt erst beim Öffnen (nicht auf dem Startweg). */
+  const hbFalte = (t) => String(t).toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  A.handbuch = async () => {
+    const h = (await import('./handbuch.mjs')).handbuch(L), punkte = (ps) => `<ul>${ps.map((x) => `<li>${esc(typeof x === 'string' ? x : x.t)}</li>`).join('')}</ul>`;
+    fenster(`<h2>${L('Handbuch', 'Manual')}</h2><input class="feld hb-suche" id="hb-suche" type="search" autocomplete="off" placeholder="${esc(L('Im Handbuch suchen …', 'Search the manual …'))}" aria-label="${esc(L('Im Handbuch suchen', 'Search the manual'))}">
+    <div class="handbuch" id="handbuch"><section class="hb-einl"><h3>${esc(h.titel)}</h3>${punkte(h.einleitung)}</section>${h.themen.map(([i, titel, abs]) => `<details><summary>${ic(i)}<span>${esc(titel)}</span></summary>${punkte(abs)}</details>`).join('')}<p class="hb-leer" id="hb-leer" hidden>${esc(L('Nichts gefunden.', 'Nothing found.'))}</p></div>
     <div class="reihe"><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
+    /* Suche: zeigt nur die Punkte, in denen alle Wörter stehen (auch im Thema), und klappt ihre Themen auf; leer = alles wie vorher, eingeklappt. */
+    const feld = document.getElementById('hb-suche'); if (!feld) return;
+    feld.addEventListener('input', () => {
+      const w = hbFalte(feld.value).split(/\s+/).filter(Boolean); let n = 0;
+      for (const block of document.querySelectorAll('#handbuch details, #handbuch .hb-einl')) {
+        const kopf = hbFalte(block.querySelector('summary, h3')?.textContent || ''); let da = 0;
+        for (const li of block.querySelectorAll('li')) { const ok = w.every((x) => (kopf + ' ' + hbFalte(li.textContent)).includes(x)); li.hidden = !ok; da += ok; }
+        block.hidden = !!w.length && !da; if (block.tagName === 'DETAILS') block.open = !!w.length && !!da; n += da;
+      }
+      document.getElementById('hb-leer').hidden = !w.length || n > 0;
+    });
+  };
 
   /* ── Einkaufsliste und Wochenplan drucken (kern/ausgabe/druck.mjs, druckListe): ein kleiner Knopf, kein neues Fenster. ── */
   const druckKnopf = (a) => `<button class="chip nur-symbol" data-a="${a}" aria-label="${esc(L('Drucken', 'Print'))}" title="${esc(L('Drucken', 'Print'))}">${ic('drucken')}</button>`;

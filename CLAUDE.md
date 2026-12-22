@@ -2669,3 +2669,34 @@ allein in Zeile 2 · Vollbild → richtig („03:38 Zub.“ neben „2 Pers.“,
 - ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, **Gradle nicht gelaufen** (Plugin geändert: `setAlarmClock`, `canUseFullScreenIntent`
   ab API 34) · ob Samsungs Akku-Verwaltung („Apps in den Ruhezustand“) die App trotz Ausnahme beendet, entscheidet das Gerät · ohne Erlaubnis für genaue
   Wecker kann Android den Wecker im Standby um Minuten verschieben (steht im Zahnrad) · im Browser kein verlässlicher Ton im Standby.
+
+## 📖 Handbuch in Stichpunkten mit Einleitung und Suchfeld (Klaus 22.12.2026, PWA 0.42.0, Kern unverändert)
+
+Klaus: *„in den Einstellungen Handbuch … ausreichend umfangreich, aber mit so wenig Text wie möglich. Nur stichpunktartige Texte, damit man weiß:
+wenn man da draufklickt, passiert das. Und vorher eine Zusammenfassung in der Einleitung, was das Rezeptbuch alles kann.“*
+- Weg: Einstellungen → Hilfe → **Handbuch**. Ganz oben **„Was das Rezeptbuch kann“** (11 Stichpunkte), darunter **21 Themen** zum Aufklappen mit
+  124 Punkten im Muster „Tipp auf X → Y“, „Ziehen → Y“ (höchstens ein Satz, höchstens 140 Zeichen; längster 94). Neu gegenüber den 13 alten Themen:
+  Kochuhr, Kochen-Ansicht, Bild am Rezept, „Quanto costa?“, Planer, Bibliothek und Tresor-Ordner, Drucken, Kreativbuch und Food-Zine, Spracheingabe,
+  Seitenleiste, Ohne Netz und als App; „Am Rezept“, „Suchen“, „Einkauf“ (Läden als Spalten, Ziehen, Mitscrollen) und „Erste Schritte“ neu geschrieben.
+- **Suchfeld** oben (`#hb-suche`): zeigt nur Punkte, in denen alle Wörter stehen (das Thema zählt mit), klappt ihre Themen auf; Groß/Klein und Akzente
+  egal; nichts → „Nichts gefunden.“; leer → alles wie vorher, eingeklappt.
+- Bauart: `neu/handbuch.mjs` gibt `{ titel, einleitung, themen: [[symbol, titel, [{ t, a }]]] }`; **`a` sind die data-a-Namen** der beschriebenen Knöpfe.
+  `neu/zusatz.mjs` lädt es erst beim Öffnen (`import('./handbuch.mjs')`, bisher statisch beim Start).
+- Alles aus dem Code auf main abgeleitet. ⚠ **„Doppeltipp aufs Uhr-Symbol wechselt Zubereitung/Kochen“ steht NICHT drin**: auf main (d2dcc94) gibt es das
+  nicht (Phase = Tipp auf eine Hälfte der großen Uhr); kommt es mit der Kochuhr-PR 0.41.1, gehört eine Zeile mit ihrem Aktionsnamen dazu.
+- Sprachen: Deutsch und Englisch im Code; es, fr, it, pt, ru, zh **maschinell übersetzt** (148 neue Schlüssel, die 53 alten Handbuch-Absätze raus;
+  pt formell, ru „вы“, zh „您“, wie die Tabellen es verlangen).
+- Proben: `test/neu-handbuch.test.js` (7: Einleitung 8–12, nur Stichpunkte, ≤ 140 Zeichen und ein Satz, Muster „→“, **jede genannte Aktion gibt es als
+  Handler im Code**, Klaus' Pflichtliste, DE/EN gleich gebaut, lädt erst beim Öffnen; auf main 0 · 7) · `tests/smoke_neu_handbuch.mjs` **17 grün · 0 ROT**
+  (auf main 2 grün · 6 ROT, dann Absturz am fehlenden Suchfeld) · Gegenprobe `tests/gegenprobe_handbuch.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`)
+  **18 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**, Rückgabewert direkt gelesen.
+  Benannt nachgezogen: `smoke_neu_zusatz` (Stichpunkte statt Absätze), `smoke_neu_kreativbuch` Teil 8 (Thema „Kreativbuch und Food-Zine“),
+  `gegenprobe_neu_kreativbuch` (zwei Anker; beide Fälle einzeln gefangen). `npm test` 619 · 0; Nachbarn: smoke_neu_zusatz 107, menue 27, erste 20,
+  `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main). Tote Anker in `gegenprobe_neu_zusatz` (5) und `gegenprobe_neu_kreativbuch` (2) gibt es auf main genauso.
+- Lighthouse (lokal, python http.server, Handy-Profil, je 5 Läufe abwechselnd, Median): main 68 · FCP 3,38 s · LCP 9,72 s (9,58–9,76) · TBT 39 ms →
+  68 · 3,35 s · 9,60 s (9,57–9,71) · 41 ms. Gleichauf; der Startweg ist um handbuch.mjs leichter (gepackt 8,6 KB, jetzt erst beim Öffnen).
+- ⚠ Eine CSS-Regel ist wieder raus (`.handbuch [hidden]{display:none}`): ohne sie verbirgt der Browser genauso, keine Probe konnte sie unterscheiden.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Probe prüft, dass jede genannte Aktion einen Handler hat, nicht, dass der Satz die Wirkung richtig
+  beschreibt (das ist Lesearbeit, gegen den Code auf main gemacht) · Punkte ohne eigenen Knopf (Ziehen, Zahlen, „Öffnen mit“) tragen keinen Aktionsnamen ·
+  die Fassung 0.42.0 ist nicht gesetzt (sie steht auch in `neu/app.mjs`, das diese Sitzung nicht anfassen sollte; macht die Hauptsitzung beim Mergen) ·
+  Briefkasten nicht ergänzt (betrifft das Mixarium nicht).

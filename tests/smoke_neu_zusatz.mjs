@@ -242,7 +242,8 @@ try {
   const themen = await p.locator('#handbuch details').count(), offen = await p.locator('#handbuch details[open]').count();
   ok(themen >= 10 && offen === 0 && (await p.locator('.fenster h2').innerText()) === 'Handbuch', 'unter Hilfe öffnet „Handbuch“ ein Fenster mit Themen, alle eingeklappt', `${themen} Themen, ${offen} offen`);
   await p.locator('#handbuch summary').first().click();
-  ok(await p.locator('#handbuch details[open] p').count() >= 2 && (await p.locator('#handbuch details[open] p').first().innerText()).length > 40, 'ein Tipp klappt ein Thema auf und zeigt seine Absätze');
+  /* Benannt ersetzt (Klaus 22.12.2026): die Themen tragen Stichpunkte statt Absätzen (tests/smoke_neu_handbuch.mjs misst das Übrige). */
+  ok(await p.locator('#handbuch details[open] li').count() >= 2 && (await p.locator('#handbuch details[open] li').first().innerText()).length > 10, 'ein Tipp klappt ein Thema auf und zeigt seine Stichpunkte');
   await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelector('[data-a=fenster-zu]')?.click());
   await p.locator('.zeile[data-zu=baum]').click(); await p.waitForSelector('.bz-teilkopf'); await p.click('[data-a=baum-teil][data-teil=ord]'); await p.waitForSelector('.bz-gruppe[data-art=ord]'); await p.locator('.bz-gruppe[data-art=ord] [data-a=ordner-weg]').first().click(); await p.waitForSelector('#toast button');
   const lage = await p.evaluate(() => { const b = document.querySelector('#toast button').getBoundingClientRect(), t = document.querySelector('#toast').getBoundingClientRect(), oben = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { rechts: b.right, links: b.left, breit: innerWidth, toastRechts: t.right, trifft: !!oben && !!oben.closest('#toast button'), text: document.querySelector('#toast span').scrollWidth > document.querySelector('#toast span').clientWidth }; });
