@@ -1148,6 +1148,7 @@ export default {
   /* neu/spracherkennung.mjs: Ablage, Testfeld mit zwei Knöpfen (01.12.2026, aus Mein Mixarium) */
   "Modell sucht …": "Il modello cerca …",
   "Modell lädt …": "Il modello si carica …",
+  "Mikrofon startet …": "Il microfono si sta avviando …",
   "Ohne Mikrofon-Erlaubnis geht es nicht.": "Senza permesso del microfono non funziona.",
   "Das Mikrofon ist erlaubt. Bitte noch einmal tippen.": "Il microfono è consentito. Tocca di nuovo.",
   "Modell erkennt …": "Il modello riconosce …",

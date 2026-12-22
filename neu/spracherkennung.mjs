@@ -85,7 +85,7 @@ export function spracherkennung(app) {
     if (w === 'system') return { Erkennung: geraetSprache(sysP) };
     if (w === 'google') return { Erkennung: browserErkennung() };
     if (w !== 'geraet') return {};
-    const phase = { laedt: L('Modell lädt …', 'Model is loading …'), erkennt: L('Modell erkennt …', 'Model is recognising …') };
+    const phase = { startet: L('Mikrofon startet …', 'Microphone is starting …'), laedt: L('Modell lädt …', 'Model is loading …'), erkennt: L('Modell erkennt …', 'Model is recognising …') };
     return { Erkennung: geraetErkennung({ stufe: whisperStufe(), beiPhase: (p) => denkt(ziel, phase[p] || '') }) };
   }
   /** Vor dem Mikrofon: Erlaubnis über die APK holen, ohne dass die App dabei verloren geht (Brief: „geht nach der Erlaubnis kurz zu“). */
@@ -141,7 +141,7 @@ export function spracherkennung(app) {
         <span class="laeden"><button class="chip" aria-pressed="${T.eigen == null}" data-a="sr-satz" data-w="bsp">${L('Beispiel', 'Example')}</button><button class="chip" data-a="sr-satz" data-w="anders">${L('Anderer Satz', 'Other sentence')}</button><button class="chip" aria-pressed="${T.eigen != null}" data-a="sr-satz" data-w="eigen">${L('Eigener Satz', 'Own sentence')}</button></span></div>
       ${T.eigen != null ? `<textarea id="sr-eigen" class="feld" rows="2" dir="auto" aria-label="${L('Eigener Satz', 'Own sentence')}">${esc(T.eigen)}</textarea>` : `<p class="sr-satz" dir="auto">„${esc(tSatz())}“</p>`}
       <p class="sr-hin">${sysP ? L('Tippe auf eine Erkennung und sprich den Satz, dann auf „Fertig“. Danach die nächste. Es hört erst auf, wenn du „Fertig“ tippst.', 'Tap a recognition and speak the sentence, then “Done”. Then the next one. It only stops when you tap “Done”.') : L('Tippe auf „Google“ und sprich den Satz, dann auf „Fertig“. Danach dasselbe mit „Whisper“. Es hört erst auf, wenn du „Fertig“ tippst.', 'Tap “Google” and speak the sentence, then “Done”. Then the same with “Whisper”. It only stops when you tap “Done”.')}</p>
-      <div class="sr-los">${T.laeuft ? `<button class="knopf akz gross" disabled>${ic('mikro')}${T.laeuft === 'google' ? L('Google hört zu …', 'Google is listening …') : T.laeuft === 'system' ? L('Das Gerät hört zu …', 'The device is listening …') : T.laeuft === 'hoert' ? L('Whisper hört zu …', 'Whisper is listening …') : L('Erkennt …', 'Recognising …')}</button>${T.laeuft === 'hoert' || sofort.includes(T.laeuft) ? `<button class="knopf" data-a="sr-test-stopp">${L('Fertig', 'Done')}</button>` : ''}`
+      <div class="sr-los">${T.laeuft ? `<button class="knopf akz gross" disabled>${ic('mikro')}${T.laeuft === 'google' ? L('Google hört zu …', 'Google is listening …') : T.laeuft === 'system' ? L('Das Gerät hört zu …', 'The device is listening …') : T.laeuft === 'hoert' ? L('Whisper hört zu …', 'Whisper is listening …') : T.laeuft === 'startet' ? L('Mikrofon startet …', 'Microphone is starting …') : L('Erkennt …', 'Recognising …')}</button>${T.laeuft === 'hoert' || T.laeuft === 'startet' || sofort.includes(T.laeuft) ? `<button class="knopf" data-a="sr-test-stopp">${L('Fertig', 'Done')}</button>` : ''}`
         : sofort.map((w) => `<button class="knopf akz" data-a="sr-test-los" data-weg="${w}" ${w === 'system' && sys.da === false ? 'disabled' : ''}>${ic('mikro')}${esc(wegName(w))}</button>`).join('') + `<button class="knopf akz" data-a="sr-test-los" data-weg="geraet" ${geladen.length ? '' : 'disabled'}>${ic('mikro')}Whisper</button>`}</div>
       <div class="sr-tab"><table><thead><tr><th>${L('Erkennung', 'Recognition')}</th><th>${L('erkannter Text', 'recognised text')}</th><th>${L('Dauer', 'Time')}</th><th>${L('Trefferquote', 'Match rate')}</th><th>${L('Platz', 'Storage')}</th><th></th></tr></thead>
         <tbody>${(() => { const s1 = sofort.map((w) => z(w, wegName(w))).join(''), s2 = geladen.map((x) => z(x, stufenName(x, spr()))).join(''); return wegGewaehlt() === 'geraet' ? s2 + s1 : s1 + s2; })()}</tbody></table></div>
@@ -181,11 +181,13 @@ export function spracherkennung(app) {
     }
     if (!stufen.length) return;
     if (!(await mikro('testfeld'))) { melde(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; }
-    T.laeuft = 'hoert'; zeichne();
-    aufn = aufnehmen({ maxSek: 60, stilleEnde: Infinity });   /* hört bis „Fertig“ (Klaus 30.11.: Luft holen darf nichts beenden) */
+    T.laeuft = 'startet'; zeichne();   /* bis getUserMedia fertig ist: „Mikrofon startet …“, „Fertig“ ist schon bedienbar */
+    aufn = aufnehmen({ maxSek: 60, stilleEnde: Infinity, beiOffen: () => { if (T.laeuft === 'startet') { T.laeuft = 'hoert'; zeichne(); } } });   /* hört bis „Fertig“ (Klaus 30.11.: Luft holen darf nichts beenden) */
     let ton;
     try { ton = await aufn.fertig; } catch (e) { T.laeuft = ''; aufn = null; melde(fehlerText(e, spr())); zeichne(); return; }
-    aufn = null; T.laeuft = 'rechnet'; zeichne();
+    aufn = null;
+    if (ton.abgebrochen) { T.laeuft = ''; zeichne(); return; }   /* „Fertig“ vor dem Mikrofon: nichts aufgenommen, nichts an Whisper */
+    T.laeuft = 'rechnet'; zeichne();
     for (const x of stufen) {
       const n = stufenName(x, spr());
       try {

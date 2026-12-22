@@ -1145,6 +1145,7 @@ export default {
   /* neu/spracherkennung.mjs: Ablage, Testfeld mit zwei Knöpfen (01.12.2026, aus Mein Mixarium) */
   "Modell sucht …": "模型正在搜索 …",
   "Modell lädt …": "模型正在加载 …",
+  "Mikrofon startet …": "麦克风正在启动 …",
   "Ohne Mikrofon-Erlaubnis geht es nicht.": "没有麦克风权限无法使用。",
   "Das Mikrofon ist erlaubt. Bitte noch einmal tippen.": "已允许麦克风。请再点一次。",
   "Modell erkennt …": "模型正在识别 …",

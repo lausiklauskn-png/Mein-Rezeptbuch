@@ -14,6 +14,22 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AU · 22.12.2026 · Kern 0.55.0 → 0.55.1, PWA 0.42.1 (Kern 0.5x: Mikrofon-Fix, Mixarium bitte nachziehen)
+
+- **Fund (Workflow-Hauptsitzung, im Browser nachgestellt):** Diktat „Auf dem Gerät“ (Whisper) – wer „Stopp“ tippt, bevor `getUserMedia` fertig ist
+  (Erlaubnis-Abfrage von Android, Sprachwechsel), bekam das Mikrofon danach trotzdem geöffnet, und es schloss nie; die Aufnahme-Zusage hing. Ursache in
+  `aufnehmen`: `ende()` prüfte `onaudioprocess === null` – vor dem Start ist das immer null, also tat ein früher Stopp nichts.
+- **Kern (zum Nachziehen, `tools/kern-nachziehen.mjs`), `kern/oberflaeche/spracherkennung.mjs`:** ein früher Stopp beendet `aufnehmen` sofort mit
+  `{ abgebrochen: true, audio: leer }`, ein danach aufgehendes Mikrofon wird beim Eintreffen geschlossen (`getTracks().forEach(t => t.stop())`); nur EINE
+  Aufnahme zugleich (ein neues `aufnehmen` stoppt das alte); neu `beiOffen()`; `geraetErkennung` meldet die Phase **`'startet'`** bis zum Mikrofon, dann
+  `'hoert'`, gibt nach einem frühen Stopp nichts an Whisper und lässt bei einem zweiten `start()` keinen zweiten Strom offen.
+- **App-seitig (bitte bei euch genauso):** Text für die Phase `startet` „Mikrofon startet …“ (hier in `diktatWahl`, `phase.startet`); im Testfeld
+  `T.laeuft = 'startet'` mit bedienbarem „Fertig“, `beiOffen` schaltet auf „hört zu“, und ein Ergebnis mit `abgebrochen` geht nicht an die Stufen.
+  Sprachtabellen: Schlüssel „Mikrofon startet …“ in sechs Sprachen (maschinell).
+- Proben: `tests/smoke_mikrofon_stopp.mjs` (gestelltes `getUserMedia` mit 1,5 s Verzögerung) 22 grün, auf main 7 grün · 15 ROT; Gegenprobe
+  `tests/gegenprobe_mikrofon_stopp.mjs` 7 gefangen · 0 · 0 · 0. Beide laufen bei euch nur mit dem Kern (die Probe importiert die Kern-Module direkt).
+- Nicht gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (kein Zugriff aus dieser Sitzung).
+
 ## Runde AT · 22.12.2026 · Kern 0.54.0 → 0.55.0, PWA 0.42.0 (Handbuch: Stichpunkte, Vorschau, „Zeigen“ – Kern für beide Apps)
 
 - **Klaus (22.12.2026):** Handbuch in Stichpunkten mit Einleitung, und *„Wenn ich mit der Maus auf den Punkt gehe, sehe ich als Vorschau ein Bild davon, und
@@ -28,9 +44,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - ⚠ `.handbuch [hidden]{display:none}` steht im Kern, weil `li[data-hb]` `display:flex` trägt. Hier deckt es `app.css` (`[hidden]{display:none!important}`);
   habt ihr diese Zeile nicht, braucht ihr die Kern-Regel.
 - Nicht gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (kein Zugriff aus dieser Sitzung); abgestimmt direkt mit der Mixarium-Handbuch-Sitzung.
-
-## Runde AS · 22.12.2026 · Kern 0.53.0 → 0.54.0, PWA 0.41.0 (Kochuhr – betrifft das Mixarium nicht)
-
-- **Betrifft das Mixarium nicht.** Klaus' Kochuhr (Stoppuhr/Wecker für Zubereitung und Kochen) ist nur fürs Rezeptbuch freigegeben (`neu/kochuhr.mjs`).
-- Im Kern kamen nur zwei Symbole dazu (`kochuhr`, `verkleinern` in `kern/oberflaeche/symbole.mjs`); nichts zu tun, wer den Pin nachzieht, bekommt sie mit.
-- Nicht gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (kein Zugriff aus dieser Sitzung; die Hauptsitzung sagt, er wird hierfür nicht gebraucht).
