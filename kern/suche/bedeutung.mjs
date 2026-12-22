@@ -73,8 +73,29 @@ export function sinnAuswahl(treffer, { min = SINN_MIN, abstand = SINN_ABSTAND, h
  *  match: window.SbkimMatch. o: { min, abstand, hoechstens } (eine Zahl gilt als hoechstens, wie das frühere k). */
 export async function sucheBedeutung(match, anfrage, corpus, o = {}) {
   const wahl = typeof o === 'number' ? { hoechstens: o } : o;
+  return (await sucheBedeutungStufen(match, anfrage, corpus, { ...wahl, bis: 0 })).oben;   /* nur oben, ohne Rangfolge darunter */
+}
+/* Oben und eingeklappt (Hauptsitzung 22.12.2026, Klaus: „Beim Wert von unter 84 oder 85 können auch manche Sachen rausfallen, die in etwa in
+   Frage gekommen wären“). Die Schwelle oben entscheidet nur, was OBEN steht. Alles Weitere bis SINN_BIS steht in Rangfolge eingeklappt darunter
+   („Weniger passend · n“): nichts verschwindet still. Die Rangfolge unten ist der rohe Kosinus über ALLE Rezepte – auch unter dem Boden 0,80 von
+   Modul 04, sonst stünde bei einer fremden Frage („Steuererklärung“) unten nichts. Der Ausschluss-Filter („ohne Fleisch“) gilt oben wie unten. */
+export const SINN_BIS = 12;
+/** Wie sucheBedeutung, gibt aber { oben, weniger } zurück (uids, die besten zuerst). o: { min, abstand, hoechstens, bis, embedding }. */
+export async function sucheBedeutungStufen(match, anfrage, corpus, o = {}) {
+  const { bis = SINN_BIS, embedding = globalThis.SbkimEmbedding, ...wahl } = o;
   const treffer = await match.queryLocal(anfrage, Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });
-  return sinnAuswahl(treffer, wahl).map((t) => t.anchorId).filter(Boolean);
+  const oben = sinnAuswahl(treffer, wahl).map((t) => t.anchorId).filter(Boolean), da = new Set(oben);
+  let rang = treffer.map((t) => ({ id: t.anchorId, kos: t.score }));
+  if (bis > oben.length && embedding && typeof embedding.embedQuery === 'function' && typeof match.match === 'function') {
+    try {
+      const qv = await embedding.embedQuery(anfrage);
+      const ex = typeof match.parseExclusions === 'function' ? match.parseExclusions(anfrage) : null;
+      const c = ex && typeof match.applyExclusions === 'function' ? match.applyExclusions(corpus, ex, (it) => it.text || it.label) : corpus;
+      rang = c.map((it) => ({ id: it.anchorId, kos: match.match(qv, it.passageVec) }));
+    } catch (e) { console.warn('Rangfolge der Bedeutungssuche:', e?.message || e); }   /* dann bleibt die Rangfolge aus queryLocal (nur ab 0,80) */
+  }
+  const weniger = rang.filter((t) => t.id && !da.has(t.id) && Number.isFinite(t.kos)).sort((a, b) => b.kos - a.kos).slice(0, Math.max(0, bis - oben.length)).map((t) => t.id);
+  return { oben, weniger };
 }
 /** Fragt die Frage nach „passt zu …“? Dann sagt die App unter den Treffern, dass „KI prüft“ so etwas beurteilen kann. */
 export const istPasstFrage = (f) => /\b(passt|passen|passend\w*|dazu|harmonier\w*)\b|\bzu\s+(dem|der|den|einem|einer)?\s*\S{3,}/i.test(String(f || ''));

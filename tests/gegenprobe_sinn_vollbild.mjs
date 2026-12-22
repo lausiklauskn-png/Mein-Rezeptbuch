@@ -12,7 +12,16 @@ const FAELLE = [
   { teil: '1', name: 'nur Mindestwert, kein Abstand zum besten', datei: KERN, alt: 'x.score >= min && x.score >= bester - abstand', neu: 'x.score >= min', rot: 'zwei Treffer' },
   { teil: 'kern', name: 'nur Abstand, kein Mindestwert', datei: KERN, alt: 'x.score >= min && x.score >= bester - abstand', neu: 'x.score >= bester - abstand', rot: 'nichts über dem Mindestwert' },
   { teil: 'kern', name: 'mit Synonym-Varianten statt der Frage', datei: KERN, alt: 'const treffer = await match.queryLocal(anfrage, Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });', neu: 'const treffer = await match.queryLocalMulti([anfrage], Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });', rot: 'mit der Frage selbst' },
-  { teil: 'kern', name: '„ohne …“ nicht ausgeschlossen', datei: KERN, alt: '{ corpus, hybrid: true, exclude: true });\n  return sinnAuswahl', neu: '{ corpus, hybrid: true });\n  return sinnAuswahl', rot: 'mit der Frage selbst' },
+  { teil: 'kern', name: '„ohne …“ nicht ausgeschlossen', datei: KERN, alt: '{ corpus, hybrid: true, exclude: true });\n  const oben', neu: '{ corpus, hybrid: true });\n  const oben', rot: 'mit der Frage selbst' },
+  // 1b · oben und eingeklappt (Hauptsitzung 22.12.2026: nichts verschwindet still)
+  { teil: '1', name: 'ohne den eingeklappten Teil', datei: ZUS, alt: "const wenigerHtml = weniger.length ?", neu: "const wenigerHtml = false ?", rot: 'Weniger passend · 10' },
+  { teil: '1', name: 'der Kern gibt unten nichts zurück', datei: KERN, alt: '.slice(0, Math.max(0, bis - oben.length)).map((t) => t.id);', neu: '.slice(0, 0).map((t) => t.id);', rot: 'Weniger passend · 10' },
+  { teil: '1', name: 'Rangfolge nur ab dem Boden 0,80', datei: KERN, alt: "      rang = c.map((it) => ({ id: it.anchorId, kos: match.match(qv, it.passageVec) }));", neu: '', rot: 'Fremdes: oben nichts' },
+  { teil: 'kern', name: 'unten ohne Ausschluss-Filter', datei: KERN, alt: "const c = ex && typeof match.applyExclusions === 'function' ? match.applyExclusions(corpus, ex, (it) => it.text || it.label) : corpus;", neu: 'const c = corpus;', rot: 'Ausschluss-Filter gilt auch unten' },
+  { teil: 'kern', name: 'unten nicht nach Kosinus sortiert', datei: KERN, alt: '.sort((a, b) => b.kos - a.kos).slice(0, Math.max(0, bis - oben.length))', neu: '.slice(0, Math.max(0, bis - oben.length))', rot: 'Rangfolge' },
+  { teil: '1', name: 'oben und unten doppelt', datei: KERN, alt: "rang.filter((t) => t.id && !da.has(t.id) && Number.isFinite(t.kos))", neu: "rang.filter((t) => t.id && Number.isFinite(t.kos))", rot: 'ohne die Treffer von oben' },
+  { teil: '1', name: 'Statuszeile ohne „weniger passend“', datei: APP, alt: "      + (rest ? ' · ' + fuelle(L('{0} weniger passend', '{0} less fitting'), rest) : '');", neu: "      + '';", rot: 'nennt beides' },
+  { teil: '1', name: 'eingeklappter Teil steht offen', datei: ZUS, alt: '<details class="mehr" id="sinn-weniger">', neu: '<details class="mehr" id="sinn-weniger" open>', rot: 'darunter eingeklappt' },
   { teil: '1', name: 'kein Hinweis bei „passt zu“', datei: ZUS, alt: 'const passt = !da && istPasstFrage(s.frage) ?', neu: 'const passt = false ?', rot: 'KI prüft' },
   // 2 · Unterbrechung
   { teil: '2', name: 'Wieder-Zeigen verwirft nichts', datei: APP, alt: "if (sem.laden === l && l.zuletzt() < zurueck) l.abbrechen('unterbrochen');", neu: '', rot: 'Wieder-Zeigen' },

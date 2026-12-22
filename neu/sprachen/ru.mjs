@@ -43,6 +43,8 @@ export default {
   'sucht nach Bedeutung …': 'ищем по смыслу …',
   'Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …': 'Поиск по смыслу готовится (в первый раз загружается языковая модель) …',
   'Die Sinn-Suche ist gerade nicht verfügbar. Die Wortsuche läuft weiter.': 'Поиск по смыслу сейчас недоступен. Поиск по словам продолжает работать.',
+  'Weniger passend · {0}': 'Менее подходящие · {0}',
+  '{0} weniger passend': '{0} менее подходящих',
   'Erneut versuchen': 'Повторить',
   'Das Laden des Sprachmodells wurde unterbrochen.': 'Загрузка языковой модели была прервана.',
   'Ob etwas wirklich dazu passt, kann „KI prüft“ beurteilen – die Suche nach Bedeutung findet nur Ähnliches.': 'Подходит ли что-то на самом деле, может оценить «Проверить с ИИ» — поиск по смыслу находит лишь похожее.',

@@ -44,6 +44,8 @@ export default {
   'sucht nach Bedeutung …': 'buscando por significado …',
   'Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …': 'Preparando la búsqueda por significado (la primera vez se carga el modelo de lenguaje) …',
   'Die Sinn-Suche ist gerade nicht verfügbar. Die Wortsuche läuft weiter.': 'La búsqueda por significado no está disponible ahora. La búsqueda por palabras sigue funcionando.',
+  'Weniger passend · {0}': 'Menos adecuados · {0}',
+  '{0} weniger passend': '{0} menos adecuados',
   'Erneut versuchen': 'Reintentar',
   'Das Laden des Sprachmodells wurde unterbrochen.': 'Se interrumpió la carga del modelo de lenguaje.',
   'Ob etwas wirklich dazu passt, kann „KI prüft“ beurteilen – die Suche nach Bedeutung findet nur Ähnliches.': 'Si algo realmente combina, lo puede juzgar «Comprobar con IA»: la búsqueda por significado solo encuentra cosas parecidas.',

@@ -21,6 +21,11 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Kern (zum Nachziehen):** `kern/suche/bedeutung.mjs` – `sucheBedeutung` mit `queryLocal` (Frage selbst, `exclude`), `sinnAuswahl` (`SINN_MIN` 0,815,
   `SINN_ABSTAND` 0,012, `SINN_HOECHSTENS` 6), `istPasstFrage`, `frischLaden`, `mitWaechter`. Gemessen mit dem echten e5-small auch an euren 13
   Startgetränken (Tabelle in CLAUDE.md): Kaffee 12 → 2 (Ingwer-Trunk, Melya), Gulasch 9 → 3.
+- **Nachtrag (Klaus über die Hauptsitzung): nichts verschwindet still.** Die Schwelle entscheidet nur, was oben steht. `sucheBedeutungStufen` → `{ oben,
+  weniger }`: die übrigen bis `SINN_BIS` 12 in Rangfolge des rohen Kosinus (auch unter 0,80, Ausschluss-Filter mit), in der App eingeklappt unter
+  „Weniger passend · n“ (`<details class="mehr" id="sinn-weniger">`), Statuszeile „… · 2 nach Bedeutung · 10 weniger passend“. `sucheBedeutung` gibt
+  weiter nur `oben`. Bei euch (gemessen): „Steuererklärung“ oben 0, unten 12; „passendes Getränk zu Gulasch“ oben 3, unten 9. Schnipsel-Mittel
+  gegengemessen: nicht klar besser, gelassen (Tabelle in CLAUDE.md).
 - **App (für euch zu bauen):** Wächter und Rückkehr-Abbruch mit „Erneut versuchen“; ⛶ am Handy nimmt Kopf und fliegende Leiste weg (`body.nur-schmal`,
   Verlaufsschritt, Esc). Bauart der Mixarium-Sitzung per Nachricht geschickt.
 - Proben: `test/kern-bedeutung-schwelle.test.js`, `tests/smoke_neu_sinn_vollbild.mjs`, `tests/gegenprobe_sinn_vollbild.mjs`. ⚠ Am Gerät nicht gemessen.

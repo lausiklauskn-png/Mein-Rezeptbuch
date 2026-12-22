@@ -34,7 +34,7 @@ import { weiterNachStart } from '../kern/oberflaeche/modellablage.mjs';
 import { zine } from './zine.mjs';
 import { kreativbuch } from './kreativbuch.mjs';
 import { notizbuch } from './notizbuch.mjs';
-import { ladeBausteine, korpus as semKorpus, sucheBedeutung, passage as semPassage, frischLaden as semFrisch, mitWaechter as semWaechter } from '../kern/suche/bedeutung.mjs';
+import { ladeBausteine, korpus as semKorpus, sucheBedeutungStufen, passage as semPassage, frischLaden as semFrisch, mitWaechter as semWaechter } from '../kern/suche/bedeutung.mjs';
 import { woche, planen, ausAltemMenu, tagIso, portionenIm, portionenSetzen, entplanenMit, planAufraeumen } from '../kern/modell/plan.mjs';
 import { text as spText, fuelle, sprache as sprWahl, kennt as sprKennt, sprachName, SPRACHEN, gebiet, ladeTabelle } from '../kern/oberflaeche/sprache.mjs';
 import { schluessel as schluesselLager, ANBIETER, erklaerung as schlErklaerung, formPasst, pruefeSchluessel, schluesselAdresse } from '../kern/ki/schluessel.mjs';
@@ -261,7 +261,7 @@ function startRest() {
     const tr = finde(s.frage);
     const sinn = sinnTreffer(tr);
     return `<div class="ueber"><h2>${L('Treffer', 'Results')}</h2><small>${fuelle(L('{0} von {1}', '{0} of {1}'), tr.length, alle.length)}</small></div>` + (tr.length ? `<div class="gitter">${tr.map((r) => karte(r, katVon.get(katVonRezept(r)), true)).join('')}</div>` : sinn.length ? '' : `<div class="leer"><p>${fuelle(L('Nichts gefunden für „{0}“.', 'Nothing found for “{0}”.'), esc(s.frage))}</p></div>`)
-      + (E.sinn ? `<p class="sinn-status" id="sinn-status" role="status">${semStatusHtml()}</p>` : '') + ZU.sinnBlock(sinn, (r) => karte(r, katVon.get(katVonRezept(r)), true));
+      + (E.sinn ? `<p class="sinn-status" id="sinn-status" role="status">${semStatusHtml()}</p>` : '') + ZU.sinnBlock(sinn, (r) => karte(r, katVon.get(katVonRezept(r)), true), sinnWeniger(tr));
   }
   const erstesBild = (id) => katBild(Z.rezepte, Z.kategorien, id);
   h += `<div class="fotokat" role="group" aria-label="${L('Kategorien', 'Categories')}">` + [{ id: 'alle' }, ...kats].map((c) => {
@@ -343,7 +343,7 @@ async function paketLaden(id) {
 }
 
 /* ---------- Sinn-Suche: Modul 03 und 04 der bisherigen App, erst beim Einschalten geladen ---------- */
-const sem = { ids: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '', erneut: false, laden: null, nochmal: 0 };
+const sem = { ids: [], weniger: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '', erneut: false, laden: null, nochmal: 0 };
 /* Hängt das Laden (Klaus 22.12.2026: Handy kurz zu, danach tot bis zum Neustart), endet es über den Wächter (SEM_FRIST ohne Fortschritt) oder bei der
    Rückkehr in den Vordergrund, wenn seitdem nichts mehr kam. Dann wird Modul 03 frisch geladen, einmal von selbst neu versucht, sonst steht in der
    Statuszeile „Erneut versuchen“. globalThis.__semFrist: kürzere Frist nur für Proben. */
@@ -351,7 +351,9 @@ const SEM_FRIST = 90000;
 const semFrist = () => +globalThis.__semFrist || SEM_FRIST;
 /* Treffer der Sinn-Suche zur jetzigen Frage, ohne die, die schon nach Wort gefunden sind. */
 /* Klaus 24.11.: das Suchfeld ist zuerst eine Wortsuche. Nach Bedeutung wird nur gesucht, wenn die Wortsuche nichts findet. */
-function sinnTreffer(wort = finde(s.frage)) { return E.sinn && !wort.length && sem.fuer === s.frage.trim().toLowerCase() ? sem.ids.map(rezept).filter((r) => r && istInhalt(r)) : []; }
+function sinnTreffer(wort = finde(s.frage), welche = sem.ids) { return E.sinn && !wort.length && sem.fuer === s.frage.trim().toLowerCase() ? welche.map(rezept).filter((r) => r && istInhalt(r)) : []; }
+/* Die übrigen in Rangfolge, eingeklappt unter „Weniger passend“ (Hauptsitzung 22.12.2026: nichts verschwindet still). */
+const sinnWeniger = (wort = finde(s.frage)) => sinnTreffer(wort, sem.weniger);
 const semStatusHtml = () => esc(sem.status) + (sem.erneut ? ` <button class="knopf klein" data-a="sinn-erneut">${esc(L('Erneut versuchen', 'Try again'))}</button>` : '');
 const semStatus = (t, erneut = false) => { sem.status = t; sem.erneut = erneut; const el = $('sinn-status'); if (el) el.innerHTML = semStatusHtml(); };
 /* Ladebalken (Klaus 23.11.): das Sprachmodell (beim ersten Mal rund 120 MB) und das Einlesen der Rezepte zeigen ihren Stand. */
@@ -370,8 +372,8 @@ function semBereit() {
 }
 /* Einschalten ohne Frage: vorbereiten; scheitert es, bietet die Meldung „Erneut versuchen“. */
 function semVorbereiten() { semBereit().then(() => melde(L('Sinn-Suche bereit', 'Meaning search ready'))).catch(async (f) => { await semFrischNachFehler(f); melde(L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'), L('Erneut versuchen', 'Try again'), () => A['sinn-erneut']()); }); }
-function semPlanen() { clearTimeout(sem.uhr); if (!E.sinn) return; const f = s.frage.trim().toLowerCase(); if (!f) { sem.ids = []; sem.fuer = ''; return; }
-  if (finde(s.frage).length) { sem.ids = []; sem.fuer = ''; semStatus(''); return; }   /* die Wortsuche hat etwas gefunden: keine Bedeutungssuche */
+function semPlanen() { clearTimeout(sem.uhr); if (!E.sinn) return; const f = s.frage.trim().toLowerCase(); if (!f) { sem.ids = []; sem.weniger = []; sem.fuer = ''; return; }
+  if (finde(s.frage).length) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }   /* die Wortsuche hat etwas gefunden: keine Bedeutungssuche */
   sem.uhr = setTimeout(() => semLauf(f), 350); }
 async function semLauf(f) {
   const f0 = f;
@@ -380,10 +382,11 @@ async function semLauf(f) {
   try {
     const c = await semBereit(); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
     sem.nochmal = 0; sem.erneut = false;
-    sem.ids = await sucheBedeutung(window.SbkimMatch, f, c); sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
-    if (finde(s.frage).length) { sem.ids = []; sem.fuer = ''; semStatus(''); return; }   /* inzwischen findet die Wortsuche etwas */
-    const dazu = sem.ids.filter((u) => rezept(u)).length;
-    sem.status = dazu ? fuelle(L('Nach Wort nichts gefunden · {0} nach Bedeutung', 'Nothing found by word · {0} by meaning'), dazu) : L('Auch nach Bedeutung nichts gefunden', 'Nothing found by meaning either');
+    const st = await sucheBedeutungStufen(window.SbkimMatch, f, c); sem.ids = st.oben; sem.weniger = st.weniger; sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
+    if (finde(s.frage).length) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }   /* inzwischen findet die Wortsuche etwas */
+    const dazu = sem.ids.filter((u) => rezept(u)).length, rest = sem.weniger.filter((u) => rezept(u)).length;
+    sem.status = (dazu ? fuelle(L('Nach Wort nichts gefunden · {0} nach Bedeutung', 'Nothing found by word · {0} by meaning'), dazu) : L('Auch nach Bedeutung nichts gefunden', 'Nothing found by meaning either'))
+      + (rest ? ' · ' + fuelle(L('{0} weniger passend', '{0} less fitting'), rest) : '');
     if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest();
   } catch (f) { console.warn('Sinn-Suche:', f?.message || f); await semFrischNachFehler(f);
     if (f?.art && sem.nochmal < 1 && s.frage.trim().toLowerCase() === f0) { sem.nochmal++; setTimeout(() => semLauf(f0), 0); return; }   /* nach dem finally, das sem.laeuft freigibt */   /* unterbrochen oder hängend: einmal von selbst neu */
@@ -2090,7 +2093,7 @@ const A = {
   'ordner-weg': (e) => { const vorher = { r: Z.rezepte, o: Z.ordner }, o = findeOrdner(Z.ordner, e.dataset.oid), l = ordLoeschen(Z.rezepte, Z.ordner, e.dataset.oid); Z.rezepte = l.rezepte; Z.ordner = l.ordner; sichern(); zeichne();
     melde(fuelle(l.betroffen ? L('Event-Ordner „{0}“ gelöscht, {1} Rezepte bleiben', 'Event folder “{0}” deleted, {1} recipes stay') : L('Event-Ordner „{0}“ gelöscht', 'Event folder “{0}” deleted'), ordTitel(o), l.betroffen), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher.r; Z.ordner = vorher.o; sichern(); zeichne(); }); },
   'zur-suche': () => { if (s.ansicht !== 'start') geh('start'); $('suchfeld')?.focus(); },
-  sinn: () => { if (E.sinn) { E.sinn = false; sem.ids = []; sem.fuer = ''; sichern(); zeichne(); melde(L('Sinn-Suche aus', 'Meaning search off')); return; }
+  sinn: () => { if (E.sinn) { E.sinn = false; sem.ids = []; sem.weniger = []; sem.fuer = ''; sichern(); zeichne(); melde(L('Sinn-Suche aus', 'Meaning search off')); return; }
     frage(L('Sinn-Suche einschalten?', 'Turn on meaning search?'), L('Sie findet Rezepte auch nach Bedeutung, zum Beispiel „etwas Süßes“ oder „Eintopf“. Dafür lädt die App einmalig ein Sprachmodell aus dem Netz (etwa 120 MB). Danach rechnet sie im Gerät; deine Rezepte gehen nirgendwohin.', 'It also finds recipes by meaning, for example “something sweet” or “stew”. For this the app downloads a language model once (about 120 MB). After that it works on the device; your recipes go nowhere.'), L('Einschalten', 'Turn on'), () => { E.sinn = true; sem.status = ''; sichern(); zeichne(); if (s.frage.trim()) semPlanen(); else semVorbereiten(); }, false); },
   'sinn-erneut': () => { sem.erneut = false; sem.nochmal = 0; sem.laeuft = false; const f = s.frage.trim().toLowerCase(); if (f) { semStatus(L('Sinn-Suche wird vorbereitet …', 'Preparing meaning search …')); semLauf(f); } else semVorbereiten(); },
   'suche-leer': () => { s.frage = ''; zeichne(); $('suchfeld')?.focus(); },

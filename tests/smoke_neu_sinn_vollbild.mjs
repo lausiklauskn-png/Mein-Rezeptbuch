@@ -1,7 +1,8 @@
 // Probe im echten Browser (Runde 4c, Klaus 22.12.2026, von der Hauptsitzung weitergegeben) – drei Teile:
 //  1 · Bedeutungssuche mit Schwelle: Modul 04 ist gestellt und antwortet mit den KOSINUSSEN, die mit dem echten Modell (multilingual-e5-small,
 //      quantisiert) an den 42 Startrezepten gemessen wurden (tests/sinn_messwerte.json, Herkunft in CLAUDE.md). „Irgendwas mit Kaffee“ → 2 statt 12,
-//      „passendes Getränk zu Gulasch“ → nur die zwei Gulasch-Gerichte und der Hinweis auf „KI prüft“, „Steuererklärung abgeben“ → ehrlich nichts.
+//      „passendes Getränk zu Gulasch“ → nur die zwei Gulasch-Gerichte und der Hinweis auf „KI prüft“, „Steuererklärung abgeben“ → oben ehrlich nichts.
+//      Darunter eingeklappt „Weniger passend · n“ in Rangfolge bis 12 (Karottenkuchen bei „Kuchen mit Obst“, Frucht-Shake und Couscous bei Gulasch).
 //  2 · Sinn-Suche nach einer Unterbrechung: Modul 03 ist gestellt. Die erste Ladung hängt; nach Verstecken und Wieder-Zeigen der Seite wird sie
 //      verworfen, Modul 03 frisch geladen, und der zweite Versuch gelingt. Ein Fehlerfall zeigt „Erneut versuchen“, der Knopf bringt Treffer.
 //      Der Wächter (Frist ohne Fortschritt, hier über globalThis.__semFrist verkürzt) beendet eine hängende Ladung auch ohne Sichtbarkeitswechsel.
@@ -27,16 +28,21 @@ const DB = `(async (fn) => { const d = await new Promise((g, s) => { const a = i
   await new Promise((g, s) => { const t = d.transaction('zustand', 'readwrite'); t.objectStore('zustand').put(neu, 'alles'); t.oncomplete = g; t.onerror = () => s(t.error); }); return neu; })`;
 const lies = async (p) => { for (let i = 0; i < 40; i++) { const z = await p.evaluate(`${DB}()`); if (z?.zustand) return z; await warte(150); } return null; };
 
-/* Gestelltes Modul 04: antwortet je Frage mit den gemessenen Kosinussen (queryLocal und queryLocalMulti, wie das echte). */
+/* Gestelltes Modul 04: antwortet je Frage mit den gemessenen Kosinussen (queryLocal ab dem Boden 0,80 wie das echte, und match() für die
+   Rangfolge unten). Die Vektoren aus dem gestellten Modul 03 tragen im ersten Wert die Nummer des Textes (window.__texte / __fragen). */
 const M04 = `(function (g) { var MESS = ${JSON.stringify(MESS)};
-  function antwort(text, corpus) { var l = MESS[String(text).toLowerCase()] || []; return l.map(function (x) { var c = corpus.find(function (e) { return e.label === x.l; }); return c ? { label: c.label, score: x.c, anchorId: c.anchorId, bm25: 0 } : null; }).filter(Boolean); }
+  function kos(frage, text) { var l = MESS[String(frage).toLowerCase()] || [], best = null; l.forEach(function (x) { if (String(text).indexOf(x.l) === 0 && (!best || x.l.length > best.l.length)) best = x; }); return best ? best.c : 0.7; }
+  function antwort(text, corpus) { var l = (MESS[String(text).toLowerCase()] || []).filter(function (x) { return x.c >= 0.80; }); return l.map(function (x) { var c = corpus.find(function (e) { return e.label === x.l; }); return c ? { label: c.label, score: x.c, anchorId: c.anchorId, bm25: 0 } : null; }).filter(Boolean); }
   g.SbkimMatch = { queryLocal: function (t, k, o) { g.__aufrufe = (g.__aufrufe || 0) + 1; return Promise.resolve(antwort(t, o.corpus).slice(0, k)); },
     queryLocalMulti: function (q, k, o) { g.__aufrufe = (g.__aufrufe || 0) + 1; return Promise.resolve(antwort(q[0], o.corpus).slice(0, k)); },
+    match: function (q, p) { return kos(g.__fragen[-q[0] - 1], g.__texte[p[0] - 1]); },
+    parseExclusions: function () { return null; }, applyExclusions: function (c) { return c.slice(); },
     expandQuerySimple: function (t) { return [t]; } }; })(window);`;
 /* Gestelltes Modul 03. art: 'gut' | 'haengt' | 'fehler'. Jede Ladung zählt mit (window.__lad). */
 const M03 = (art) => `(function (g) { g.__lad = (g.__lad || []).concat(['${art}']);
   var init = function () { ${art === 'gut' ? 'return Promise.resolve();' : art === 'fehler' ? 'return Promise.reject(new Error("gestellt"));' : 'return new Promise(function () {});'} };
-  g.SbkimEmbedding = { init: init, isReady: function () { return ${art === 'gut'}; }, embedPassage: function () { return Promise.resolve(new Float32Array(384)); }, embedQuery: function () { return Promise.resolve(new Float32Array(384)); } }; })(window);`;
+  g.SbkimEmbedding = { init: init, isReady: function () { return ${art === 'gut'}; }, embedPassage: function (t) { g.__texte = g.__texte || []; g.__texte.push(t); var v = new Float32Array(384); v[0] = g.__texte.length; return Promise.resolve(v); },
+    embedQuery: function (t) { g.__fragen = g.__fragen || []; g.__fragen.push(t); var v = new Float32Array(384); v[0] = -g.__fragen.length; return Promise.resolve(v); } }; })(window);`;
 
 /** folge: Art je Ladung von Modul 03 (die erste, dann jede frische); danach immer 'gut'. */
 async function seite({ breite = 412, hoehe = 900, folge = ['gut'], frist = 0, sinn = true } = {}) {
@@ -53,6 +59,7 @@ async function seite({ breite = 412, hoehe = 900, folge = ['gut'], frist = 0, si
 }
 const frage = async (p, t) => { await p.fill('#suchfeld', ''); await p.fill('#suchfeld', t); };
 const treffer = (p) => p.evaluate(() => [...document.querySelectorAll('#sinn-treffer .karte strong')].map((e) => e.textContent.trim()));
+const weniger = (p) => p.evaluate(() => { const d = document.getElementById('sinn-weniger'); return { offen: d ? d.open : null, titel: d?.querySelector('summary')?.textContent.trim() || '', namen: d ? [...d.querySelectorAll('.karte strong')].map((e) => e.textContent.trim()) : [] }; });
 const status = (p) => p.evaluate(() => document.getElementById('sinn-status')?.textContent.trim() || '');
 async function warteAuf(p, fn, ms = 8000) { const bis = Date.now() + ms; while (Date.now() < bis) { if (await p.evaluate(fn)) return true; await warte(150); } return false; }
 
@@ -63,14 +70,26 @@ try {
     await frage(p, 'Irgendwas mit Kaffee'); await warteAuf(p, () => /nach Bedeutung|nichts gefunden/.test(document.getElementById('sinn-status')?.textContent || ''));
     let t = await treffer(p);
     ok(t.length === 2 && t.some((x) => x.startsWith('Melya')) && t.some((x) => x.startsWith('Heißer Ingwer')), '„Irgendwas mit Kaffee“: zwei Treffer (Ingwer-Trunk und Melya) statt zwölf', JSON.stringify(t));
-    ok(/2 nach Bedeutung/.test(await status(p)), 'die Statuszeile nennt 2', await status(p));
+    ok(/2 nach Bedeutung · 10 weniger passend/.test(await status(p)), 'die Statuszeile nennt beides: 2 nach Bedeutung · 10 weniger passend', await status(p));
+    let w = await weniger(p);
+    ok(w.offen === false && w.namen.length === 10, 'darunter eingeklappt „Weniger passend · 10“', JSON.stringify(w));
+    ok(/Weniger passend · 10/.test(w.titel), 'die Zeile heißt „Weniger passend · 10“', w.titel);
+    ok(w.namen[0]?.startsWith('Frucht-Shake') && !w.namen.some((x) => x.startsWith('Melya')), 'unten in Rangfolge, ohne die Treffer von oben', JSON.stringify(w.namen));
     ok(!(await p.locator('#sinn-passt').count()), 'keine „passt zu“-Frage: kein Hinweis auf „KI prüft“');
     await frage(p, 'passendes Getränk zu Gulasch'); await warteAuf(p, () => document.querySelectorAll('#sinn-treffer .karte').length > 0 && !document.getElementById('sinn-treffer').textContent.includes('Melya'));
     t = await treffer(p);
     ok(t.length && t.every((x) => /Gulasch/.test(x)), '„passendes Getränk zu Gulasch“: höchstens die Gulasch-Gerichte', JSON.stringify(t));
+    w = await weniger(p);
+    ok(!t.some((x) => /Frucht-Shake|Couscous/.test(x)) && w.namen.some((x) => x.startsWith('Frucht-Shake')) && w.namen.some((x) => x.startsWith('Couscous')), 'Frucht-Shake und Couscous stehen nicht oben, aber eingeklappt darunter', JSON.stringify({ t, w: w.namen }));
     ok(await p.locator('#sinn-passt').isVisible(), 'unter den Treffern steht der Hinweis, dass „KI prüft“ so etwas beurteilen kann', await p.evaluate(() => document.getElementById('sinn-passt')?.textContent || 'fehlt'));
     await frage(p, 'Steuererklärung abgeben'); await warteAuf(p, () => /Auch nach Bedeutung nichts gefunden/.test(document.getElementById('sinn-status')?.textContent || ''));   /* nicht nur „nichts gefunden“: das steht schon in „Nach Wort nichts gefunden · 2 …“ */
     ok((await treffer(p)).length === 0 && /Auch nach Bedeutung nichts gefunden/.test(await status(p)), '„Steuererklärung abgeben“: ehrlich nichts', JSON.stringify({ st: await status(p), t: await treffer(p), wort: await p.evaluate(() => document.querySelectorAll('main .gitter:not(#sinn-treffer) .karte').length), aufrufe: await p.evaluate(() => window.__aufrufe) }));
+    w = await weniger(p);
+    ok(w.namen.length === 12 && /Auch nach Bedeutung nichts gefunden · 12 weniger passend/.test(await status(p)), 'Fremdes: oben nichts, unten trotzdem die Rangfolge (12, eingeklappt)', JSON.stringify({ st: await status(p), w }));
+    await frage(p, 'Kuchen mit Obst'); await warteAuf(p, () => /6 nach Bedeutung · 6 weniger passend/.test(document.getElementById('sinn-status')?.textContent || ''));
+    if (await p.locator('#sinn-weniger summary').count()) await p.click('#sinn-weniger summary'); w = await weniger(p);
+    const karotte = await p.evaluate(() => { const k = [...document.querySelectorAll('#sinn-weniger .karte')].find((e) => /Karottenkuchen/.test(e.textContent)); return k ? k.getBoundingClientRect().height > 0 : false; });
+    ok(w.offen && karotte, '„Kuchen mit Obst“: Saftiger Karottenkuchen steht im aufgeklappten Teil und ist zu sehen', JSON.stringify({ t: await treffer(p), w }));
     ok(!p.fehler.length, 'keine Fehler auf der Seite', p.fehler.join(' | '));
     await p.context().close();
   }
