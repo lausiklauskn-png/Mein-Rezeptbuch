@@ -2371,3 +2371,41 @@ Klaus mit Bild: *„wenn ich auf der linken Seite die Navi-Leiste scrollen will,
 - **Jetzt:** Der Mittelteil steht in `.rail-mitte` (`overflow-y:auto`, `overscroll-behavior:contain`); Kopf (Logo, Knöpfe) und Breiten-Griff bleiben stehen. `margin:0 -10px;padding:… 10px` hält den Kasten so breit wie die Leiste, sonst schnitte er eingeklappt die Navi-Zahl ab. Gilt in jeder Ansicht.
 - Probe `tests/smoke_neu_leiste_scroll.mjs` **21 grün · 0 ROT** (1280 × 560, Rad und Finger, Ende der Leiste, sechs Ansichten inkl. Einkauf mit 40 Posten; auf main 7 grün · 6 ROT). Gegenprobe von Hand in einer Wegwerf-Kopie: ohne `overflow-y` 7 ROT, ohne `overscroll-behavior` 3 ROT (am Ende lief das Rad 1654 px in die Einkaufsliste), ohne den Rand 1 ROT (Zahl abgeschnitten).
 - ⚠ Am Gerät nicht gemessen. Mixarium: eigene Navi, gesondert prüfen.
+
+## 🔢 Zahlen mittig · Rezeptkopf bei schmaler Spalte · Leiste auf vier Seiten (Klaus 22.12.2026, Tab S6 quer, PWA 0.39.0, Kern unverändert)
+
+- **Zahlen mittig** (*„die Stückzahlen sollen in der Mitte sein“*): gemessen auf main 1–3 px aus der Mitte (Ziffer saß hier eher hoch, fliegende Leiste 4/6 px,
+  Schrift ×1,3 bis 2,5/5,5). Die Pille hatte feste px-Höhe; jetzt `inline-block`, `line-height:1`, Abstände in em, `text-box:trim-both cap alphabetic`
+  (ohne Unterstützung: inline-flex). ⚠ In einem Flex-Kasten greift text-box nicht (gemessen 4,5 zu 6,5 px). Eingeklappt rechts an der Leistenkante verankert.
+- **Rezeptkopf** (Foto: Leiste bis zur Mitte, Name Wort für Wort über dem Bild): bei 1280 × 800 blieben dem Rezept 160 px, und der Name ragte um
+  `clamp(36px,5vw,60px)` – am Fenster gerechnet – 60 px in ein 90 px hohes Bild. Jetzt Detail-Spalte mindestens 420 px (Liste gibt bis 240 nach), Leiste
+  höchstens `min(50vw, 100vw − 680 px × Schriftzoom)` (JS `railMax` und CSS), `@container detail (max-width:559px)` → der Name ragt gar nicht ins Bild,
+  `hyphenate-limit-chars:10 4 4`. Bei breiter Spalte beginnt der Name weiter im auslaufenden Bildrand (Klaus 26.11., von der Hauptsitzung bestätigt).
+  ⚠ **Damit geht die Leiste nicht mehr bis zur halben Fensterbreite, wenn das Fenster schmal ist:** bei 1280 px höchstens 600 px, bei 1000 px 320 px,
+  mit Schrift 140 % bei 1280 px 328 px. Wer breiter zieht, bleibt an dieser Grenze stehen.
+  ⚠ Zwei Regeln sind wieder raus (Titelgröße und Hineinragen in `cqi`): keine Probe konnte sie von ihrem Fehlen unterscheiden.
+- **Leiste links, rechts, oben, unten** (*„Navi-Leiste löst sich und ich kann sie nach unten, nach rechts oder nach oben hinlegen“*): `E.railSeite`
+  'l'|'r'|'o'|'u'. Langdruck auf die Leiste oder Maus am ✥ → die Leiste löst sich, vier Ablageziele, loslassen rastet ein. Beharrt wird nur auf der
+  Ausgangsseite, sonst gilt der nächste Rand. Ein Tipp auf ✥ öffnet die Auswahl der vier Lagen (ersetzt „ein Tipp wechselt die Seite“). Oben/unten eine
+  Zeile mit eigenem waagrechtem Scroll; Drucken und Bibliothek als Menü am Knopf (fest im Fenster, Tipp daneben schließt); keine Breiten-Kante; der Inhalt
+  bekommt `--rail-h`. Der Kommentar vom 25.11. („Oben und unten gibt es nicht“) ist benannt ersetzt. Unter 1000 px (Handy, Tablet-Teilansicht 600–900 px)
+  bleibt die fliegende Leiste, auch mit gemerkter Lage „oben“.
+- **Drüberstreichen öffnet** (Nachtrag Klaus 22.12.2026, Handy und Tablet-Teilansicht): ein Streichen mit dem Finger über den Griff öffnet die fliegende
+  Leiste (bis dahin verschob es sie sofort); verschoben wird erst nach dem Langdruck (450 ms), mit der Maus wie bisher. Ein Wisch vom Rand herein öffnet sie
+  ebenso: Streifen `RAND_STREIFEN` = 16 px am Rand der Leistenseite, nur bis `RAND_NAEHE` = 120 px vom Griff, ≥ 24 px nach innen und deutlich mehr hinein
+  als quer (Touch-Ereignisse, die laufen auch beim Scrollen weiter). Der Wisch zwischen den Bildschirmen beginnt nicht in diesem Streifen.
+- Proben: `tests/smoke_neu_leiste_vier.mjs` (`NUR=1,2,3,4`) **360 grün · 0 ROT** (Teile 1–3 auf main 117 grün · 42 ROT, Teil 4 auf main 25 grün · 10 ROT),
+  Gegenprobe `tests/gegenprobe_leiste_vier.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`) **27 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**
+  (Teile 1–3 im vollen Lauf 23, die vier Fälle von Teil 4 einzeln nachgefahren) (der erste Lauf meldete 22 · 0 · 1: die rote Zeile eines
+  Falls trug „Leiste“ statt „Knopf“ – im Prüfwerkzeug, nachgefahren). Rückgabewerte direkt gelesen. `npm test` 599 · 0; Nachbarn grün: leiste_scroll 21,
+  bibliothek 62, optik 61, navi (Teil 2) 27; wie auf main: `smoke_neu_bedienung` 3 ROT, `smoke_neu` „Vorschaubilder“ wackelt.
+- Lighthouse (lokal, python http.server, Handy-Profil, je 5 Läufe abwechselnd, Median): main 68 · FCP 3,20 s · LCP 9,84 s · TBT 87 ms → 68 · 3,20 s ·
+  9,94 s · 78 ms (LCP-Spannen 9,76–10,07 / 9,66–10,00 s überlappen). Auf dem Startweg +4,3 KB gepackt (app.mjs +2,2, app.css +2,1): die Zeile oben/unten
+  muss beim Start stehen können, darum nicht nachgeladen. Nach dem Nachtrag „Drüberstreichen“ (+0,6 KB) nicht neu gemessen.
+  Benannt nachgezogen: `smoke_neu_navi` (Grenze 640 → 600 bei 1280 px), `smoke_neu_bedienung` und `smoke_neu_optik` (Tipp auf ✥ öffnet die Auswahl),
+  `gegenprobe_navi` (Anker).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · Androids Schriftgröße nachgestellt (Schrift der Pille ×1,3), nicht die echte WebView · gemessen mit der
+  Schrift dieses Behälters, nicht mit Samsungs · ohne text-box (ältere WebView) sitzt die Ziffer wie bisher bis ~2 px aus der Mitte · „das Ziehen der Leiste
+  bewegt die Seite nicht“ (touchmove-Riegel) und die Nähe zum Griff (`RAND_NAEHE`) haben keinen Gegenprobe-Fall · ein Tipp kurz (300 ms) nach einem
+  Strich kam in der Probe ohne click an, mit 700 ms Abstand in jedem Lauf – am Gerät nicht geprüft, ob ein Finger das trifft · die toten Anker in `gegenprobe_bibliothek` (2) und `gegenprobe_tresorordner` (1)
+  gibt es auf main genauso.

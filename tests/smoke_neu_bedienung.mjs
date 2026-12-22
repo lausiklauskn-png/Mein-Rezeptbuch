@@ -224,7 +224,8 @@ try {
   ok(await p.evaluate(() => document.body.dataset.rail) === 'r', 'ein kurzer Zug ohne langen Druck verschiebt nichts');
   await zug('pointerdown', n.x + 10, n.y + 5); await p.waitForTimeout(520); for (const x of [900, 500, 120]) await zug('pointermove', x, n.y + 20); await zug('pointerup', 120, n.y + 20); await p.waitForTimeout(250);
   ok(await p.evaluate(() => document.body.dataset.rail) === 'l' && (await box(p, '#kopf')).x < 2, 'lange drücken und nach links ziehen: wieder links');
-  await p.waitForTimeout(450); await p.click('.rail-griff'); await p.waitForTimeout(150); ok(await p.evaluate(() => document.body.dataset.rail) === 'r', 'ein Tipp auf den Griff wechselt die Seite (auch ohne Ziehen erreichbar)');
+  /* benannt ersetzt 22.12.2026: ein Tipp auf den Griff wechselte bis dahin die Seite; seit es vier Lagen gibt, öffnet er die Auswahl */
+  await p.waitForTimeout(450); await p.click('.rail-griff'); await p.waitForTimeout(150); await p.click('.rail-wahl [data-l="r"]'); await p.waitForTimeout(250); ok(await p.evaluate(() => document.body.dataset.rail) === 'r', 'ein Tipp auf den Griff öffnet die Auswahl, „Rechts“ legt sie rechts hin (auch ohne Ziehen erreichbar)');
   await k.close();
 
   console.log('9 · Zwei Spalten nach dem Rezeptbereich: die Zubereitung liegt ganz im Bild');

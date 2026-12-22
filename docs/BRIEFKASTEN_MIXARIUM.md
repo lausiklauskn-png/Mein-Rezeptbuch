@@ -14,6 +14,19 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AO · 22.12.2026 · PWA 0.39.0, Kern unverändert (Zahlen mittig, Rezeptkopf bei schmaler Spalte, Leiste auf vier Seiten)
+
+- **Gelesen:** euer `docs/ABGLEICH_REZEPTBUCH.md` (Runde 30/29) – nichts Neues für dieses Paket.
+- **Klaus (22.12.2026, Tab S6 quer):** *„die Stückzahlen sollen in der Mitte sein“* · Foto: Leiste bis zur Mitte gezogen, der Rezeptname Wort für Wort über
+  dem Bild · *„Navi-Leiste löst sich und ich kann sie nach unten, nach rechts oder nach oben hinlegen“* (Mixarium: links/rechts/unten).
+- **Hier:** Zahl-Pille `inline-block` + `text-box:trim-both cap alphabetic` (⚠ in inline-flex greift text-box nicht), Detail-Spalte ≥ 420 px, Leiste höchstens
+  `min(50vw, 100vw − 680 px × Schriftzoom)`, `@container detail (max-width:559px)` ohne Hineinragen ins Bild; `E.railSeite` 'l'|'r'|'o'|'u' mit vier
+  Ablagezielen, Tipp auf ✥ = Auswahl, oben/unten eine Zeile mit Menüs am Knopf. Einzelheiten in CLAUDE.md.
+- **Nachtrag „Drüberstreichen öffnet“ (Handy, Tablet-Teilansicht):** Finger-Strich über den Griff öffnet (verschoben wird erst nach dem Langdruck), Wisch vom
+  Rand herein (16 px, nahe dem Griff) öffnet; der Wisch zwischen den Bildschirmen beginnt dort nicht.
+- **Mixarium:** baut dasselbe parallel (Sitzung session_01PwFFS4SvuQSFQ1zuZjrHBe); die Bauart ist ihr per Nachricht geschickt (Zielwahl, Maße, Fallen).
+- Proben: `tests/smoke_neu_leiste_vier.mjs`, `tests/gegenprobe_leiste_vier.mjs`. ⚠ Am Gerät nicht gemessen.
+
 ## Runde AN · 22.12.2026 · PWA 0.38.1, Kern unverändert (Seitenleiste scrollt selbst)
 
 - **Klaus (22.12.2026, Tab S6 quer, mit Bild):** die linke Navi-Leiste ließ sich nicht scrollen, stattdessen bewegte sich die rechte Seite; die Bibliothek
@@ -21,18 +34,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Hier:** Mittelteil der Leiste in `.rail-mitte` (`overflow-y:auto`, `overscroll-behavior:contain`, Rand `margin:0 -10px` gegen abgeschnittene Zahlen);
   Kopf und Breiten-Griff bleiben stehen. Probe `tests/smoke_neu_leiste_scroll.mjs` (auf main 7 grün · 6 ROT, jetzt 21 grün).
 - **Mixarium:** von der Hauptsitzung im selben Zug gebaut (`.nav-mitte`, gemessen auf main: Leiste 567 px bei 560 hoch, unten abgeschnitten, kein Scroll).
-
-## Runde AM · 21.12.2026 · Kern 0.51.0 → 0.52.0, PWA 0.37.0 → 0.38.0 (Paket K: Einkaufsliste mit Läden als eigene Listen, Mitscrollen)
-
-- **Gelesen:** euer `docs/ABGLEICH_REZEPTBUCH.md` (Runde 27/26, Paket H/G) – nichts davon widerspricht diesem Paket. Runde AL/AK (J, L) sind im Mixarium
-  noch nicht nachgezogen; der Pin 0.52.0 bringt ihre Kern-Teile mit (geprüft: Mixarium `npm test`, Bibliothek, Tresor-Ordner, Datei, Text-Teilen grün).
-- **Klaus (21.12.2026):** beim Ziehen scrollte die Liste nicht mit (bei langer Liste nichts nach oben zu setzen) · *„Fischgerichte … im Fischladen …
-  einzelne Zutaten per Drag and Drop herauslösen … in den neuen Laden … auch die Reihenfolge … containerübergreifend.“*
-- **Kern (per Pin):** neu `modell/laeden.mjs` (`aufteilen`, `zeileVerschieben`, `zeilenInLaden`, `ladenNeu`, `ladenUmbenennen`, `ladenLoeschen`, `ladenVon`,
-  `gruppeVon`, `ladenMit({ gruppen })`); in `modell/einkauf.mjs` nur `ladenListe`, `zuordnungAufraeumen` (Startweg). Daten neben der Liste:
-  `zuLaden`, `zuGruppe`, `reihen` – die Posten nennt der Kern nur beim Schlüssel (Mixarium: `String(p.id)`). `druckListe` kennt `abschnitt`.
-- **App (beide, im selben Paket gebaut):** Läden als Spalten (breit) bzw. untereinander (schmal), Posten ziehen (Laden, Gruppe, Stelle; Maus sofort,
-  Finger 350 ms), Notieren je Laden mit Mikrofon, ✎ Umbenennen/Löschen, Druck und Teilen nach Läden, Rand-Mitscrollen auch fürs Gruppen-Ziehen
-  (Warengruppen, Kategorien, Ordner). Alles lädt erst mit der Liste (`neu/einkauf-ziehen.mjs`, `neu/einkauf.css`) – Lighthouse sonst schlechter.
-- **Nur hier:** ein Gericht oben (`quelle-chip`) auf einen Laden ziehen → alle seine Zutaten dorthin. Das Mixarium hat keine Gericht-Kärtchen über der Liste.
-- Proben: `test/kern-einkauf-laeden.test.js`, `tests/smoke_neu_einkauf_laeden.mjs`, `tests/gegenprobe_einkauf_laeden.mjs` (Zahlen in CLAUDE.md). ⚠ Am Gerät nicht gemessen.

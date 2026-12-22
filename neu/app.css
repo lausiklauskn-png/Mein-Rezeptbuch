@@ -1397,3 +1397,64 @@ img.vorschau{filter:blur(6px)}   /* Vorschaubild der Startrezepte, bis das schar
 .bib-feld{width:100%;margin:10px 0 2px}
 .bib-feld input.feld{display:block;width:100%;padding:10px 44px 10px 12px;font-size:15px}
 .mitmik:has(input) .mik{top:50%;bottom:auto;transform:translateY(-50%)}
+/* Klaus 22.12.2026: „die Stückzahlen sollen in der Mitte sein“. Die Pille hatte eine feste Höhe in px und eine Schrift in px; wo die Ziffer
+   darin saß, entschieden Ober- und Unterlänge der Schrift (gemessen: 1–3 px aus der Mitte, mit größerer Schrift mehr). Jetzt wächst die Pille
+   mit ihrer Schrift (em), und text-box schneidet die Zeile auf Versalhöhe bis Grundlinie zu: oben und unten bleibt derselbe Abstand. */
+.zahl,.kopf.zu .rail-n .zahl,.nz-kopf .nz-zahl,.rail-n.nz-kopf .nz-zahl{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:auto;line-height:1;min-width:1.72em;padding:.32em .45em;border-radius:999px;font-variant-numeric:tabular-nums}
+@supports (text-box:trim-both cap alphabetic){.zahl,.kopf.zu .rail-n .zahl,.nz-kopf .nz-zahl,.rail-n.nz-kopf .nz-zahl{display:inline-block;text-align:center;text-box:trim-both cap alphabetic;padding:.45em .45em}}   /* in einem Flex-Kasten (inline-flex) greift text-box nicht: gemessen 4,5 zu 6,5 px */
+.kopf.zu .rail-n .zahl{min-width:1.6em;padding-left:.2em;padding-right:.2em;left:auto;right:calc((100% - 62px) / 2 + 1px)}   /* rechts an der Leistenkante verankert: wächst die Schrift, wächst die Pille nach innen statt über den Rand (gemessen: 1 px hinaus) */   /* eingeklappt schmal halten: die Leiste ist 62 px breit, die Zahl steht neben dem Symbol */
+/* Klaus 22.12.2026 (Foto, Tab S6 quer, Seitenleiste bis zur Mitte gezogen): rechts blieb ein schmaler Streifen, der Name stand Wort für Wort
+   untereinander („To-biko“) und lag über dem Bild. Gemessen bei 1280 × 800: Leiste 640 + Liste 400 → Detail-Spalte 160 px, und der Name ragte
+   um --ueber = clamp(36px,5vw,60px) – am FENSTER gerechnet – 60 px in ein 90 px hohes Bild. Jetzt:
+   · die Detail-Spalte behält mindestens 420 px (die Liste gibt bis 240 px nach, die Leiste darf nur so breit werden, dass das reicht),
+   · unter 560 px Spaltenbreite (Container-Query an der Spalte, nicht am Fenster) ragt der Name gar nicht mehr ins Bild, er steht darunter,
+   · kurze Wörter werden nicht getrennt. Bei 420 px Spalte passt der Name in 25 px auf ein bis zwei Zeilen; eine eigene Titelgröße braucht es nicht. */
+@media(min-width:1000px){
+ .md:not(.nur){grid-template-columns:minmax(clamp(160px,100% - 420px,240px),400px) minmax(min(420px,100% - 160px),1fr)}
+ .kopf:not(.zu){width:max(150px,min(var(--rail-b,204px),50vw,100vw - 680px * var(--z,1)))}
+ .md-detail{container:detail/inline-size}
+ .md-detail .rezept-held h1{hyphenate-limit-chars:10 4 4}   /* kurze Wörter (unter 10 Zeichen) werden nie getrennt: „To-biko“ */
+}
+@container detail (max-width:559px){.md-detail .rezept-held{--ueber:0px}}
+/* Seitenleiste oben oder unten (Klaus 22.12.2026: „nach unten, nach rechts oder nach oben hinlegen“): eine Zeile mit kleinem Logo, „＋ Rezept“,
+   den Bereichen (Symbol und Name, eingeklappt nur Symbole) und ihren Zahlen. Passt sie nicht, scrollt die Zeile waagrecht in sich. Drucken und
+   Bibliothek öffnen als Menü (railQuerLage). Keine Breiten-Ziehkante. Der Inhalt bekommt den Platz darunter bzw. darüber (--rail-h). */
+@media(min-width:1000px){
+ body:is([data-rail="o"],[data-rail="u"]) .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ body[data-rail="u"] .app{grid-template-rows:minmax(0,1fr) auto}
+ body:is([data-rail="o"],[data-rail="u"]) .kopf,body:is([data-rail="o"],[data-rail="u"]) .kopf.zu{width:auto;height:auto;flex-direction:row;align-items:center;gap:6px;padding:6px 10px;min-width:0;background:linear-gradient(90deg,var(--k1),var(--k2) 45%,var(--k3));box-shadow:0 1px 0 var(--line)}
+ body[data-rail="o"] .kopf{top:env(safe-area-inset-top,0px)}
+ body[data-rail="u"] .kopf{order:2;top:auto;bottom:0;box-shadow:0 -1px 0 var(--line);padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+ body:is([data-rail="o"],[data-rail="u"]) .rail-oben,body:is([data-rail="o"],[data-rail="u"]) .kopf.zu .rail-oben{flex-direction:row;flex-wrap:nowrap;padding:0;gap:4px;flex:none}
+ body:is([data-rail="o"],[data-rail="u"]) .rail-oben .logo{width:30px;height:30px;margin:0;border-radius:7px}
+ body:is([data-rail="o"],[data-rail="u"]) .kopf:not(.zu) .rail-oben .name{order:0;flex:none;white-space:nowrap;font-size:13px;line-height:1.15;max-width:12em;overflow:hidden;text-overflow:ellipsis}
+ body:is([data-rail="o"],[data-rail="u"]) .rail-mitte,body:is([data-rail="o"],[data-rail="u"]) .kopf.zu .rail-mitte{flex-direction:row;align-items:center;align-self:center;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;margin:0;padding:2px 2px 4px;gap:2px}
+ body:is([data-rail="o"],[data-rail="u"]) .rail-mitte>*{flex:none}
+ body:is([data-rail="o"],[data-rail="u"]) .rail-neu,body:is([data-rail="o"],[data-rail="u"]) .kopf.zu .rail-neu{margin:0 6px 0 0;min-height:34px;width:auto;padding:0 12px}
+ body:is([data-rail="o"],[data-rail="u"]) .rail-n{padding:7px 10px;gap:7px;white-space:nowrap}
+ body:is([data-rail="o"],[data-rail="u"]) .kopf.zu .rail-n .zahl{position:static;margin-left:2px}
+ body:is([data-rail="o"],[data-rail="u"]) .kopf .rail-n.nz-kopf .nz-zahl{position:static}
+ body:is([data-rail="o"],[data-rail="u"]) .druck,body:is([data-rail="o"],[data-rail="u"]) .bib{display:block;position:static}
+ body:is([data-rail="o"],[data-rail="u"]) .kopf :is(.dr-inhalt,.bib-inhalt),body:is([data-rail="o"],[data-rail="u"]) .kopf.zu :is(.dr-inhalt,.bib-inhalt){display:grid;position:fixed;z-index:60;width:max-content;min-width:230px;max-width:min(360px,calc(100vw - 16px));overflow:auto;overscroll-behavior:contain;padding:8px;border-radius:14px;background:var(--k2);color:var(--kopf-schrift);box-shadow:0 12px 32px rgba(0,0,0,.22),0 0 0 1px var(--line)}
+ body[data-rail="o"] .kopf :is(.dr-pf,.bib-pf){transform:rotate(180deg)}
+ body[data-rail="o"] .kopf .auf :is(.dr-pf,.bib-pf){transform:none}
+ body[data-rail="u"] .kopf :is(.dr-pf,.bib-pf){transform:none}
+ body[data-rail="u"] .kopf .auf :is(.dr-pf,.bib-pf){transform:rotate(180deg)}
+ body:is([data-rail="o"],[data-rail="u"]) .md{height:calc(100svh - var(--rail-h,0px) - env(safe-area-inset-top,0px))}
+ /* Ablageziele beim Ziehen: alle vier gestrichelt, das gewählte gefüllt */
+ .rail-ort{position:fixed;z-index:69;pointer-events:none;border:2px dashed color-mix(in srgb,var(--akz) 55%,transparent);border-radius:14px}
+ .rail-ort.l{left:4px;top:4px;bottom:4px;width:min(var(--rail-b,204px),30vw)}.rail-ort.r{right:4px;top:4px;bottom:4px;width:min(var(--rail-b,204px),30vw)}
+ .rail-ort.o{top:4px;left:calc(min(var(--rail-b,204px),30vw) + 12px);right:calc(min(var(--rail-b,204px),30vw) + 12px);height:52px}
+ .rail-ort.u{bottom:4px;left:calc(min(var(--rail-b,204px),30vw) + 12px);right:calc(min(var(--rail-b,204px),30vw) + 12px);height:52px}
+ .rail-ort.zu.l,.rail-ort.zu.r{width:62px}
+ .rail-ort.an{border-style:solid;border-color:var(--akz)}
+ .rail-ziel.o,.rail-ziel.u{left:0;right:0;width:auto;height:56px}
+ .rail-ziel.o{top:0;bottom:auto}.rail-ziel.u{bottom:0;top:auto}
+ body.rail-zieht .kopf{opacity:.55;cursor:grabbing;box-shadow:0 14px 40px rgba(0,0,0,.25);outline:2px dashed var(--akz);outline-offset:-2px}
+}
+.rail-wahl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rail-wahl .knopf{display:flex;align-items:center;gap:10px;justify-content:flex-start;min-height:48px}
+.rail-wahl-bild{width:30px;height:22px;border-radius:4px;border:1.5px solid currentColor;position:relative;flex:none;opacity:.8}
+.rail-wahl-bild::after{content:"";position:absolute;background:currentColor;opacity:.6}
+.rail-wahl-bild.l::after{left:0;top:0;bottom:0;width:8px}.rail-wahl-bild.r::after{right:0;top:0;bottom:0;width:8px}
+.rail-wahl-bild.o::after{left:0;right:0;top:0;height:6px}.rail-wahl-bild.u::after{left:0;right:0;bottom:0;height:6px}
