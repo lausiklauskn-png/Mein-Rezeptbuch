@@ -2639,3 +2639,26 @@ allein in Zeile 2 · Vollbild → richtig („03:38 Zub.“ neben „2 Pers.“,
   Knopf außerhalb des Fensters).
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · ein Einzeltipp aufs Symbol öffnet die große Uhr 280 ms später als bisher · die Matrix misst das Ablageziel
   ohne den Rand des Android-Fensters selbst.
+
+## 🌙 Kochuhr im Standby (Klaus 22.12.2026: „die Uhr soll laufen, auch wenn das Tablet oder Handy in Standby geht … Irgendwie muss es da eine Einstellung geben“, PWA 0.41.1)
+
+- **Die Zeit lief schon in #602 im Standby weiter** (Rechnung aus dem Startzeitpunkt); eine eigene Probe dafür fehlte – jetzt: gestellte Uhr +10 min bei
+  verborgener Seite → 10 min weniger Restzeit (auf main schon grün, wie erwartet).
+- **APK** (`paket/android/KochuhrPlugin.java.vorlage`): genau geplant wird jetzt mit **`setAlarmClock`** (klingelt auch im Doze, Wecker-Symbol in der
+  Statusleiste; ersetzt `setExactAndAllowWhileIdle`, `test/paket-android-kochuhr.test.js` benannt nachgezogen). Ohne Erlaubnis für genaue Wecker weiter
+  `setAndAllowWhileIdle`. Neu: `rechte` → `{ genau, meldung, akku, vollbild }`, `genauErlauben` (`ACTION_REQUEST_SCHEDULE_EXACT_ALARM` für diese App),
+  `akkuErlauben` (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` – die Liste, **ohne** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, die Google Play nur Ausnahme-Apps
+  gibt). Die Meldung kommt über dem Sperrbildschirm (`setFullScreenIntent`), wenn Android es erlaubt (ab 14 eigene Erlaubnis, `canUseFullScreenIntent`); sonst
+  eine gewöhnliche Meldung mit Ton. Manifest: `USE_FULL_SCREEN_INTENT` (nachbessern.mjs Schritt 13). `USE_EXACT_ALARM` bewusst **nicht** (Play erlaubt es nur
+  Wecker- und Kalender-Apps).
+- **Zahnrad → „Standby“**: Schalter „Bildschirm anlassen, solange die Uhr läuft“ (`E.kochuhr.wachAn`, Vorgabe an; aus = das Gerät darf in den Standby, die Uhr
+  läuft und weckt); in der APK der Zustand der Rechte (✓ / ✗ mit Knopf „Genaue Wecker erlauben“ bzw. „Im Hintergrund weiterlaufen lassen“, Meldungen), neu
+  gefragt beim Öffnen und nach der Rückkehr aus den Systemeinstellungen; im Browser ehrlich: „Im Browser kann das Gerät im Standby den Ton verhindern; dafür
+  die App installieren.“
+- **Windows** (`paket/windows/haupt.cjs`): `app://paket/_wach?art=bildschirm|app|aus` mit `powerSaveBlocker` – solange eine Uhr läuft, kein Standby des PCs;
+  mit dem Schalter bleibt auch der Bildschirm an (`prevent-display-sleep`), ohne nur der PC (`prevent-app-suspension`). Weiter keine Brücke.
+- Proben: `test/paket-android-kochuhr.test.js` (+1, auf main 2 rot), `test/paket-windows-dateien.test.js` (+`/_wach`), `smoke_neu_kochuhr_groessen` Teil 4
+  (11 grün; auf main 1 grün · 3 ROT).
+- ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, **Gradle nicht gelaufen** (Plugin geändert: `setAlarmClock`, `canUseFullScreenIntent`
+  ab API 34) · ob Samsungs Akku-Verwaltung („Apps in den Ruhezustand“) die App trotz Ausnahme beendet, entscheidet das Gerät · ohne Erlaubnis für genaue
+  Wecker kann Android den Wecker im Standby um Minuten verschieben (steht im Zahnrad) · im Browser kein verlässlicher Ton im Standby.

@@ -39,7 +39,8 @@ test('Kochuhr: Plugin eingesetzt und genau einmal angemeldet; Wecker-Kanal, Weck
     assert.match(p, /m\.setLooping\(true\)/, 'klingelt, bis „Aus“');
     assert.match(p, /public void lautstaerke\(PluginCall call\)[\s\S]{0,300}spieler\.setVolume\(v, v\)/, 'Lautstärke wirkt während es klingelt');
     assert.match(p, /FLAG_KEEP_SCREEN_ON/, 'Bildschirm an');
-    assert.match(p, /setExactAndAllowWhileIdle/); assert.match(p, /canScheduleExactAlarms\(\)/, 'genau nur, wenn Android es erlaubt');
+    /* benannt ersetzt (0.41.1, Standby): genau jetzt mit setAlarmClock statt setExactAndAllowWhileIdle – klingelt auch im Doze, Wecker-Symbol */
+    assert.match(p, /am\.setAlarmClock\(new AlarmManager\.AlarmClockInfo\(wann\.longValue\(\), oeffnen\(c\)\), pi\)/); assert.match(p, /canScheduleExactAlarms\(\)/, 'genau nur, wenn Android es erlaubt');
     assert.match(p, /FLAG_INSISTENT/, 'der Ton der Meldung wiederholt, bis sie angetippt wird');
     assert.match(p, /public static class Wecker extends BroadcastReceiver/);
     assert.match(p, /requestPermissionForAlias\("meldung"/, 'ab Android 13 fragt es nach der Erlaubnis für Meldungen');
@@ -52,5 +53,23 @@ test('Kochuhr: Plugin eingesetzt und genau einmal angemeldet; Wecker-Kanal, Weck
     assert.equal((m.match(/android\.permission\.SCHEDULE_EXACT_ALARM/g) || []).length, 1);
     assert.equal((m.match(/<receiver android:name="\.KochuhrPlugin\$Wecker" android:exported="false" \/>/g) || []).length, 1, 'Empfänger, nicht exportiert');
     assert.ok(m.indexOf('KochuhrPlugin$Wecker') < m.indexOf('</application>'), 'Empfänger in der application');
+  } finally { rmSync(o, { recursive: true, force: true }); }
+});
+
+test('Kochuhr im Standby (Klaus 22.12.2026): Rechte abfragen, Systemseiten öffnen, Meldung über dem Sperrbildschirm', () => {
+  const o = vorlage();
+  try {
+    const r = lauf(o); assert.equal(r.status, 0, r.stderr);
+    const p = readFileSync(join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.'), 'KochuhrPlugin.java'), 'utf8'), m = manifest(o);
+    for (const n of ['rechte', 'genauErlauben', 'akkuErlauben']) assert.match(p, new RegExp('@PluginMethod\\s+public void ' + n + '\\(PluginCall call\\)'), n);
+    assert.match(p, /o\.put\("genau", Build\.VERSION\.SDK_INT < 31 \|\| am\.canScheduleExactAlarms\(\)\)/);
+    assert.match(p, /o\.put\("akku", pm != null && pm\.isIgnoringBatteryOptimizations\(/);
+    assert.match(p, /Settings\.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri\.parse\("package:"/, 'Knopf „Genaue Wecker erlauben“ öffnet die Systemseite dieser App');
+    assert.match(p, /Settings\.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS/, 'Akku: die Einstellungsseite, ohne Sondererlaubnis');
+    assert.doesNotMatch(m, /REQUEST_IGNORE_BATTERY_OPTIMIZATIONS/, 'keine Erlaubnis, die Google Play nur Ausnahme-Apps gibt');
+    assert.match(p, /if \(tipp != null && vollbildErlaubt\(c\)\) b\.setFullScreenIntent\(tipp, true\)/, 'über dem Sperrbildschirm, wenn erlaubt');
+    assert.match(p, /canUseFullScreenIntent\(\)/);
+    assert.equal((m.match(/android\.permission\.USE_FULL_SCREEN_INTENT/g) || []).length, 1);
+    assert.equal((m.match(/android\.permission\.SCHEDULE_EXACT_ALARM/g) || []).length, 1);
   } finally { rmSync(o, { recursive: true, force: true }); }
 });

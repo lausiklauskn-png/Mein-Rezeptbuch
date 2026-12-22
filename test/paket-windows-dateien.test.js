@@ -89,5 +89,9 @@ test('haupt.cjs: Kochuhr – /_vorn holt das Fenster nach vorn, der Wecker zähl
   assert.match(h, /function vorn\(\) \{[\s\S]{0,200}restore\(\)[\s\S]{0,120}focus\(\)[\s\S]{0,40}flashFrame\(true\)/);
   assert.match(h, /backgroundThrottling: false/);
   assert.match(h, /vorn: 1/);
+  /* Standby (Klaus 22.12.2026): solange die Uhr läuft, geht der PC nicht in den Standby; der Schalter entscheidet, ob der Bildschirm an bleibt */
+  assert.match(h, /u\.pathname === '\/_wach'\) return json\(\{ wach: wach\(u\.searchParams\.get\('art'\)\) \}\)/);
+  assert.match(h, /powerSaveBlocker\.start\(art === 'bildschirm' \? 'prevent-display-sleep' : 'prevent-app-suspension'\)/);
+  assert.match(h, /powerSaveBlocker\.stop\(wachSperre\)/); assert.match(h, /wach: 1/);
   assert.doesNotMatch(h, /preload/); assert.doesNotMatch(h, /contextBridge|ipcMain/);
 });
