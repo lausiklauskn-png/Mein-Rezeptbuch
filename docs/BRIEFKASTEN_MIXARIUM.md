@@ -26,8 +26,10 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **App-seitig (bitte bei euch genauso):** Text für die Phase `startet` „Mikrofon startet …“ (hier in `diktatWahl`, `phase.startet`); im Testfeld
   `T.laeuft = 'startet'` mit bedienbarem „Fertig“, `beiOffen` schaltet auf „hört zu“, und ein Ergebnis mit `abgebrochen` geht nicht an die Stufen.
   Sprachtabellen: Schlüssel „Mikrofon startet …“ in sechs Sprachen (maschinell).
-- Proben: `tests/smoke_mikrofon_stopp.mjs` (gestelltes `getUserMedia` mit 1,5 s Verzögerung) 22 grün, auf main 7 grün · 15 ROT; Gegenprobe
-  `tests/gegenprobe_mikrofon_stopp.mjs` 7 gefangen · 0 · 0 · 0. Beide laufen bei euch nur mit dem Kern (die Probe importiert die Kern-Module direkt).
+- **Nachtrag:** scheitert der Aufbau NACH dem Öffnen (AudioContext, ScriptProcessor oder Verbinden wirft), schliesst `aufnehmen` das Mikrofon
+  und meldet den Fehler. Habt ihr eine Mikrofonwahl (`deviceId`, `mikrofone()`), prüft dort, ob ein Stopp während der Wahl ankommt – hier gibt es keine.
+- Proben: `tests/smoke_mikrofon_stopp.mjs` (gestelltes `getUserMedia` mit 1,5 s Verzögerung) 33 grün, auf main 14 grün · 19 ROT; Gegenprobe
+  `tests/gegenprobe_mikrofon_stopp.mjs` 9 gefangen · 0 · 0 · 0. Beide laufen bei euch nur mit dem Kern (die Probe importiert die Kern-Module direkt).
 - Nicht gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (kein Zugriff aus dieser Sitzung).
 
 ## Runde AT · 22.12.2026 · Kern 0.54.0 → 0.55.0, PWA 0.42.0 (Handbuch: Stichpunkte, Vorschau, „Zeigen“ – Kern für beide Apps)

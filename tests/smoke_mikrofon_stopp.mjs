@@ -8,6 +8,7 @@
 //  2 · aufnehmen zweimal schnell hintereinander → höchstens ein offener Strom, nach Stopp keiner.
 //  3 · Normaler Weg (Start, warten, Stopp): Ergebnis mit `abgebrochen: false`, alle Spuren aus; beiOffen kommt erst, wenn das Mikrofon offen ist.
 //  4 · geraetErkennung (Whisper im Diktat): Phase „startet“ bis zum Mikrofon, früher Stopp → onend ohne Fehler und ohne Ergebnis, nichts an Whisper.
+//  6 · Der Aufbau scheitert nach dem Öffnen (AudioContext, ScriptProcessor oder Verbinden wirft) → Fehler gemeldet, Mikrofon zu.
 //  5 · diktat() mit der Whisper-Erkennung: Knopf zweimal tippen (an, aus) vor dem Mikrofon → keine Spur „live“; zweiter start() derselben Erkennung
 //      hinterlässt keinen zweiten Strom.
 // Aufruf: node tests/smoke_mikrofon_stopp.mjs
@@ -114,5 +115,31 @@ console.log('5 · Diktat mit Whisper: an, aus vor dem Mikrofon · zweiter start(
   ok(r.stand.at(-1) === false, 'der Knopf steht danach auf aus', JSON.stringify(r.stand));
   ok(r.offen <= 1, 'zweimal start() derselben Erkennung → höchstens ein offener Strom', String(r.offen));
   ok(r.live2 === 0, 'nach Stopp keiner', String(r.live2));
+}
+console.log('6 · der Aufbau scheitert NACH dem Öffnen');
+{
+  await p.reload();
+  const r = await p.evaluate(`(async () => { ${imp}
+    const echt = window.AudioContext, aus = {};
+    class AcWirft { constructor() { throw new Error('AudioContext kaputt'); } }
+    class SpWirft extends echt { createScriptProcessor() { throw new Error('ScriptProcessor kaputt'); } }
+    class VerbWirft extends echt { createScriptProcessor(...a) { const k = super.createScriptProcessor(...a); k.connect = () => { throw new Error('connect kaputt'); }; return k; } }
+    for (const [n, AC] of [['ac', AcWirft], ['sp', SpWirft], ['verb', VerbWirft]]) {
+      const vor = window.__stroeme.length; const a = SR.aufnehmen({ stilleEnde: Infinity, AC });
+      const e = await Promise.race([a.fertig.then(() => 'gut', (f) => 'fehler:' + f.message), new Promise((r) => setTimeout(() => r('hängt'), 3000))]);
+      aus[n] = { e, offen: window.__stroeme.length > vor, live: window.__live() };
+    }
+    const E = SR.geraetErkennung({ stufe: 'klein', aufnahme: (o) => SR.aufnehmen({ ...o, AC: SpWirft }) }); const g = new E(); const ev = [];
+    g.onerror = (x) => ev.push('fehler'); const zu = new Promise((r) => { g.onend = () => { ev.push('ende'); r(); }; }); g.start();
+    await Promise.race([zu, new Promise((r) => setTimeout(r, 3000))]);
+    aus.erk = { ev, live: window.__live() };
+    return aus; })()`);
+  for (const [n, name] of [['ac', 'AudioContext wirft'], ['sp', 'ScriptProcessor wirft'], ['verb', 'Verbinden wirft']]) {
+    ok(r[n].offen, `${name}: das Mikrofon war offen (Selbst-Riegel)`, JSON.stringify(r[n]));
+    ok(String(r[n].e).startsWith('fehler:'), `${name}: die Aufnahme meldet den Fehler`, r[n].e);
+    ok(r[n].live === 0, `${name}: danach ist das Mikrofon zu`, String(r[n].live));
+  }
+  ok(r.erk.ev.join() === 'fehler,ende', 'geraetErkennung meldet den Fehler und endet', JSON.stringify(r.erk.ev));
+  ok(r.erk.live === 0, 'geraetErkennung: danach ist das Mikrofon zu', String(r.erk.live));
 }
 await ende();

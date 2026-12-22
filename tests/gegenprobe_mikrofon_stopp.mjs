@@ -15,6 +15,8 @@ const FAELLE = [
   { name: 'keine Phase „startet“', anker: [[D, "this._a = a; melde('onstart'); phase('startet');", "this._a = a; melde('onstart'); phase('hoert');"]], rot: 'Phase „startet“' },
   { name: 'beiOffen schon vor dem Mikrofon', anker: [[D, "const warten = medien.getUserMedia(", "try { beiOffen(); } catch { /* */ } const warten = medien.getUserMedia("]], rot: 'beiOffen kommt erst' },
   { name: 'abgebrochen fehlt im normalen Ergebnis', anker: [[D, 'sek: audio.length / 16000, abgebrochen: false });', 'sek: audio.length / 16000 });']], rot: 'gibt ein Aufnahme-Ergebnis' },
+  { name: 'Aufbau wirft: Mikrofon bleibt offen', anker: [[D, 'catch (f) { zu(strom); try { if (ctx) Promise', 'catch (f) { try { if (ctx) Promise']], rot: 'ScriptProcessor wirft: danach ist das Mikrofon zu' },
+  { name: 'Verbinden wirft: Mikrofon bleibt offen', anker: [[D, 'catch (f) { beendet = true; knoten.onaudioprocess = null; zu(strom);', 'catch (f) { beendet = true; knoten.onaudioprocess = null;']], rot: 'Verbinden wirft: danach' },
 ];
 const nur = process.env.NUR_FALL, nurAnker = !!process.env.NUR_ANKER;
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;

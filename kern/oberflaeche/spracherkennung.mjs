@@ -336,7 +336,11 @@ export function aufnehmen({ maxSek = 30, stilleEnde = 1.4, beiPegel = () => {}, 
     const strom = await Promise.race([warten, abbruch]);
     if (gestoppt || !strom) { if (strom) zu(strom); return leer(); }
     try { beiOffen(); } catch { /* Anzeige */ }
-    const ctx = new AC(), quelle = ctx.createMediaStreamSource(strom), knoten = ctx.createScriptProcessor(4096, 1, 1), stuecke = [];
+    /* Scheitert der Aufbau NACH dem Öffnen (AudioContext, Quelle oder ScriptProcessor wirft), schliesst das Mikrofon trotzdem. */
+    let ctx = null, quelle, knoten;
+    try { ctx = new AC(); quelle = ctx.createMediaStreamSource(strom); knoten = ctx.createScriptProcessor(4096, 1, 1); }
+    catch (f) { zu(strom); try { if (ctx) Promise.resolve(ctx.close()).catch(() => {}); } catch { /* schon zu */ } throw f; }
+    const stuecke = [];
     let gehoert = false, ruhig = 0, laenge = 0, beendet = false;
     return await new Promise((gut) => {
       const ende = () => { if (beendet) return; beendet = true; knoten.onaudioprocess = null; try { quelle.disconnect(); knoten.disconnect(); } catch { /* schon getrennt */ }
@@ -350,7 +354,8 @@ export function aufnehmen({ maxSek = 30, stilleEnde = 1.4, beiPegel = () => {}, 
         if (p >= STILLE_SCHWELLE) { gehoert = true; ruhig = 0; } else if (gehoert) ruhig += d.length / ctx.sampleRate;
         if ((gehoert && ruhig >= stilleEnde) || laenge / ctx.sampleRate >= maxSek) ende();
       };
-      quelle.connect(knoten); knoten.connect(ctx.destination);
+      try { quelle.connect(knoten); knoten.connect(ctx.destination); }
+      catch (f) { beendet = true; knoten.onaudioprocess = null; zu(strom); try { Promise.resolve(ctx.close()).catch(() => {}); } catch { /* schon zu */ } throw f; }
     });
   })();
   ich.stopp = () => { gestoppt = true; if (frueh) frueh(null); stoppen(); };

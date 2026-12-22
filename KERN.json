@@ -51,7 +51,7 @@
   "kern/oberflaeche/modellablage.mjs": "42259d19bd0869999fa1bcd5691bafe0c0934aa5e4bc8663634afac24a085526",
   "kern/oberflaeche/schrift.mjs": "38b1e78dd15ecfc6c8f7249600b37419988513c84fca920800204531d4df97cc",
   "kern/oberflaeche/sprache.mjs": "561e95125c8261e0c90d46e4a49f4b8d9bd84f31e90f9afcb99a433ecd0dac4b",
-  "kern/oberflaeche/spracherkennung.mjs": "f75056b29cd99f55acce9142974fefa65288129ca2a429e134562a22772264af",
+  "kern/oberflaeche/spracherkennung.mjs": "385c937cce45ab70e8f74e04594eda50173988b22e8f4ff66a1f4bb52f35798b",
   "kern/oberflaeche/symbole.mjs": "a44f4a18a830797964b863861508c2f3a4e1f8930d0010f1a884b81bbe776151",
   "kern/oberflaeche/tresorordner.mjs": "d6f3883e544b0f8f0a82404995a85f44f473f1cbb341b18ce4eed524c6d8edb4",
   "kern/oberflaeche/update-fahne.mjs": "599c13cb20a4ab9e24f13659135bc1c5083951034b55de17a66bec2ff2ac67e4",
