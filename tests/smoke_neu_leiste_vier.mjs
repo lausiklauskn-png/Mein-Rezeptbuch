@@ -85,8 +85,8 @@ try {
           ok(t && !t.leer && Math.abs(t.oben - t.unten) <= 1 && t.oben >= 1 && t.unten >= 1, `${name} ×${f}: „${z}“ mittig, nichts abgeschnitten`, JSON.stringify(t));
           /* die Pille steht in ihrem Knopf (eingeklappte Spalte: in der Leiste; dort steht sie neben dem Symbol) – nicht über dem Nachbarn, nicht abgeschnitten */
           const lage = await el.evaluate((e) => { const b = e.getBoundingClientRect(), zuSpalte = !!e.closest('.kopf.zu') && ['l', 'r'].includes(document.body.dataset.rail), rahmen = (zuSpalte ? e.closest('#kopf') : e.closest('button')).getBoundingClientRect();
-            return { drin: b.left >= rahmen.left - 0.5 && b.right <= rahmen.right + 0.5 && b.top >= rahmen.top - 0.5 && b.bottom <= rahmen.bottom + 0.5, b: [b.left, b.right, b.top, b.bottom].map(Math.round), r: [rahmen.left, rahmen.right, rahmen.top, rahmen.bottom].map(Math.round) }; });
-          ok(lage.drin, `${name} ×${f}: „${z}“ steht ganz in ${name.includes('eingeklappt') ? 'der Leiste' : 'ihrem Knopf'}`, JSON.stringify(lage)); }
+            return { zuSpalte, drin: b.left >= rahmen.left - 0.5 && b.right <= rahmen.right + 0.5 && b.top >= rahmen.top - 0.5 && b.bottom <= rahmen.bottom + 0.5, b: [b.left, b.right, b.top, b.bottom].map(Math.round), r: [rahmen.left, rahmen.right, rahmen.top, rahmen.bottom].map(Math.round) }; });
+          ok(lage.drin, `${name} ×${f}: „${z}“ steht ganz in ${lage.zuSpalte ? 'der Leiste' : 'ihrem Knopf'}`, JSON.stringify(lage)); }
       }
       await p.context().close();
     }

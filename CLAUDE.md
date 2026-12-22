@@ -2388,7 +2388,13 @@ Klaus mit Bild: *„wenn ich auf der linken Seite die Navi-Leiste scrollen will,
   Zeile mit eigenem waagrechtem Scroll; Drucken und Bibliothek als Menü am Knopf (fest im Fenster, Tipp daneben schließt); keine Breiten-Kante; der Inhalt
   bekommt `--rail-h`. Der Kommentar vom 25.11. („Oben und unten gibt es nicht“) ist benannt ersetzt. Unter 1000 px (Handy, Tablet-Teilansicht 600–900 px)
   bleibt die fliegende Leiste, auch mit gemerkter Lage „oben“.
-- Proben: `tests/smoke_neu_leiste_vier.mjs` (`NUR=1,2,3`; auf main 117 grün · 42 ROT), Gegenprobe `tests/gegenprobe_leiste_vier.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`).
+- Proben: `tests/smoke_neu_leiste_vier.mjs` (`NUR=1,2,3`) **325 grün · 0 ROT** (auf main 117 grün · 42 ROT), Gegenprobe `tests/gegenprobe_leiste_vier.mjs`
+  (`NUR_ANKER=1`, `NUR_FALL=…`) **23 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker** (der erste Lauf meldete 22 · 0 · 1: die rote Zeile eines
+  Falls trug „Leiste“ statt „Knopf“ – im Prüfwerkzeug, nachgefahren). Rückgabewerte direkt gelesen. `npm test` 599 · 0; Nachbarn grün: leiste_scroll 21,
+  bibliothek 62, optik 61, navi (Teil 2) 27; wie auf main: `smoke_neu_bedienung` 3 ROT, `smoke_neu` „Vorschaubilder“ wackelt.
+- Lighthouse (lokal, python http.server, Handy-Profil, je 5 Läufe abwechselnd, Median): main 68 · FCP 3,20 s · LCP 9,84 s · TBT 87 ms → 68 · 3,20 s ·
+  9,94 s · 78 ms (LCP-Spannen 9,76–10,07 / 9,66–10,00 s überlappen). Auf dem Startweg +4,3 KB gepackt (app.mjs +2,2, app.css +2,1): die Zeile oben/unten
+  muss beim Start stehen können, darum nicht nachgeladen.
   Benannt nachgezogen: `smoke_neu_navi` (Grenze 640 → 600 bei 1280 px), `smoke_neu_bedienung` und `smoke_neu_optik` (Tipp auf ✥ öffnet die Auswahl),
   `gegenprobe_navi` (Anker).
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · Androids Schriftgröße nachgestellt (Schrift der Pille ×1,3), nicht die echte WebView · gemessen mit der
