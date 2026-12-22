@@ -29,8 +29,8 @@ F=[('fenster-mit-erklaertext', '     ${schnellwahl(rs, gew)}', '     <p>Hier wir
    ('ausgabe-pdf-mit-skript', "return blatt(k.kopf, sp, DRUCK_RICHTLINIE, '', k.stil, k.rumpf.join('\\n'));", "return blatt(k.kopf, sp, DRUCK_RICHTLINIE, '', k.stil, [...k.rumpf, ...blaetterLeiste(sp)].join('\\n'));", K, 'PDF geht an den Druck des Browsers, ohne Skript'),
    ('ausgabe-texte-fehlen', "kasten('oeko', 'Ökologie und Saison', 'Ecology and season', x.eco)", "''", K, 'HTML speichert eine eigenständige Datei mit allen Texten'),
    ('sprache-zeile-deutsch', "zeile('kreativ', 'funken', L('Kreativbuch', 'Creative book')", "zeile('kreativ', 'funken', 'Kreativbuch'", U, 'auf Französisch kommt die Zeile aus der Tabelle'),
-   ('handbuch-fehlt', "    L('„Kreativbuch“: aus den Rezepten", "    ('„Kreativbuch“: aus den Rezepten", 'neu/handbuch.mjs', 'das Handbuch erklärt das Kreativbuch'),
-   ('handbuch-bilder-fehlt', "    L('Im Kreativbuch macht „Aus Bildern“", "    ('Im Kreativbuch macht „Aus Bildern“", 'neu/handbuch.mjs', 'das Handbuch nennt „Aus Bildern“'),
+   ('handbuch-fehlt', "      p(L('„Kreativbuch“ → Rezepte anhaken", "      p(('„Kreativbuch“ → Rezepte anhaken", 'neu/handbuch.mjs', 'das Handbuch erklärt das Kreativbuch'),
+   ('handbuch-bilder-fehlt', "      p(L('„Aus Bildern“ → eigene Fotos", "      p(('„Aus Bildern“ → eigene Fotos", 'neu/handbuch.mjs', 'das Handbuch nennt „Aus Bildern“'),
    # Teil 2: Aus Bildern, Rezeptbild, Projekte
    ('eb-knopf-fehlt', "${L('Aus Bildern', 'From pictures')}${bilder.length ? ` · ${bilder.length}` : ''}</button>", "${bilder.length ? ` · ${bilder.length}` : ''}</button>", U, 'im Kreativbuch stehen „Aus Bildern“ und „Projekte“'),
    ('eb-zu-gross-still', "zuGross: (dateien || []).filter((d) => d.size > max)", "zuGross: []", E, 'die Meldung nennt die zu große'),

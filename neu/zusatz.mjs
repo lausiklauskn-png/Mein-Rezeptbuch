@@ -11,7 +11,6 @@ import { fuelle, gebiet } from '../kern/oberflaeche/sprache.mjs';
 import { tagIso } from '../kern/modell/plan.mjs';
 import { buchInhalt, buchTeile, buchBlaettern, buchGroesse, buchGroesseText } from '../kern/ausgabe/buch.mjs';
 import { drucke, druckListe } from '../kern/ausgabe/druck.mjs';
-import { handbuch } from './handbuch.mjs';
 
 /** app: { L, spr, esc, ic, A, s, SK, W, Z(), setzeZ(z), E(), fenster, fensterZu, beiZu(f), melde, sichern, zeichne, zeichneStart, rezept(uid),
  *         istInhalt, katNamen() → Map, katVon(r), schluesselFenster(a, danach), bildAusDatei(blob), tresorAuto(), tr(), ausgabe() } */
@@ -192,8 +191,47 @@ export function zusatz(app) {
 
   /* ── Handbuch: kurze Themen zum Aufklappen (neu/handbuch.mjs). Auf den Blättern steht kein Erklärtext; nachlesen kann man hier. ── */
   const hilfeThema = (zeile, farbe) => ['hilfe', 'hilfe', farbe, L('Hilfe', 'Help'), '', zeile('handbuch', 'buch', L('Handbuch', 'Manual'))];
-  A.handbuch = () => fenster(`<h2>${L('Handbuch', 'Manual')}</h2><div class="handbuch" id="handbuch">${handbuch(L).map(([i, titel, abs]) => `<details><summary>${ic(i)}<span>${esc(titel)}</span></summary>${abs.map((a) => `<p>${esc(a)}</p>`).join('')}</details>`).join('')}</div>
+  /* Klaus 22.12.2026: Stichpunkte statt Absätze, vorne „Was das Rezeptbuch kann“, oben ein Suchfeld, je Punkt eine Vorschau mit rot eingekreister
+     Stelle und „Zeigen“ (öffnet die Seite, roter Ring). Bauart im Kern (kern/oberflaeche/handbuch.mjs, mit dem Mixarium abgestimmt); Inhalt und Wege
+     hier. Lädt erst beim Öffnen (nicht auf dem Startweg); die Bilder (neu/handbuch-bilder/, tools/handbuch-bilder.mjs) erst, wenn eine Vorschau aufgeht. */
+  const hbKern = () => import('../kern/oberflaeche/handbuch.mjs');
+  A.handbuch = async () => {
+    const [{ handbuch }, K] = await Promise.all([import('./handbuch.mjs'), hbKern()]), h = handbuch(L);
+    K.handbuchStil();
+    fenster(`<h2>${L('Handbuch', 'Manual')}</h2>${K.handbuchHtml(h, { sprache: spr(), ic, esc })}
     <div class="reihe"><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
+    const wurzel = document.getElementById('handbuch')?.parentElement; if (!wurzel) return;
+    K.handbuchBinden(wurzel, { h, bildPfad: (b) => new URL(`./handbuch-bilder/${b}.webp`, import.meta.url).href, zeigen: (x) => hbZeigen(x, K) });
+  };
+  /* Wege: wie die Seite zu einem Punkt aufgeht. ort[:teil] – start, rezept, werkzeuge, kochen, uhr, uhr-einst, neu, einkauf, plan, baum, kreativ, werkstatt:<gruppe>. */
+  const hbUid = () => (app.s.uid && app.rezept(app.s.uid) ? app.s.uid : app.Z().rezepte.find(app.istInhalt)?.uid);
+  const hbSicht = (sel) => { const e = document.querySelector(sel); return !!e && e.getClientRects().length > 0; };
+  async function hbWeg(weg) {
+    const [ort, teil] = String(weg || 'start').split(':'), rz = () => { const uid = hbUid(); if (uid) A.rezept({ dataset: { uid } }); return !!uid; };
+    if (['start', 'einkauf', 'plan', 'baum', 'kreativ', 'werkstatt'].includes(ort)) {
+      A.geh({ dataset: { zu: ort } });
+      if (ort === 'werkstatt' && teil && !app.s.werkAuf.has(teil)) A['werk-auf']({ dataset: { g: teil } });
+    } else if (ort === 'neu') A.neu();
+    else if (rz()) {
+      if (ort === 'werkzeuge' && !app.s.rleiste) A.rleiste();
+      if (ort === 'kochen') A.kochen();
+      if (ort === 'uhr' || ort === 'uhr-einst') {
+        if (!hbSicht('#uhr-gross')) await A['uhr-gross']({ dataset: {} });
+        if (ort === 'uhr-einst' && !hbSicht('#uhr-gross [data-a=uhr-modus]')) await new Promise((ok) => setTimeout(ok, 50)).then(() => A['uhr-einst']({ dataset: {} }));
+      }
+    }
+    await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 30)));
+  }
+  async function hbZeigen(x, K) {
+    if (!x?.wahl) return; fensterZu();
+    try { await hbWeg(x.weg); } catch { /* der Weg ging nicht ganz: gesucht wird trotzdem */ }
+    let el = await K.warteAuf(x.wahl, { frist: 1800 });
+    /* Kochansicht: die Stelle hängt an einem Schritt (z. B. der Schritt-Wecker) – Schritt für Schritt weiter, bis sie da ist. */
+    for (let i = 0; !el && String(x.weg).startsWith('kochen') && document.querySelector('[data-a="k-schritt"][data-d="1"]') && i < 25; i++) { A['k-schritt']({ dataset: { d: '1' } }); el = await K.warteAuf(x.wahl, { frist: 150 }); }
+    /* Handy und Teilansicht: die Navigation liegt in der fliegenden Leiste. */
+    if (!el && document.querySelector('#leiste .fl-griff')) { A['leiste-auf'](); el = await K.warteAuf(x.wahl, { frist: 1200 }); }
+    if (el) K.zeigeRing(el); else melde(L('Diese Stelle ist hier gerade nicht zu sehen.', 'This spot cannot be seen here right now.'));
+  }
 
   /* ── Einkaufsliste und Wochenplan drucken (kern/ausgabe/druck.mjs, druckListe): ein kleiner Knopf, kein neues Fenster. ── */
   const druckKnopf = (a) => `<button class="chip nur-symbol" data-a="${a}" aria-label="${esc(L('Drucken', 'Print'))}" title="${esc(L('Drucken', 'Print'))}">${ic('drucken')}</button>`;

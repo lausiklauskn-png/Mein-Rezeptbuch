@@ -2669,3 +2669,75 @@ allein in Zeile 2 · Vollbild → richtig („03:38 Zub.“ neben „2 Pers.“,
 - ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, **Gradle nicht gelaufen** (Plugin geändert: `setAlarmClock`, `canUseFullScreenIntent`
   ab API 34) · ob Samsungs Akku-Verwaltung („Apps in den Ruhezustand“) die App trotz Ausnahme beendet, entscheidet das Gerät · ohne Erlaubnis für genaue
   Wecker kann Android den Wecker im Standby um Minuten verschieben (steht im Zahnrad) · im Browser kein verlässlicher Ton im Standby.
+
+## 📖 Handbuch in Stichpunkten mit Einleitung und Suchfeld (Klaus 22.12.2026, PWA 0.42.0, Kern 0.55.0)
+
+Klaus: *„in den Einstellungen Handbuch … ausreichend umfangreich, aber mit so wenig Text wie möglich. Nur stichpunktartige Texte, damit man weiß:
+wenn man da draufklickt, passiert das. Und vorher eine Zusammenfassung in der Einleitung, was das Rezeptbuch alles kann.“*
+- Weg: Einstellungen → Hilfe → **Handbuch**. Ganz oben **„Was das Rezeptbuch kann“** (11 Stichpunkte), darunter **21 Themen** zum Aufklappen mit
+  124 Punkten im Muster „Tipp auf X → Y“, „Ziehen → Y“ (höchstens ein Satz, höchstens 140 Zeichen; längster 94). Neu gegenüber den 13 alten Themen:
+  Kochuhr, Kochen-Ansicht, Bild am Rezept, „Quanto costa?“, Planer, Bibliothek und Tresor-Ordner, Drucken, Kreativbuch und Food-Zine, Spracheingabe,
+  Seitenleiste, Ohne Netz und als App; „Am Rezept“, „Suchen“, „Einkauf“ (Läden als Spalten, Ziehen, Mitscrollen) und „Erste Schritte“ neu geschrieben.
+- **Suchfeld** oben (`#hb-suche`): zeigt nur Punkte, in denen alle Wörter stehen (das Thema zählt mit), klappt ihre Themen auf; Groß/Klein und Akzente
+  egal; nichts → „Nichts gefunden.“; leer → alles wie vorher, eingeklappt.
+- Bauart: `neu/handbuch.mjs` gibt `{ titel, einleitung, themen: [[symbol, titel, [{ t, a }]]] }`; **`a` sind die data-a-Namen** der beschriebenen Knöpfe.
+  `neu/zusatz.mjs` lädt es erst beim Öffnen (`import('./handbuch.mjs')`, bisher statisch beim Start).
+- Alles aus dem Code auf main abgeleitet. Nach dem Rebase auf 0.41.1 dazu: Doppeltipp aufs Uhr-Symbol, Zahnrad → Standby, Rechte der Android-App,
+  Schritt-Wecker übersteht das Neuladen, „Aus“ beim Klingeln (`schritt-aus`). Jetzt 21 Themen mit **128 Punkten**.
+- Sprachen: Deutsch und Englisch im Code; es, fr, it, pt, ru, zh **maschinell übersetzt** (148 neue Schlüssel, die 53 alten Handbuch-Absätze raus;
+  pt formell, ru „вы“, zh „您“, wie die Tabellen es verlangen).
+- Proben (Stand vor Vorschau/Zeigen, die neuen Zahlen stehen darunter): `test/neu-handbuch.test.js` (7: Einleitung 8–12, nur Stichpunkte, ≤ 140 Zeichen und ein Satz, Muster „→“, **jede genannte Aktion gibt es als
+  Handler im Code**, Klaus' Pflichtliste, DE/EN gleich gebaut, lädt erst beim Öffnen; auf main 0 · 7) · `tests/smoke_neu_handbuch.mjs` **17 grün · 0 ROT**
+  (auf main 2 grün · 6 ROT, dann Absturz am fehlenden Suchfeld) · Gegenprobe `tests/gegenprobe_handbuch.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`)
+  **18 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**, Rückgabewert direkt gelesen.
+  Benannt nachgezogen: `smoke_neu_zusatz` (Stichpunkte statt Absätze), `smoke_neu_kreativbuch` Teil 8 (Thema „Kreativbuch und Food-Zine“),
+  `gegenprobe_neu_kreativbuch` (zwei Anker; beide Fälle einzeln gefangen). `npm test` 619 · 0; Nachbarn: smoke_neu_zusatz 107, menue 27, erste 20,
+  `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main). Tote Anker in `gegenprobe_neu_zusatz` (5) und `gegenprobe_neu_kreativbuch` (2) gibt es auf main genauso.
+- Lighthouse (lokal, python http.server, Handy-Profil, je 5 Läufe abwechselnd, Median): main 68 · FCP 3,38 s · LCP 9,72 s (9,58–9,76) · TBT 39 ms →
+  68 · 3,35 s · 9,60 s (9,57–9,71) · 41 ms. Gleichauf; der Startweg ist um handbuch.mjs leichter (gepackt 8,6 KB, jetzt erst beim Öffnen).
+- ⚠ Eine CSS-Regel ist wieder raus (`.handbuch [hidden]{display:none}`): ohne sie verbirgt der Browser genauso, keine Probe konnte sie unterscheiden.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Probe prüft, dass jede genannte Aktion einen Handler hat, nicht, dass der Satz die Wirkung richtig
+  beschreibt (das ist Lesearbeit, gegen den Code auf main gemacht) · Punkte ohne eigenen Knopf (Ziehen, Zahlen, „Öffnen mit“) tragen keinen Aktionsnamen ·
+  Fassung 0.42.0 nach dem Rebase auf 0.41.1 gesetzt (sw.js, index.html, muttis.html, `FASSUNG` in app.mjs) · Briefkasten: Runde AT (Kern fürs Mixarium).
+
+### 🖼 Vorschau je Punkt mit rot eingekreister Stelle, „Zeigen“ auf der echten Seite (Klaus 22.12.2026, Kern 0.55.0)
+
+Klaus: *„Was kann man wo einstellen? Wenn es geht, die entsprechende Seite mit aufrufen. Wenn ich mit der Maus auf den Punkt gehe, sehe ich als Vorschau
+ein Bild davon, und die Stelle ist rot eingekreist … kleine Vorschaubilder, sodass ich nur mit der Maus raufgehen muss.“*
+- **51 Punkte** tragen `.zeig(weg, wahl, bild)`: daneben 🖼 und „Zeigen“. **Vorschau** (320 px breit, 480 × 300 Bild) bei Maus-Hover, bei Fokus mit der
+  Tastatur (nur `:focus-visible`: ein Fingertipp setzt auch den Fokus, der Klick danach hätte sie sofort wieder zugemacht – gemessen) und am Touch über
+  einen Tipp aufs 🖼 (noch einer schließt). Sie hängt am `body` (ein `transform` im Fenster würde `position:fixed` verschieben) und wandert beim Rollen mit.
+- **Zeigen**: Fenster zu, Weg gehen (`hbWeg` in `neu/zusatz.mjs`: start, rezept, werkzeuge, kochen, uhr, uhr-einst, neu, einkauf, plan, baum, kreativ,
+  `werkstatt:<gruppe>`), auf **genau ein sichtbares, obenauf liegendes** Element warten (`warteAuf`), roter Ring (`zeigeRing`, pulsierend, ohne Puls bei
+  weniger Bewegung, nach 4 s oder beim nächsten Tipp weg). Kochansicht: notfalls Schritt für Schritt weiter (der Schritt-Wecker hängt an einem Schritt).
+  Handy/Teilansicht: nichts gefunden → fliegende Leiste auf, noch einmal suchen. Sonst „Diese Stelle ist hier gerade nicht zu sehen.“ (z. B. ohne Rezepte).
+- **Bauart im Kern** `kern/oberflaeche/handbuch.mjs` (mit der Mixarium-Handbuch-Sitzung abgestimmt): `punkt`, `handbuchHtml(h, { sprache, ic, esc })`,
+  `handbuchBinden`, `punktVon`, `sichtbar`, `warteAuf`, `zeigeRing`, `HANDBUCH_CSS`, `handbuchStil`. ⚠ `sprache` statt `L`: der Kern übersetzt über
+  `text()` und seine Tabellen (6 Schlüssel in `kern/sprachen/*.mjs`). Die Handbuch-Regeln aus `app.css` sind in `HANDBUCH_CSS` umgezogen.
+  ⚠ `.handbuch [hidden]{display:none}` ist jetzt nötig (gegengeprüft): `li[data-hb]` hat `display:flex`, und das schlägt das `hidden` des Browsers.
+- **Bilder werden erzeugt, nicht gemalt:** `node tools/handbuch-bilder.mjs` startet die App mit den Startrezepten (1280 × 800), öffnet das echte Handbuch,
+  klickt je Punkt „Zeigen“ und nimmt die Seite mit dem Ring auf; Ausschnitt mindestens 480 × 300 um den Ring (große Ziele größer, dann verkleinert), webp
+  über Canvas, höchstens 25 KB → `neu/handbuch-bilder/<bild>.webp`. **51 Bilder, 569 KB zusammen.** Ändert sich die App: neu erzeugen.
+  `--pruefen` ist die **Wache gegen veraltete Punkte** (Seite geht auf, Selektor trifft genau ein sichtbares Element, Ring liegt darum) und läuft in
+  `smoke_neu_handbuch` Teil 7 mit. Nach dem Rebase neu erzeugt (die Uhr-Pille hat sich mit 0.41.1 geändert).
+- **Gewicht:** Handbuch, Kern-Modul und Bilder laden erst beim Öffnen bzw. erst, wenn eine Vorschau aufgeht (gemessen: beim Öffnen kein Bild, beim Überfahren
+  genau eins). Die Bilder stehen **nicht** im Vorrat des Service Workers – er legt nur Dateien seines Vorrats ab, also auch nach dem Ansehen nicht: ohne Netz
+  bleibt die Vorschau leer, „Zeigen“ geht trotzdem.
+- Proben: `test/neu-handbuch.test.js` **9** (neu: ≥ 25 Punkte mit Stelle, Weg bekannt, Bild da und ≤ 25 KB, kein Bild ohne Punkt, nicht im SW-Vorrat) ·
+  `tests/smoke_neu_handbuch.mjs` **28 grün · 0 ROT** (Teile 5–7: Maus, Tastatur, Zeigen am Rechner, Finger und Zeigen am Handy, alle 50 Stellen) ·
+  Gegenprobe `tests/gegenprobe_handbuch.mjs` (jetzt `PARALLEL=…`, Fälle dürfen `weitere` Anker tragen) **31 Fälle: 31 gefangen · 0 · 0 · 0** – der letzte
+  volle Lauf meldete **30 · 2 durchgerutscht**: „Fokus nur mit `:focus-visible`“ und „ein Klick aufs 🖼 schließt erst eine Vorschau, die älter als 400 ms
+  ist“ decken einander (benannte Grenze); beide sind jetzt EIN Fall, der beides sabotiert, einzeln nachgefahren: gefangen · `npm test` **622 · 0** · Kern-Sprachtabellen vollständig.
+- Lighthouse (wie oben, je 5 Läufe abwechselnd, Median, gegen main mit 0.41.1): main 68 · FCP 3,37 s · LCP 9,59 s (9,58–9,75) · TBT 47 ms → 68 · 3,36 s ·
+  9,57 s (9,48–9,60) · 36 ms.
+- ⚠ **Die 400-ms-Sperre:** am Handy öffnete ein Tipp die Vorschau gelegentlich schon vor seinem Klick (Fokus/Zeiger), der Klick schaltete sie gleich wieder
+  zu (gemessen in der Probe: „Tipp aufs 🖼 zeigt die Vorschau — offen:false“). Ein Klick schließt jetzt nur eine Vorschau, die älter als 400 ms ist; die Probe
+  tippt deshalb zum Schließen nach 450 ms. Dieselbe Falle hatte die Mixarium-Sitzung gemeldet.
+- ⚠ **Der Lauf davor meldete 31 gefangen · 1 durchgerutscht** („verborgenes bleibt sichtbar“): die Probe las `li.hidden` statt der Sichtbarkeit – und
+  `getClientRects` meldet auch Punkte in zugeklappten `details`; gemessen wird jetzt mit `checkVisibility()`. Der Fall selbst ist danach **trotzdem** grün
+  geblieben: `app.css` Zeile 16 (`[hidden]{display:none!important}`) deckt die Kern-Regel. Fall gestrichen, **benannte Grenze**; die Regel bleibt für das Mixarium.
+- ⚠ Eine erste volle Gegenprobe ist **verworfen**: ich habe während des Laufs den Kern umgestellt (`sprache` statt `L`), und sie kopiert den Baum je Fall.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Bilder zeigen die Breitansicht (1280 px); am Handy sieht die Stelle anders aus, „Zeigen“ findet sie
+  dort trotzdem · 74 Punkte ohne Stelle (Ziehen, Zahlen, Meldungen, Knöpfe, die erst in einem Zustand erscheinen wie die Ziffern der Uhr oder „Aus“) ·
+  Punkte in Fenstern hinter einem Knopf (Mehr, Kochuhr-Zahnrad) zeigen den Knopf davor bzw. öffnen das Blatt · „Zeigen“ hängt von Startrezepten bzw. einem
+  vorhandenen Rezept ab · die Wache prüft bei 1280 px, nicht am Handy.

@@ -261,4 +261,11 @@ export default {
   "knapp": "впритык",
   "zu wenig": "недостаточно",
   "Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.": "Создайте папку «Tresor» и выберите её. Все приложения выбирают одну и ту же.",
+  // oberflaeche/handbuch.mjs (Handbuch für beide Apps, 22.12.2026)
+  "Vorschau": "Просмотр",
+  "In der App zeigen": "Показать в приложении",
+  "Zeigen": "Показать",
+  "Im Handbuch suchen …": "Искать в руководстве …",
+  "Im Handbuch suchen": "Искать в руководстве",
+  "Nichts gefunden.": "Ничего не найдено.",
 };

@@ -261,4 +261,11 @@ export default {
   "knapp": "勉强",
   "zu wenig": "不足",
   "Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.": "创建一个名为“Tresor”的文件夹并选择它。所有应用都选择同一个。",
+  // oberflaeche/handbuch.mjs (Handbuch für beide Apps, 22.12.2026)
+  "Vorschau": "预览",
+  "In der App zeigen": "在应用中显示",
+  "Zeigen": "显示",
+  "Im Handbuch suchen …": "在手册中搜索……",
+  "Im Handbuch suchen": "在手册中搜索",
+  "Nichts gefunden.": "未找到。",
 };
