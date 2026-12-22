@@ -2363,3 +2363,11 @@ Reihenfolge … containerübergreifend.“* Und der Fehler: beim Ziehen scrollte
   (Chromium beendet den Zug beim Rollen selbst mit `pointercancel`) · die Kopfleisten-Kante im Randstreifen (`obenVerdeckt`) ist ungegenprobt ·
   mit dem Finger kein Mitscrollen waagrecht gemessen · Zuordnung und Reihenfolge gelten je Schlüssel der Zutat (gleicher Name = gleiche Zeile) ·
   eine Zutat, die von der Liste fällt und wiederkommt, steht wieder im ersten Laden.
+
+## ↕ Die Seitenleiste scrollt selbst (Klaus 22.12.2026, Tab S6 quer, APK 0.34.0, PWA 0.38.1)
+
+Klaus mit Bild: *„wenn ich auf der linken Seite die Navi-Leiste scrollen will, … scrollt die rechte Seite … ich kann nicht unten die Bibliothek mit den Büchern sehen“* · *„auch in den anderen Ansichten … soll jeweils die Navi-Leiste intern scrollen.“*
+- **Ursache:** Die breite Seitenleiste (`.kopf`, sticky, `height:100svh`) hatte keinen eigenen Scroll. Was unten überstand (Drucken, Bibliothek mit Büchern, Farbe), war abgeschnitten; Rad und Finger gingen an die Seite (gemessen auf main: das Dokument scrollte 293 px, die Leiste wanderte mit nach oben).
+- **Jetzt:** Der Mittelteil steht in `.rail-mitte` (`overflow-y:auto`, `overscroll-behavior:contain`); Kopf (Logo, Knöpfe) und Breiten-Griff bleiben stehen. `margin:0 -10px;padding:… 10px` hält den Kasten so breit wie die Leiste, sonst schnitte er eingeklappt die Navi-Zahl ab. Gilt in jeder Ansicht.
+- Probe `tests/smoke_neu_leiste_scroll.mjs` **21 grün · 0 ROT** (1280 × 560, Rad und Finger, Ende der Leiste, sechs Ansichten inkl. Einkauf mit 40 Posten; auf main 7 grün · 6 ROT). Gegenprobe von Hand in einer Wegwerf-Kopie: ohne `overflow-y` 7 ROT, ohne `overscroll-behavior` 3 ROT (am Ende lief das Rad 1654 px in die Einkaufsliste), ohne den Rand 1 ROT (Zahl abgeschnitten).
+- ⚠ Am Gerät nicht gemessen. Mixarium: eigene Navi, gesondert prüfen.
