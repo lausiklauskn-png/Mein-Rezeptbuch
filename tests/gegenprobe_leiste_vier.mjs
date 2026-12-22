@@ -41,10 +41,9 @@ const FAELLE = [
   { teil: '3', name: 'Breiten-Kante auch in der Zeile', datei: APP, alt: "${E.railZu || railQuer() ? '' : `<div class=\"rail-breite\"", neu: "${E.railZu ? '' : `<div class=\"rail-breite\"", rot: 'keine Breiten-Ziehkante' },
   { teil: '3', name: 'Zeile eingeklappt mit Namen', datei: CSS, alt: ' .kopf.zu .t{display:none}', neu: '', rot: 'nur Symbole' },
   // 4 · Drüberstreichen öffnet (fliegende Leiste, schmal)
-  { teil: '4', name: 'Streichen über den Griff verschiebt wie früher', datei: APP, alt: '  if (!zug.weit && zug.finger) { flAufStreichen(); return; }', neu: '', rot: 'Streichen über den Griff öffnet' },
   { teil: '4', name: 'kein Wisch vom Rand', datei: APP, alt: 'if (amRand(t.clientX, t.clientY)) rw = { x: t.clientX, y: t.clientY };', neu: '', rot: 'Wisch vom Rand herein öffnet' },
   { teil: '4', name: 'Randwisch ohne Richtung (öffnet auch beim Scrollen)', datei: APP, alt: 'if (hinein >= 24 && hinein > quer * 1.5)', neu: 'if (hinein >= 24 || quer >= 24)', rot: 'entlang streichen öffnet nicht' },
-  { teil: '4', name: 'Bildschirm-Wisch beginnt auch im Randstreifen', datei: APP, alt: ' || amRand(ev.touches[0].clientX, ev.touches[0].clientY)) return;', neu: ') return;', rot: 'wechselt nicht den Bildschirm' },
+  { teil: '4', name: 'Bildschirm-Wisch beginnt auch im Randstreifen', datei: APP, alt: ' || amRand(ev.touches[0].clientX, ev.touches[0].clientY) || flInZone', neu: ' || flInZone', rot: 'wechselt nicht den Bildschirm' },
 ];
 const nur = process.env.NUR_FALL || '', faelle = FAELLE.filter((f) => !nur || f.name.includes(nur));
 const stellen = (f) => f.stellen || [{ datei: f.datei, alt: f.alt, neu: f.neu }];

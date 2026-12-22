@@ -350,7 +350,7 @@ export default {
   '{0} schon da': '{0} déjà présentes',
   '{0} ohne Kategorie': '{0} sans catégorie',
   'Bereiche': 'Sections',
-  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Tippen oder darüberstreichen öffnet sie, lange drücken und ziehen verschiebt sie.': 'Ouvrir la barre : recettes, planificateur, courses, réglages. Un appui ou un glissement dessus l’ouvre ; un appui long et glisser la déplace.',
+  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Ziehen verschiebt den Griff am Rand; lange halten und ziehen legt die Leiste an eine andere Seite.': 'Ouvrir la barre : recettes, planificateur, courses, réglages. Glisser déplace la poignée le long du bord ; maintenir et glisser pose la barre d’un autre côté.',
   'Nach oben': 'En haut',
   'Werkzeuge': 'Outils',
   'Schrift': 'Texte',

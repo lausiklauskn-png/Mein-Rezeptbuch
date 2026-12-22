@@ -350,7 +350,7 @@ export default {
   '{0} schon da': '{0} ya estaban',
   '{0} ohne Kategorie': '{0} sin categoría',
   'Bereiche': 'Secciones',
-  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Tippen oder darüberstreichen öffnet sie, lange drücken und ziehen verschiebt sie.': 'Abrir la barra: recetas, planificador, compras, ajustes. Tocar o deslizar encima la abre; mantener pulsado y arrastrar la mueve.',
+  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Ziehen verschiebt den Griff am Rand; lange halten und ziehen legt die Leiste an eine andere Seite.': 'Abrir la barra: recetas, planificador, compras, ajustes. Arrastrar mueve el asa por el borde; mantener y arrastrar coloca la barra en otro lado.',
   'Nach oben': 'Subir',
   'Werkzeuge': 'Herramientas',
   'Schrift': 'Texto',

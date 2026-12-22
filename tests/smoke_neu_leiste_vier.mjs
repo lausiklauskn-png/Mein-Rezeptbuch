@@ -9,8 +9,8 @@
 //  3 · Seitenleiste links, rechts, OBEN, UNTEN: Langdruck mit dem Finger (CDP) und Ziehen mit der Maus am Griff ✥, vier Ablageziele, nach dem
 //      Neuladen bleibt sie; ein Tipp auf ✥ wählt die Lage (Vorleser); oben/unten eine Zeile, nichts läuft quer (1000/1280/2000), Bibliothek und
 //      Drucken öffnen ganz sichtbar, der Inhalt wird nicht verdeckt. Schmales Fenster (Handy, Tablet-Teilansicht 600–900 px): die fliegende Leiste.
-//  4 · Nachtrag Klaus 22.12.2026, Handy und Tablet-Teilansicht: „Drüberstreichen öffnet“ – ein Streichen über den Griff oder ein Wisch vom Rand herein
-//      (schmaler Streifen nahe dem Griff) öffnet die fliegende Leiste ohne Tipp. Senkrechtes Scrollen daneben und am Rand öffnet nicht, das Wischen
+//  4 · Nachtrag Klaus 22.12.2026, Handy und Tablet-Teilansicht: ein Wisch vom Rand herein (schmaler Streifen nahe dem Griff) öffnet die fliegende
+//      Leiste ohne Tipp; ein Strich über den Griff öffnet seit dem Familienakte-Griff NICHT mehr (er zieht ihn, siehe tests/smoke_neu_griff.mjs). Senkrechtes Scrollen daneben und am Rand öffnet nicht, das Wischen
 //      zwischen den Bildschirmen geht in der Mitte weiter, Tippen öffnet weiter, der Langdruck verschiebt weiter. Echte Berührungen über CDP.
 // Aufruf: node tests/smoke_neu_leiste_vier.mjs   (NUR=1,2,3,4 für einzelne Teile; am Gerät NICHT gemessen)
 import { createRequire } from 'node:module';
@@ -240,7 +240,7 @@ try {
       ok(!(await auf(p)), `${fall}: Selbst-Riegel – die Leiste ist anfangs zu`);
       /* A · Streichen über den Griff nach innen */
       let g = await griff(); await streich(cdp, [g.x, g.y], innen(g, 40));
-      ok(await auf(p), `${fall}: Streichen über den Griff öffnet die Leiste`);
+      ok(!(await auf(p)), `${fall}: ein Strich nach innen über den Griff öffnet die Leiste NICHT (er zieht den Griff; benannt ersetzt 22.12.2026, Vorbild Familienakte)`);
       ok((await lies(p))?.einstellungen?.leiste?.seite === sz, `${fall}: das Streichen verschiebt die Leiste nicht`, JSON.stringify((await lies(p))?.einstellungen?.leiste));
       await zu();
       /* B · Wisch vom Rand herein, neben dem Griff (nicht auf ihm) */
