@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 const WURZEL = process.cwd(), ELECTRON = process.env.ELECTRON || '';
 const H = 'neu/handbuch.mjs', Z = 'neu/zusatz.mjs', K = 'kern/oberflaeche/handbuch.mjs';
-const F = (name, datei, alt, neu, probe, rot) => ({ name, datei, alt, neu, probe, rot });
+const F = (name, datei, alt, neu, probe, rot, weitere = []) => ({ name, datei, alt, neu, probe, rot, weitere });   /* weitere: [[datei, alt, neu]] – Riegel, die einander decken */
 const FAELLE = [
   /* Inhalt (test/neu-handbuch.test.js) */
   F('einleitung-zu-kurz', H, "  ],\n  themen: [", "  ].slice(0, 5),\n  themen: [", 'node', 'Einleitung'),
@@ -35,11 +35,12 @@ const FAELLE = [
      schon ab. Die Regel bleibt für Apps ohne diese Zeile (Mixarium). */
   F('franzoesisch-fehlt', 'neu/sprachen/fr.mjs', '  "Was das Rezeptbuch kann": "Ce que le livre de recettes sait faire",\n', '', 'browser', 'auf Französisch'),
   /* Vorschau und Zeigen */
-  F('vorschau-nie', K, "img.alt = x.t; vor.hidden = false;", "img.alt = x.t; vor.hidden = true;", 'browser', 'Vorschau erscheint beim Überfahren'),
+  F('vorschau-nie', K, "seit = Date.now(); vor.hidden = false;", "seit = Date.now(); vor.hidden = true;", 'browser', 'Vorschau erscheint beim Überfahren'),
   F('bilder-vorab', K, '<img alt="" decoding="async" loading="lazy">', '<img alt="" src="./handbuch-bilder/scan.webp">', 'browser', 'lädt noch kein Vorschaubild'),
   F('maus-weg-bleibt', K, "if (e.pointerType !== 'touch' && offen && !offen.contains(e.relatedTarget)) weg();", "", 'browser', 'Maus weg'),
   F('tastatur-ohne-vorschau', K, "if (li && e.target.matches(':focus-visible')) zeige(li);", "if (false) zeige(li);", 'browser', 'Tastatur'),
-  F('finger-fokus-schliesst', K, "if (li && e.target.matches(':focus-visible')) zeige(li);", "if (li) zeige(li);", 'browser', 'ein Tipp aufs 🖼'),
+  /* Benannte Grenze: „Fokus nur mit :focus-visible“ und „ein Klick schließt erst nach 400 ms“ decken einander (einzeln je durchgerutscht) – sabotiert wird beides. */
+  F('finger-fokus-und-sofort-zurueck', K, "if (li && e.target.matches(':focus-visible')) zeige(li);", "if (li) zeige(li);", 'browser', 'ein Tipp aufs 🖼', [[K, " && Date.now() - seit > 400) weg();", ") weg();"]]),
   F('zeigen-ohne-ring', Z, "if (el) K.zeigeRing(el); else", "if (el) {} else", 'browser', 'Zeigen: das Handbuch'),
   F('ring-bleibt', K, "const uhr = setTimeout(weg, dauer);", "const uhr = 0;", 'browser', 'Ring verschwindet'),
   F('handy-ohne-leiste', Z, "if (!el && document.querySelector('#leiste .fl-griff')) {", "if (false) {", 'browser', 'Zeigen am Handy'),
@@ -51,7 +52,7 @@ const PROBE = { browser: ['node', ['tests/smoke_neu_handbuch.mjs']], node: ['nod
 const nur = process.env.NUR_FALL || '', faelle = FAELLE.filter((f) => !nur || f.name.includes(nur));
 
 let tot = 0;
-for (const f of faelle) { const n = readFileSync(join(WURZEL, f.datei), 'utf8').split(f.alt).length - 1; if (n !== 1) { tot++; console.log(`  ✗ TOTER ANKER (${n}×): ${f.name} — ${f.datei}`); } }
+for (const f of faelle) for (const [datei, alt] of [[f.datei, f.alt], ...f.weitere]) { const n = readFileSync(join(WURZEL, datei), 'utf8').split(alt).length - 1; if (n !== 1) { tot++; console.log(`  ✗ TOTER ANKER (${n}×): ${f.name} — ${datei}`); } }
 if (process.env.NUR_ANKER) { console.log(`\n${faelle.length - tot} Anker gut · ${tot} tote Anker`); process.exit(tot ? 1 : 0); }
 
 const lauf = (befehl, args, cwd) => new Promise((fertig) => { let aus = ''; const k = spawn(befehl, args, { cwd, env: { ...process.env, WURZEL: cwd, ELECTRON } }); k.stdout.on('data', (d) => { aus += d; }); k.stderr.on('data', (d) => { aus += d; }); k.on('close', (c) => fertig({ c, aus })); });
@@ -63,6 +64,7 @@ async function fall(f) {
     for (const d of ['neu', 'kern', 'ausgaben', 'icons', 'beispiele', 'assets', 'sbkim', 'tests', 'test', 'paket/windows', 'tools', 'package.json']) if (existsSync(join(WURZEL, d))) cpSync(join(WURZEL, d), join(ort, d), { recursive: true });
     const p = join(ort, f.datei), t = readFileSync(p, 'utf8'); if (t.split(f.alt).length !== 2) { tot++; console.log(`  ✗ TOTER ANKER: ${f.name}`); return; }
     writeFileSync(p, t.replace(f.alt, f.neu));
+    for (const [datei, alt, neu] of f.weitere) { const q = join(ort, datei); writeFileSync(q, readFileSync(q, 'utf8').replace(alt, neu)); }
     const [b, a] = PROBE[f.probe], r = await lauf(b, a, ort);
     const rote = r.aus.split('\n').filter((z) => /✗ ROT|not ok|✖/.test(z));
     if (!rote.length && r.c === 0) { durch++; console.log(`  ✗ DURCHGERUTSCHT: ${f.name}`); }

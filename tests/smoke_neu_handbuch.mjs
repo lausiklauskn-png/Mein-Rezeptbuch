@@ -89,7 +89,7 @@ try {
   ({ p, k, geladen } = await seite('de-DE', { breit: 1280, mitRezepten: true })); await handbuchOeffnen(p);
   ok(!geladen.some((u) => /handbuch-bilder/.test(u)), 'beim Öffnen des Handbuchs lädt noch kein Vorschaubild');
   await p.locator('#handbuch summary', { hasText: 'Kochuhr' }).click();
-  const zahnrad = p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad' });
+  const zahnrad = p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad → Stoppuhr' });
   await zahnrad.locator('.hb-t').hover(); await p.waitForFunction(() => document.querySelector('#hb-vorschau img')?.complete && document.querySelector('#hb-vorschau img').naturalWidth > 0, null, { timeout: 4000 }).catch(() => {});
   const v1 = await p.evaluate(() => { const v = document.getElementById('hb-vorschau'), i = v?.querySelector('img'), r = v?.getBoundingClientRect(); return v && { offen: !v.hidden && r.width > 100, src: i.getAttribute('src'), b: i.naturalWidth, h: i.naturalHeight, drin: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; });
   ok(v1?.offen && /handbuch-bilder\/uhr-einst\.webp$/.test(v1.src) && v1.b === 480 && v1.h === 300 && v1.drin, 'Vorschau erscheint beim Überfahren: das Bild dieses Punkts (480 × 300), ganz im Fenster', JSON.stringify(v1));
@@ -111,10 +111,11 @@ try {
   console.log('6 · Handy mit dem Finger: Tipp aufs Bild-Symbol, Zeigen öffnet die Leiste');
   ({ p, k } = await seite('de-DE', { finger: true, mitRezepten: true })); await handbuchOeffnen(p);
   await p.locator('#handbuch summary', { hasText: 'Kochuhr' }).tap();
-  await p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad' }).locator('.hb-bild').tap(); await p.waitForTimeout(200);
+  await p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad → Stoppuhr' }).locator('.hb-bild').tap(); await p.waitForTimeout(200);
   const v2 = await p.evaluate(() => { const v = document.getElementById('hb-vorschau'), r = v.getBoundingClientRect(); return { offen: !v.hidden, drin: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; });
   ok(v2.offen && v2.drin, 'ein Tipp aufs 🖼 zeigt die Vorschau, ganz auf dem Schirm', JSON.stringify(v2));
-  await p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad' }).locator('.hb-bild').tap(); await p.waitForTimeout(150);
+  await p.waitForTimeout(450);   /* ein zweiter Tipp innerhalb von 400 ms gilt als Teil des ersten (Fokus/Zeiger öffnen schon vor dem Klick) */
+  await p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad → Stoppuhr' }).locator('.hb-bild').tap(); await p.waitForTimeout(150);
   ok(await p.evaluate(() => document.getElementById('hb-vorschau').hidden), 'noch ein Tipp aufs 🖼 schließt sie');
   await p.fill('#hb-suche', 'Kreativbuch');
   await p.locator('#handbuch li[data-hb]', { hasText: 'Rezepte anhaken' }).locator('.hb-zeig').tap();

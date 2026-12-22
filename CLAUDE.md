@@ -2670,7 +2670,7 @@ allein in Zeile 2 · Vollbild → richtig („03:38 Zub.“ neben „2 Pers.“,
   ab API 34) · ob Samsungs Akku-Verwaltung („Apps in den Ruhezustand“) die App trotz Ausnahme beendet, entscheidet das Gerät · ohne Erlaubnis für genaue
   Wecker kann Android den Wecker im Standby um Minuten verschieben (steht im Zahnrad) · im Browser kein verlässlicher Ton im Standby.
 
-## 📖 Handbuch in Stichpunkten mit Einleitung und Suchfeld (Klaus 22.12.2026, PWA 0.42.0, Kern unverändert)
+## 📖 Handbuch in Stichpunkten mit Einleitung und Suchfeld (Klaus 22.12.2026, PWA 0.42.0, Kern 0.55.0)
 
 Klaus: *„in den Einstellungen Handbuch … ausreichend umfangreich, aber mit so wenig Text wie möglich. Nur stichpunktartige Texte, damit man weiß:
 wenn man da draufklickt, passiert das. Und vorher eine Zusammenfassung in der Einleitung, was das Rezeptbuch alles kann.“*
@@ -2682,8 +2682,8 @@ wenn man da draufklickt, passiert das. Und vorher eine Zusammenfassung in der Ei
   egal; nichts → „Nichts gefunden.“; leer → alles wie vorher, eingeklappt.
 - Bauart: `neu/handbuch.mjs` gibt `{ titel, einleitung, themen: [[symbol, titel, [{ t, a }]]] }`; **`a` sind die data-a-Namen** der beschriebenen Knöpfe.
   `neu/zusatz.mjs` lädt es erst beim Öffnen (`import('./handbuch.mjs')`, bisher statisch beim Start).
-- Alles aus dem Code auf main abgeleitet. ⚠ **„Doppeltipp aufs Uhr-Symbol wechselt Zubereitung/Kochen“ steht NICHT drin**: auf main (d2dcc94) gibt es das
-  nicht (Phase = Tipp auf eine Hälfte der großen Uhr); kommt es mit der Kochuhr-PR 0.41.1, gehört eine Zeile mit ihrem Aktionsnamen dazu.
+- Alles aus dem Code auf main abgeleitet. Nach dem Rebase auf 0.41.1 dazu: Doppeltipp aufs Uhr-Symbol, Zahnrad → Standby, Rechte der Android-App,
+  Schritt-Wecker übersteht das Neuladen, „Aus“ beim Klingeln (`schritt-aus`). Jetzt 21 Themen mit **128 Punkten**.
 - Sprachen: Deutsch und Englisch im Code; es, fr, it, pt, ru, zh **maschinell übersetzt** (148 neue Schlüssel, die 53 alten Handbuch-Absätze raus;
   pt formell, ru „вы“, zh „您“, wie die Tabellen es verlangen).
 - Proben (Stand vor Vorschau/Zeigen, die neuen Zahlen stehen darunter): `test/neu-handbuch.test.js` (7: Einleitung 8–12, nur Stichpunkte, ≤ 140 Zeichen und ein Satz, Muster „→“, **jede genannte Aktion gibt es als
@@ -2698,14 +2698,13 @@ wenn man da draufklickt, passiert das. Und vorher eine Zusammenfassung in der Ei
 - ⚠ Eine CSS-Regel ist wieder raus (`.handbuch [hidden]{display:none}`): ohne sie verbirgt der Browser genauso, keine Probe konnte sie unterscheiden.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Probe prüft, dass jede genannte Aktion einen Handler hat, nicht, dass der Satz die Wirkung richtig
   beschreibt (das ist Lesearbeit, gegen den Code auf main gemacht) · Punkte ohne eigenen Knopf (Ziehen, Zahlen, „Öffnen mit“) tragen keinen Aktionsnamen ·
-  die Fassung 0.42.0 ist nicht gesetzt (sie steht auch in `neu/app.mjs`, das diese Sitzung nicht anfassen sollte; macht die Hauptsitzung beim Mergen) ·
-  Briefkasten nicht ergänzt (betrifft das Mixarium nicht).
+  Fassung 0.42.0 nach dem Rebase auf 0.41.1 gesetzt (sw.js, index.html, muttis.html, `FASSUNG` in app.mjs) · Briefkasten: Runde AT (Kern fürs Mixarium).
 
 ### 🖼 Vorschau je Punkt mit rot eingekreister Stelle, „Zeigen“ auf der echten Seite (Klaus 22.12.2026, Kern 0.55.0)
 
 Klaus: *„Was kann man wo einstellen? Wenn es geht, die entsprechende Seite mit aufrufen. Wenn ich mit der Maus auf den Punkt gehe, sehe ich als Vorschau
 ein Bild davon, und die Stelle ist rot eingekreist … kleine Vorschaubilder, sodass ich nur mit der Maus raufgehen muss.“*
-- **50 Punkte** tragen `.zeig(weg, wahl, bild)`: daneben 🖼 und „Zeigen“. **Vorschau** (320 px breit, 480 × 300 Bild) bei Maus-Hover, bei Fokus mit der
+- **51 Punkte** tragen `.zeig(weg, wahl, bild)`: daneben 🖼 und „Zeigen“. **Vorschau** (320 px breit, 480 × 300 Bild) bei Maus-Hover, bei Fokus mit der
   Tastatur (nur `:focus-visible`: ein Fingertipp setzt auch den Fokus, der Klick danach hätte sie sofort wieder zugemacht – gemessen) und am Touch über
   einen Tipp aufs 🖼 (noch einer schließt). Sie hängt am `body` (ein `transform` im Fenster würde `position:fixed` verschieben) und wandert beim Rollen mit.
 - **Zeigen**: Fenster zu, Weg gehen (`hbWeg` in `neu/zusatz.mjs`: start, rezept, werkzeuge, kochen, uhr, uhr-einst, neu, einkauf, plan, baum, kreativ,
@@ -2718,16 +2717,22 @@ ein Bild davon, und die Stelle ist rot eingekreist … kleine Vorschaubilder, so
   ⚠ `.handbuch [hidden]{display:none}` ist jetzt nötig (gegengeprüft): `li[data-hb]` hat `display:flex`, und das schlägt das `hidden` des Browsers.
 - **Bilder werden erzeugt, nicht gemalt:** `node tools/handbuch-bilder.mjs` startet die App mit den Startrezepten (1280 × 800), öffnet das echte Handbuch,
   klickt je Punkt „Zeigen“ und nimmt die Seite mit dem Ring auf; Ausschnitt mindestens 480 × 300 um den Ring (große Ziele größer, dann verkleinert), webp
-  über Canvas, höchstens 25 KB → `neu/handbuch-bilder/<bild>.webp`. **50 Bilder, 553 KB zusammen.** Ändert sich die App: neu erzeugen.
+  über Canvas, höchstens 25 KB → `neu/handbuch-bilder/<bild>.webp`. **51 Bilder, 569 KB zusammen.** Ändert sich die App: neu erzeugen.
   `--pruefen` ist die **Wache gegen veraltete Punkte** (Seite geht auf, Selektor trifft genau ein sichtbares Element, Ring liegt darum) und läuft in
-  `smoke_neu_handbuch` Teil 7 mit.
+  `smoke_neu_handbuch` Teil 7 mit. Nach dem Rebase neu erzeugt (die Uhr-Pille hat sich mit 0.41.1 geändert).
 - **Gewicht:** Handbuch, Kern-Modul und Bilder laden erst beim Öffnen bzw. erst, wenn eine Vorschau aufgeht (gemessen: beim Öffnen kein Bild, beim Überfahren
   genau eins). Die Bilder stehen **nicht** im Vorrat des Service Workers – er legt nur Dateien seines Vorrats ab, also auch nach dem Ansehen nicht: ohne Netz
   bleibt die Vorschau leer, „Zeigen“ geht trotzdem.
 - Proben: `test/neu-handbuch.test.js` **9** (neu: ≥ 25 Punkte mit Stelle, Weg bekannt, Bild da und ≤ 25 KB, kein Bild ohne Punkt, nicht im SW-Vorrat) ·
   `tests/smoke_neu_handbuch.mjs` **28 grün · 0 ROT** (Teile 5–7: Maus, Tastatur, Zeigen am Rechner, Finger und Zeigen am Handy, alle 50 Stellen) ·
-  Gegenprobe `tests/gegenprobe_handbuch.mjs` (jetzt `PARALLEL=…`) **31 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**, Rückgabewert direkt gelesen · `npm test` **621 · 0** · Kern-Sprachtabellen vollständig.
-- Lighthouse (wie oben, je 5 Läufe abwechselnd, Median): main 68 · FCP 3,37 s · LCP 9,70 s (9,60–9,85) · TBT 50 ms → 68 · 3,36 s · 9,58 s (9,57–9,64) · 50 ms.
+  Gegenprobe `tests/gegenprobe_handbuch.mjs` (jetzt `PARALLEL=…`, Fälle dürfen `weitere` Anker tragen) **31 Fälle: 31 gefangen · 0 · 0 · 0** – der letzte
+  volle Lauf meldete **30 · 2 durchgerutscht**: „Fokus nur mit `:focus-visible`“ und „ein Klick aufs 🖼 schließt erst eine Vorschau, die älter als 400 ms
+  ist“ decken einander (benannte Grenze); beide sind jetzt EIN Fall, der beides sabotiert, einzeln nachgefahren: gefangen · `npm test` **622 · 0** · Kern-Sprachtabellen vollständig.
+- Lighthouse (wie oben, je 5 Läufe abwechselnd, Median, gegen main mit 0.41.1): main 68 · FCP 3,37 s · LCP 9,59 s (9,58–9,75) · TBT 47 ms → 68 · 3,36 s ·
+  9,57 s (9,48–9,60) · 36 ms.
+- ⚠ **Die 400-ms-Sperre:** am Handy öffnete ein Tipp die Vorschau gelegentlich schon vor seinem Klick (Fokus/Zeiger), der Klick schaltete sie gleich wieder
+  zu (gemessen in der Probe: „Tipp aufs 🖼 zeigt die Vorschau — offen:false“). Ein Klick schließt jetzt nur eine Vorschau, die älter als 400 ms ist; die Probe
+  tippt deshalb zum Schließen nach 450 ms. Dieselbe Falle hatte die Mixarium-Sitzung gemeldet.
 - ⚠ **Der Lauf davor meldete 31 gefangen · 1 durchgerutscht** („verborgenes bleibt sichtbar“): die Probe las `li.hidden` statt der Sichtbarkeit – und
   `getClientRects` meldet auch Punkte in zugeklappten `details`; gemessen wird jetzt mit `checkVisibility()`. Der Fall selbst ist danach **trotzdem** grün
   geblieben: `app.css` Zeile 16 (`[hidden]{display:none!important}`) deckt die Kern-Regel. Fall gestrichen, **benannte Grenze**; die Regel bleibt für das Mixarium.

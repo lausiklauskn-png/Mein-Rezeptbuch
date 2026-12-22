@@ -66,10 +66,13 @@ export const handbuch = (L) => ({
     ]],
     ['kochuhr', L('Kochuhr', 'Kitchen timer'), [
       p(L('Uhr-Symbol neben den Personen → große Uhr', 'Clock symbol next to the servings → large timer'), 'uhr-gross').zeig('rezept', '.md-detail [data-a=uhr-gross], #rezept [data-a=uhr-gross]'),
+      p(L('Doppeltipp aufs Uhr-Symbol → Zubereitung oder Kochen wechseln', 'Double tap the clock symbol → switch preparation or cooking'), 'uhr-gross'),
       p(L('Tipp auf die Ziffern → Start / Stopp', 'Tap the digits → start / stop'), 'uhr-zeit'),
       p(L('Große Uhr: Tipp auf eine Hälfte → Zubereitung oder Kochen läuft', 'Large timer: tap one half → preparation or cooking runs'), 'uhr-haelfte').zeig('uhr', '#uhr-gross [data-a=uhr-haelfte][data-k=koch]'),
       p(L('Zahnrad → Stoppuhr oder Wecker, Weckzeiten, Aussehen, Klingelton, Lautstärke', 'Gear → stopwatch or alarm, alarm times, look, ring tone, volume'), 'uhr-einst', 'uhr-modus', 'uhr-weck', 'uhr-look', 'uhr-ton').zeig('uhr', '#uhr-gross [data-a=uhr-einst]'),
       p(L('„Klingel testen“ → Ton probehören', '“Test the bell” → listen to the tone'), 'uhr-test').zeig('uhr-einst', '#uhr-gross [data-a=uhr-test]'),
+      p(L('Zahnrad → Standby: Bildschirm anlassen, solange die Uhr läuft', 'Gear → standby: keep the screen on while the timer runs'), 'uhr-wach-an').zeig('uhr-einst', '#uhr-gross [data-a=uhr-wach-an]'),
+      p(L('Android-App: genaue Wecker und Hintergrund erlauben → klingelt auch im Standby', 'Android app: allow exact alarms and background → rings in standby too'), 'uhr-genau', 'uhr-akku'),
       p(L('Verkleinern → Uhr wird wieder klein, läuft weiter', 'Make small → the timer gets small again and keeps running'), 'uhr-zu').zeig('uhr', '#uhr-gross [data-a=uhr-zu][title]'),
       p(L('↺ → beide auf null (mit Rückgängig)', '↺ → both back to zero (with undo)'), 'uhr-null').zeig('uhr', '#uhr-gross [data-a=uhr-null]'),
       p(L('„Fertig · Zeit übernehmen“ → Minuten ins Rezept schreiben', '“Done · use time” → write the minutes into the recipe'), 'uhr-fertig', 'uhr-ja').zeig('uhr', '#uhr-gross [data-a=uhr-fertig]'),
@@ -78,7 +81,8 @@ export const handbuch = (L) => ({
     ]],
     ['uhr', L('Kochen-Ansicht', 'Cooking view'), [
       p(L('Pfeile → nächster oder voriger Schritt', 'Arrows → next or previous step'), 'k-schritt').zeig('kochen', '[data-a=k-schritt][data-d="1"]'),
-      p(L('Minuten-Knopf am Schritt → Schritt-Wecker; noch ein Tipp hält ihn an', 'Minutes button at the step → step alarm; another tap stops it'), 'wecker').zeig('kochen', '[data-a=wecker]'),
+      p(L('Minuten-Knopf am Schritt → Schritt-Wecker, läuft auch nach dem Neuladen; noch ein Tipp hält ihn an', 'Minutes button at the step → step alarm, survives a reload; another tap stops it'), 'wecker').zeig('kochen', '[data-a=wecker]'),
+      p(L('Schritt-Wecker klingelt → Knopf „Aus“; in anderen Ansichten „Aus“ unten', 'Step alarm rings → “Off” button; in other views “Off” at the bottom'), 'schritt-aus'),
       p(L('Kopf eingeklappt → Tipp aufs × klappt ihn wieder auf', 'Header collapsed → a tap on × opens it again'), 'k-kopf'),
     ]],
     ['rechner', L('Quanto costa? – Kosten', 'Quanto costa? – costs'), [

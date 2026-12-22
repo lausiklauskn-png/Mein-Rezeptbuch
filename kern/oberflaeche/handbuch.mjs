@@ -45,12 +45,12 @@ export function handbuchBinden(wurzel, { h, bildPfad, zeigen }) {
     $('#hb-leer').hidden = !w.length || n > 0;
   });
   /* Vorschau: ein Bild für alle Punkte, neben dem Punkt, ganz im Fenster. Das Bild lädt erst, wenn es gebraucht wird. */
-  let offen = null;
+  let offen = null, seit = 0;   /* seit: wann die Vorschau aufging – ein Tipp öffnet sie am Handy oft schon über Fokus oder Zeiger, bevor sein Klick kommt */
   const zeige = (li) => {
     const x = li && punktVon(h, li.dataset.hb); if (!x?.wahl || !vor) return;
     const img = vor.querySelector('img'), url = bildPfad(x.bild);
     if (img.getAttribute('src') !== url) img.setAttribute('src', url);
-    img.alt = x.t; vor.hidden = false; offen = li;
+    img.alt = x.t; if (vor.hidden || offen !== li) seit = Date.now(); vor.hidden = false; offen = li;
     const r = li.getBoundingClientRect(), b = vor.offsetWidth || 320, hh = vor.offsetHeight || 200, W = d.documentElement.clientWidth, H = d.documentElement.clientHeight;
     let left, top = r.top + r.height / 2 - hh / 2;
     if (r.right + 12 + b <= W - 8) left = r.right + 12;
@@ -66,7 +66,7 @@ export function handbuchBinden(wurzel, { h, bildPfad, zeigen }) {
   wurzel.addEventListener('focusin', (e) => { const li = e.target.closest('li[data-hb]'); if (li && e.target.matches(':focus-visible')) zeige(li); else if (!li) weg(); });
   wurzel.addEventListener('click', (e) => {
     const li = e.target.closest('li[data-hb]'); if (!li || !e.target.closest('button')) { weg(); return; }
-    if (e.target.closest('.hb-bild')) { e.preventDefault(); if (offen === li && !vor.hidden) weg(); else zeige(li); return; }
+    if (e.target.closest('.hb-bild')) { e.preventDefault(); if (offen === li && !vor.hidden && Date.now() - seit > 400) weg(); else zeige(li); return; }
     if (e.target.closest('.hb-zeig')) { e.preventDefault(); weg(); zeigen(punktVon(h, li.dataset.hb)); }
   });
   /* Rollt die Liste (auch durch den Fokus der Tastatur), wandert die Vorschau mit; ist der Punkt aus dem Bild, geht sie zu. */
