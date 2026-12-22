@@ -2450,3 +2450,53 @@ Knopf rückt (transform statt Breite). Ausgeklappt und als Zeile oben/unten nich
   optik 61, navi 59, leiste_vier Teil 1 36; `npm test` 599 · 0. Lighthouse nicht neu gemessen (Startweg +0,15 KB gepackt).
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · „weniger Bewegung ohne Übergang“ ist auch ohne die eigene Regel wahr (die allgemeine Regel nimmt jeden
   Übergang), darum kein Gegenprobe-Fall · eine Maus, die in der Leiste ruht, hält die Symbole groß, bis sie sich wieder bewegt.
+
+## 🔎 Bedeutungssuche mit Schwelle · Sinn-Suche nach Unterbrechung · Vollbild am Handy (Runde 4c, Klaus 22.12.2026, PWA 0.40.0, Kern 0.53.0)
+
+**1 · Bedeutungssuche gab fast alles zurück.** Klaus: Mixarium „Irgendwas mit Kaffee“ 12 von 13 (Ebi Tempura und Gyoza vorn, Melya Platz 4), Rezeptbuch
+„passendes Getränk zu Gulasch“ 12 bunt gemischt. `sucheBedeutung` gab immer die besten 12 zurück und warf den Wert weg; die Reihenfolge kam aus der
+RRF-Fusion von Varianten und BM25, nicht aus dem Kosinus.
+- **Gemessen mit dem echten Modell** (multilingual-e5-small quantisiert, `model_quantized.onnx` von Hugging Face, transformers.js 2.17.2 in Node, Modul 04
+  byte-gleich aus `sbkim/`), an den 42 Startrezepten und den 13 Startgetränken des Mixariums. Die Kosinusse liegen eng: Treffer 0,82–0,87, der Rest
+  0,77–0,82; sinnlose Fragen („Steuererklärung abgeben“, „Autoreifen wechseln“) liegen ganz unter 0,80. Drei Funde: die Synonym-Varianten hoben
+  einzelne Treffer über die Frage („getränk → drink“: Tropical-Sunrise 0,8545 neben Szegediner 0,8576, ohne Variante 0,816 gegen 0,842); BM25 traf
+  das Füllwort „mit“ (Dragon Roll, Gnocchi, Gyoza bei „Irgendwas mit Kaffee“); „ohne Fleisch“ fand Fleischwurst-Nudelsalat oben, bis der
+  exclude-Filter von Modul 04 an war.
+- **Jetzt** (`kern/suche/bedeutung.mjs`): gerechnet mit der Frage selbst (`queryLocal`, `hybrid`, `exclude`), Treffer nur mit Kosinus ≥ **`SINN_MIN` 0,815**
+  und ≥ **bester − `SINN_ABSTAND` 0,012**, höchstens **`SINN_HOECHSTENS` 6** (`sinnAuswahl`). Kommt nichts darüber: „Auch nach Bedeutung nichts gefunden“.
+  Fragen der Art „passt zu …“ (`istPasstFrage`) bekommen unter den Treffern den Hinweis, dass „KI prüft“ so etwas beurteilen kann; der Richter bleibt auf Knopfdruck.
+- **Messwerte (Kosinus je Treffer, vorher → nachher):**
+
+| Frage | Rezeptbuch (42) | Mixarium (13) |
+|---|---|---|
+| Irgendwas mit Kaffee | 37 → 2: Ingwer-Zitronen-Trunk 0,8452 · Melya 0,8445 (nächster: Frucht-Shake 0,8322) | 12 → 2: dieselben zwei |
+| passendes Getränk zu Gulasch | 30 → 2: Szegediner 0,8420 · Muttis Gulasch 0,8308 (Frucht-Shake 0,8206) | 9 → 3: Frucht-Shake 0,8206 · Pfirsich-Punsch 0,8183 · Tropical-Sunrise 0,8160 |
+| etwas Erfrischendes | 22 → 2: Tropical-Sunrise 0,8319 · Frucht-Shake 0,8247 | 10 → 2: dieselben |
+| für den Winter | 32 → 2: Ingwer-Trunk 0,8384 · Tropical-Sunrise 0,8324 | 12 → 2: dieselben |
+| Fisch | 7 → 0 (bester 0,8012; die Wortsuche findet die Fischgerichte) | 3 → 0 |
+| ohne Fleisch | 25 → 6: Bandnudeln mit Lachs 0,8293 · Bärlauchsuppe 0,8269 · Sushi Platte 0,8258 · Rotbarsch 0,8252 · Sushi-Rolle 0,8247 · Erdbeer-Matcha 0,8224 | 9 → 5 Getränke (0,8224–0,8159) |
+| Kuchen mit Obst | 40 → 6 schwache (Frucht-Shake 0,8217 … Hähnchen-Wraps 0,8152; Karottenkuchen 0,8150 knapp darunter) | 11 → 2 |
+| Steuererklärung abgeben | 0 → 0 | 0 → 0 |
+
+- ⚠ **Ehrlich: Melya steht bei „Kaffee“ nicht allein und nicht vorn** – das Modell hält den Ingwer-Trunk um 0,0007 für näher (Melya hat Espresso, nicht das
+  Wort Kaffee). Ohne ein eigenes Wörterbuch (kaffee → espresso) geht das mit diesem Modell nicht; keines eingebaut. „Kuchen mit Obst“ bleibt schwach.
+- Proben: `test/kern-bedeutung-schwelle.test.js` (7, gemessene Kosinusse aus `tests/sinn_messwerte.json`), `tests/smoke_neu_sinn_vollbild.mjs` Teil 1
+  (Modul 04 gestellt mit den gemessenen Werten). ⚠ Das echte Modell läuft in der Browser-Probe nicht (jsDelivr ist hier gesperrt), nur in der Node-Messung.
+
+**2 · Sinn-Suche nach einer Unterbrechung tot bis zum Neustart.** Klaus (0.39.0, Handy): das Modell lud (129 MB, ~3 min), Handy kurz zu, danach „ließ sich
+nicht laden“, ein neuer Tipp auf ✦ startete nichts. Modul 03 setzt seine Ladung nur bei einem Fehler zurück; ein hängender Abruf bleibt offen.
+`sbkim/` bleibt unangetastet (Kanon-Kopie). **Kern:** `frischLaden(basis)` bindet Modul 03 neu ein (eigener Zustand, die alte Ladung wird nicht mehr
+abgewartet), `mitWaechter(zusage, { frist })` beendet eine Ladung ohne Fortschritts-Ereignis (`art 'haengt'`) oder auf Zuruf (`'unterbrochen'`).
+**App:** Wächter 90 s ohne Fortschritt; nach der Rückkehr in den Vordergrund 4 s ohne Fortschritt → verworfen; dann frisch laden und einmal von selbst neu,
+sonst „Erneut versuchen“ in der Statuszeile bzw. in der Meldung beim Einschalten.
+
+**3 · Vollbild am Handy ohne sichtbare Wirkung.** Unter 1000 px nimmt „nur das Rezept“ (⛶ im Bild) jetzt auch Kopfleiste und fliegende Leiste weg
+(`body.nur-schmal`); das Bild steht oben, der Knopf bleibt erreichbar. Derselbe Knopf, Esc oder die Zurück-Geste holen alles zurück (eigener Schritt im
+Verlauf, der Knopf nimmt ihn mit weg). Am breiten Schirm wie bisher (`body.nur`).
+
+- Proben: `tests/smoke_neu_sinn_vollbild.mjs` **25 grün · 0 ROT** (auf main 8 grün · 11 ROT), Gegenprobe `tests/gegenprobe_sinn_vollbild.mjs` (Teil `kern` fährt den Kern-Test) **17 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker** (der erste Lauf meldete 13 · 1 · 4 – alle im Prüfwerkzeug oder in einer überflüssigen Regel: der Ordner `test/` fehlte in der Wegwerf-Kopie, „das Bild beginnt oben“ hielt auch ohne die eigene Regel (raus), und der Knopf ⛶ hing am selben Zurück-Riegel wie die Geste – jetzt eigener Merker). `npm test` 606 · 0 (Kern-Test +7); Nachbarn grün: smoke_neu 188, zusatz 107, griff 44, menue 27, navi 59, optik 61; `smoke_neu_bedienung` 3 ROT wie auf main.
+- Messwerkzeug `tools/sinn-messen.mjs` (echtes Modell in Node, Aufruf im Dateikopf; gibt genau die Tabelle oben). Lighthouse (lokal, Handy-Profil, zwei Runden je 5 Läufe abwechselnd, Reihenfolge getauscht, Median): FCP 3,30 → 3,30 s, LCP Runde 1 9,92 → 10,06 s, Runde 2 10,08 → 10,06 s (über 10 Läufe 9,97 → 10,06 s, Spannen überlappen), TBT 74/42 → 62/48 ms, Punkte 68/68. Startweg +3,3 KB gepackt (bedeutung.mjs +1,7, app.mjs +1,2).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das echte Modell nur in Node gemessen, nicht im Browser und nicht am Tablet (dort rechnet der Worker
+  von Modul 03 mit derselben Datei; gleiche Werte erwartet, nicht belegt) · die Schwelle ist an 55 Rezepten und 14 Fragen gemessen – andere Sammlungen
+  können anders liegen · eine verworfene Ladung von Modul 03 (Worker) läuft im Hintergrund weiter, bis die Seite neu lädt · der Wächter kennt nur das
+  Fortschritts-Ereignis von Modul 03; rechnet das Modell nach dem Laden länger als 90 s ohne Ereignis (sehr langsames Gerät), gilt es als hängend.

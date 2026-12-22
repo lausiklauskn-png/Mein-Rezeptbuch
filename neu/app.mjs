@@ -34,7 +34,7 @@ import { weiterNachStart } from '../kern/oberflaeche/modellablage.mjs';
 import { zine } from './zine.mjs';
 import { kreativbuch } from './kreativbuch.mjs';
 import { notizbuch } from './notizbuch.mjs';
-import { ladeBausteine, korpus as semKorpus, sucheBedeutung, passage as semPassage } from '../kern/suche/bedeutung.mjs';
+import { ladeBausteine, korpus as semKorpus, sucheBedeutung, passage as semPassage, frischLaden as semFrisch, mitWaechter as semWaechter } from '../kern/suche/bedeutung.mjs';
 import { woche, planen, ausAltemMenu, tagIso, portionenIm, portionenSetzen, entplanenMit, planAufraeumen } from '../kern/modell/plan.mjs';
 import { text as spText, fuelle, sprache as sprWahl, kennt as sprKennt, sprachName, SPRACHEN, gebiet, ladeTabelle } from '../kern/oberflaeche/sprache.mjs';
 import { schluessel as schluesselLager, ANBIETER, erklaerung as schlErklaerung, formPasst, pruefeSchluessel, schluesselAdresse } from '../kern/ki/schluessel.mjs';
@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.39.2';
+const FASSUNG = '0.40.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -201,7 +201,10 @@ function geh(ansicht, extra = {}, ersetzen = false) {
   zeichne(true); scrollTo(0, 0); if (ansicht === 'form') document.querySelector('.md-detail')?.scrollTo(0, 0);
 }
 let nachZurueck = null;   // was nach einem Schritt zurück noch geschehen soll (Vollbild → Bild-Blatt)
-addEventListener('popstate', (e) => { const st = e.state || { ansicht: 'start' }; Object.assign(s, { ansicht: st.ansicht, uid: st.uid || null, leisteAuf: false, form: null }); fensterZu(); zeichne(st.ansicht !== 'rezept' || !breit()); if (nachZurueck) { const f = nachZurueck; nachZurueck = null; f(); } });
+let nurZurueck = false;
+addEventListener('popstate', (e) => { if (nurZurueck) { nurZurueck = false; return; }
+  if (s.nurDies && !breit() && !e.state?.nur) { s.nurDies = false; zeichne(); return; }   /* die Zurück-Geste beendet zuerst „nur das Rezept“ */
+  const st = e.state || { ansicht: 'start' }; Object.assign(s, { ansicht: st.ansicht, uid: st.uid || null, leisteAuf: false, form: null }); fensterZu(); zeichne(st.ansicht !== 'rezept' || !breit()); if (nachZurueck) { const f = nachZurueck; nachZurueck = null; f(); } });
 
 const mik = (feld) => (SR.moeglich() ? `<button type="button" class="mik" data-a="diktat" data-feld="${feld}" aria-label="${L('Sprechen statt tippen', 'Speak instead of typing')}" aria-pressed="false">${ic('mikro')}</button>` : '');
 /* ---------- Kopf ---------- */
@@ -258,7 +261,7 @@ function startRest() {
     const tr = finde(s.frage);
     const sinn = sinnTreffer(tr);
     return `<div class="ueber"><h2>${L('Treffer', 'Results')}</h2><small>${fuelle(L('{0} von {1}', '{0} of {1}'), tr.length, alle.length)}</small></div>` + (tr.length ? `<div class="gitter">${tr.map((r) => karte(r, katVon.get(katVonRezept(r)), true)).join('')}</div>` : sinn.length ? '' : `<div class="leer"><p>${fuelle(L('Nichts gefunden für „{0}“.', 'Nothing found for “{0}”.'), esc(s.frage))}</p></div>`)
-      + (E.sinn ? `<p class="sinn-status" id="sinn-status" role="status">${esc(sem.status)}</p>` : '') + ZU.sinnBlock(sinn, (r) => karte(r, katVon.get(katVonRezept(r)), true));
+      + (E.sinn ? `<p class="sinn-status" id="sinn-status" role="status">${semStatusHtml()}</p>` : '') + ZU.sinnBlock(sinn, (r) => karte(r, katVon.get(katVonRezept(r)), true));
   }
   const erstesBild = (id) => katBild(Z.rezepte, Z.kategorien, id);
   h += `<div class="fotokat" role="group" aria-label="${L('Kategorien', 'Categories')}">` + [{ id: 'alle' }, ...kats].map((c) => {
@@ -340,11 +343,17 @@ async function paketLaden(id) {
 }
 
 /* ---------- Sinn-Suche: Modul 03 und 04 der bisherigen App, erst beim Einschalten geladen ---------- */
-const sem = { ids: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '' };
+const sem = { ids: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '', erneut: false, laden: null, nochmal: 0 };
+/* Hängt das Laden (Klaus 22.12.2026: Handy kurz zu, danach tot bis zum Neustart), endet es über den Wächter (SEM_FRIST ohne Fortschritt) oder bei der
+   Rückkehr in den Vordergrund, wenn seitdem nichts mehr kam. Dann wird Modul 03 frisch geladen, einmal von selbst neu versucht, sonst steht in der
+   Statuszeile „Erneut versuchen“. globalThis.__semFrist: kürzere Frist nur für Proben. */
+const SEM_FRIST = 90000;
+const semFrist = () => +globalThis.__semFrist || SEM_FRIST;
 /* Treffer der Sinn-Suche zur jetzigen Frage, ohne die, die schon nach Wort gefunden sind. */
 /* Klaus 24.11.: das Suchfeld ist zuerst eine Wortsuche. Nach Bedeutung wird nur gesucht, wenn die Wortsuche nichts findet. */
 function sinnTreffer(wort = finde(s.frage)) { return E.sinn && !wort.length && sem.fuer === s.frage.trim().toLowerCase() ? sem.ids.map(rezept).filter((r) => r && istInhalt(r)) : []; }
-const semStatus = (t) => { sem.status = t; const el = $('sinn-status'); if (el) el.textContent = t; };
+const semStatusHtml = () => esc(sem.status) + (sem.erneut ? ` <button class="knopf klein" data-a="sinn-erneut">${esc(L('Erneut versuchen', 'Try again'))}</button>` : '');
+const semStatus = (t, erneut = false) => { sem.status = t; sem.erneut = erneut; const el = $('sinn-status'); if (el) el.innerHTML = semStatusHtml(); };
 /* Ladebalken (Klaus 23.11.): das Sprachmodell (beim ersten Mal rund 120 MB) und das Einlesen der Rezepte zeigen ihren Stand. */
 const W = wartenEinrichten(document);
 function semBereit() {
@@ -352,29 +361,42 @@ function semBereit() {
     const ab = modellFortschritt((a, g, t) => { w.anteil(a); if (t) w.text(fuelle(L('Sprachmodell wird geladen: {0} von {1} MB', 'Loading the language model: {0} of {1} MB'), g, t)); });
     try { await SR.bedeutungBereit((a, g, t) => { w.anteil(a); w.text(fuelle(L('Sprachmodell wird geladen: {0} von {1} MB', 'Loading the language model: {0} of {1} MB'), Math.round(g / 1e6), Math.round(t / 1e6))); }); }
     catch (e) { console.warn('Ablage der Sinn-Suche:', (e && e.message) || e); }   /* APK mit Ablage: Bedeutungsmodell aus KI-Modelle/Bedeutungsmodelle; ohne Ablage lädt Modul 03 wie bisher */
-    try { await ladeBausteine('../sbkim/'); await window.SbkimEmbedding.init(); } finally { ab(); }
+    try { await ladeBausteine('../sbkim/'); sem.laden = semWaechter(window.SbkimEmbedding.init(), { frist: semFrist() }); await sem.laden.zusage; } finally { ab(); sem.laden = null; }
     w.anteil(null); w.text(L('Sinn-Suche wird vorbereitet …', 'Preparing meaning search …'));
     const rs = Z.rezepte.filter(istInhalt), namen = new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), sig = rs.map((r) => r.uid + '\u0001' + semPassage(r, namen.get(katVonRezept(r)) || '')).join('\u0002');   /* ändert sich ein Rezept (oder kommt eine andere Sammlung herein), wird neu gerechnet; unveränderte Rezepte behält der Kern */
     if (!sem.korpus || sem.sig !== sig) { sem.korpus = await semKorpus(rs, (r) => namen.get(katVonRezept(r)) || '', { einbetten: (t) => window.SbkimEmbedding.embedPassage(t), fortschritt: (i, n) => { const t = fuelle(L('Sinn-Suche wird vorbereitet: {0} von {1} Rezepten', 'Preparing meaning search: {0} of {1} recipes'), i, n); semStatus(t); w.text(t); w.anteil(n ? i / n : null); } }); sem.sig = sig; }
     return sem.korpus;
   });
 }
+/* Einschalten ohne Frage: vorbereiten; scheitert es, bietet die Meldung „Erneut versuchen“. */
+function semVorbereiten() { semBereit().then(() => melde(L('Sinn-Suche bereit', 'Meaning search ready'))).catch(async (f) => { await semFrischNachFehler(f); melde(L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'), L('Erneut versuchen', 'Try again'), () => A['sinn-erneut']()); }); }
 function semPlanen() { clearTimeout(sem.uhr); if (!E.sinn) return; const f = s.frage.trim().toLowerCase(); if (!f) { sem.ids = []; sem.fuer = ''; return; }
   if (finde(s.frage).length) { sem.ids = []; sem.fuer = ''; semStatus(''); return; }   /* die Wortsuche hat etwas gefunden: keine Bedeutungssuche */
   sem.uhr = setTimeout(() => semLauf(f), 350); }
 async function semLauf(f) {
+  const f0 = f;
   if (!E.sinn) return; if (sem.laeuft) { sem.uhr = setTimeout(() => semLauf(f), 300); return; }
   sem.laeuft = true; denkt('#suchfeld', sem.korpus ? L('Modell sucht …', 'Model is searching …') : L('Modell lädt …', 'Model is loading …')); semStatus(sem.korpus ? L('sucht nach Bedeutung …', 'searching by meaning …') : L('Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …', 'Preparing meaning search (the language model loads the first time) …'));
   try {
     const c = await semBereit(); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
+    sem.nochmal = 0; sem.erneut = false;
     sem.ids = await sucheBedeutung(window.SbkimMatch, f, c); sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
     if (finde(s.frage).length) { sem.ids = []; sem.fuer = ''; semStatus(''); return; }   /* inzwischen findet die Wortsuche etwas */
     const dazu = sem.ids.filter((u) => rezept(u)).length;
     sem.status = dazu ? fuelle(L('Nach Wort nichts gefunden · {0} nach Bedeutung', 'Nothing found by word · {0} by meaning'), dazu) : L('Auch nach Bedeutung nichts gefunden', 'Nothing found by meaning either');
     if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest();
-  } catch (f) { console.warn('Sinn-Suche:', f?.message || f); semStatus(L('Die Sinn-Suche ist gerade nicht verfügbar. Die Wortsuche läuft weiter.', 'Meaning search is not available right now. Word search keeps working.'));
+  } catch (f) { console.warn('Sinn-Suche:', f?.message || f); await semFrischNachFehler(f);
+    if (f?.art && sem.nochmal < 1 && s.frage.trim().toLowerCase() === f0) { sem.nochmal++; setTimeout(() => semLauf(f0), 0); return; }   /* nach dem finally, das sem.laeuft freigibt */   /* unterbrochen oder hängend: einmal von selbst neu */
+    semStatus(f?.art ? L('Das Laden des Sprachmodells wurde unterbrochen.', 'Loading the language model was interrupted.') : L('Die Sinn-Suche ist gerade nicht verfügbar. Die Wortsuche läuft weiter.', 'Meaning search is not available right now. Word search keeps working.'), true);
  } finally { sem.laeuft = false; denkt('#suchfeld', ''); }
 }
+/* Nach einem Fehler oder Abbruch Modul 03 frisch laden: die alte Ladung bliebe sonst offen, und jeder neue Versuch wartete auf sie. */
+async function semFrischNachFehler() { sem.korpus = null; sem.sig = ''; try { await semFrisch('../sbkim/'); } catch (e) { console.warn('Sinn-Suche neu laden:', e?.message || e); } }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !sem.laden) return;
+  const zurueck = Date.now(), l = sem.laden;
+  setTimeout(() => { if (sem.laden === l && l.zuletzt() < zurueck) l.abbrechen('unterbrochen'); }, 4000);   /* nach der Rückkehr 4 s lang kein Fortschritt: es hängt */
+});
 
 /* ---------- Rezept ---------- */
 /* Einheiten: '' = wie notiert, sonst 'metrisch' oder 'us' (Kern modell/einheiten.mjs). Umgerechnet wird nur die Anzeige. */
@@ -2006,6 +2028,7 @@ function zeichne(einzug = false) {
   } else m.innerHTML = s.ansicht === 'rezept' || s.ansicht === 'kochen' ? rezeptHtml() : s.ansicht === 'form' ? formHtml() : s.ansicht === 'werkstatt' ? werkstattHtml() : s.ansicht === 'einkauf' ? einkaufHtml() : s.ansicht === 'plan' ? planHtml() : s.ansicht === 'kategorien' ? kategorienHtml() : s.ansicht === 'ordner' ? baumHtml() : s.ansicht === 'baum' ? baumHtml() : s.ansicht === 'kreativ' ? kreativHtml() : s.ansicht === 'zine' ? ZI.html() : s.ansicht === 'bilder' ? bilderHtml() : startHtml();
   requestAnimationFrame(spaltenPruefen); requestAnimationFrame(() => document.querySelectorAll('.rezept-held>img, .bildkachel>img').forEach((i) => { if (i.complete) aufloesungPruefen(i); }));
   katInSicht(); m.classList.toggle('einzug', einzug); document.body.dataset.ansicht = s.ansicht; document.body.classList.toggle('nur', breit() && (lesen || s.ansicht === 'baum') && s.nurDies);
+  document.body.classList.toggle('nur-schmal', !breit() && s.ansicht === 'rezept' && s.nurDies);   /* Klaus 22.12.2026, Handy: Vollbild nahm nur die Statusleiste weg – jetzt gehen auch Kopfleiste und fliegende Leiste */
   if (s.ansicht !== 'kochen') { wachAus(); weckerAus(); }
   kochZeichnen();
   document.title = s.ansicht === 'rezept' && rezept(s.uid) ? `${zeig(rezept(s.uid)).name} · ${ausgabe.titel}` : ausgabe.titel;
@@ -2068,7 +2091,8 @@ const A = {
     melde(fuelle(l.betroffen ? L('Event-Ordner „{0}“ gelöscht, {1} Rezepte bleiben', 'Event folder “{0}” deleted, {1} recipes stay') : L('Event-Ordner „{0}“ gelöscht', 'Event folder “{0}” deleted'), ordTitel(o), l.betroffen), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher.r; Z.ordner = vorher.o; sichern(); zeichne(); }); },
   'zur-suche': () => { if (s.ansicht !== 'start') geh('start'); $('suchfeld')?.focus(); },
   sinn: () => { if (E.sinn) { E.sinn = false; sem.ids = []; sem.fuer = ''; sichern(); zeichne(); melde(L('Sinn-Suche aus', 'Meaning search off')); return; }
-    frage(L('Sinn-Suche einschalten?', 'Turn on meaning search?'), L('Sie findet Rezepte auch nach Bedeutung, zum Beispiel „etwas Süßes“ oder „Eintopf“. Dafür lädt die App einmalig ein Sprachmodell aus dem Netz (etwa 120 MB). Danach rechnet sie im Gerät; deine Rezepte gehen nirgendwohin.', 'It also finds recipes by meaning, for example “something sweet” or “stew”. For this the app downloads a language model once (about 120 MB). After that it works on the device; your recipes go nowhere.'), L('Einschalten', 'Turn on'), () => { E.sinn = true; sem.status = ''; sichern(); zeichne(); if (s.frage.trim()) semPlanen(); else semBereit().then(() => melde(L('Sinn-Suche bereit', 'Meaning search ready'))).catch(() => melde(L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'))); }, false); },
+    frage(L('Sinn-Suche einschalten?', 'Turn on meaning search?'), L('Sie findet Rezepte auch nach Bedeutung, zum Beispiel „etwas Süßes“ oder „Eintopf“. Dafür lädt die App einmalig ein Sprachmodell aus dem Netz (etwa 120 MB). Danach rechnet sie im Gerät; deine Rezepte gehen nirgendwohin.', 'It also finds recipes by meaning, for example “something sweet” or “stew”. For this the app downloads a language model once (about 120 MB). After that it works on the device; your recipes go nowhere.'), L('Einschalten', 'Turn on'), () => { E.sinn = true; sem.status = ''; sichern(); zeichne(); if (s.frage.trim()) semPlanen(); else semVorbereiten(); }, false); },
+  'sinn-erneut': () => { sem.erneut = false; sem.nochmal = 0; sem.laeuft = false; const f = s.frage.trim().toLowerCase(); if (f) { semStatus(L('Sinn-Suche wird vorbereitet …', 'Preparing meaning search …')); semLauf(f); } else semVorbereiten(); },
   'suche-leer': () => { s.frage = ''; zeichne(); $('suchfeld')?.focus(); },
   neu: () => { s.ausNotiz = null; neuFenster(); },
   'neu-tab': (e) => { diktatAus(); neuFenster(e.dataset.t); },
@@ -2251,7 +2275,10 @@ const A = {
   'zs-lage': (e) => { const [x, y] = e.dataset.l.split(','); zs.x = +x; zs.y = +y; zsZeigen(); },
   'zs-null': () => { zs.x = 50; zs.y = 50; zs.z = 1; $('zs-zoom').value = 100; zsZeigen(); },
   'zs-ok': () => { const z = zs; if (!z) return; Z.rezepte = Z.rezepte.map((r) => (r.uid === z.uid ? { ...r, imgCrop: { ...(r.imgCrop || {}), x: Math.round(z.x), y: Math.round(z.y), scale: Math.round(z.z * 100) / 100 } } : r)); sichern(); A['bv-zu'](); zeichne(); },
-  vollbild: () => { s.nurDies = !(vollAn() || s.nurDies); zeichne(); },   /* zeichne() gleicht das Vollbild ab; ohne Vollbild steht das Rezept trotzdem allein da */
+  vollbild: () => { const an = !(vollAn() || s.nurDies);
+    if (!breit() && !an && history.state?.nur) { s.nurDies = false; nurZurueck = true; history.back(); zeichne(); return; }   /* am Handy steht „nur das Rezept“ als eigener Schritt im Verlauf: der Knopf nimmt ihn mit weg, das folgende popstate zählt nicht */
+    s.nurDies = an; if (an && !breit()) history.pushState({ ...(history.state || { ansicht: s.ansicht, uid: s.uid }), nur: true }, '');
+    zeichne(); if (an && !breit()) scrollTo(0, 0); },   /* zeichne() gleicht das Vollbild ab; ohne Vollbild steht das Rezept trotzdem allein da */
   rail: () => { E.railZu = !E.railZu; sichern(); kopfZeichnen(); },
   schrift: () => fenster(`<h2>${L('Schriftgröße', 'Text size')} ${frag(L('Die Schrift ändert sich, während du schiebst. Sie gilt für die ganze App, auch beim Kochen.', 'The text changes while you slide. It applies to the whole app, also when cooking.'))}</h2>${schriftRegler(E.schrift, spr())}<div class="reihe" style="margin-top:14px"><button class="knopf" data-a="schrift-100">${L('Zurück auf 100 %', 'Back to 100 %')}</button><button class="knopf akz" data-a="fenster-zu">${L('Fertig', 'Done')}</button></div>`),
   'schrift-100': () => { E.schrift = schriftSetzen(document.documentElement, 100); $('schriftregler').value = 100; $('schriftzahl').textContent = '100 %'; sichern(); },
@@ -2429,7 +2456,7 @@ let wischX = null;
 document.addEventListener('touchstart', (ev) => { wischX = ev.target.closest?.('.koch') && !ev.target.closest('button') ? ev.touches[0].clientX : null; }, { passive: true });
 document.addEventListener('touchend', (ev) => { if (wischX == null) return; const d = ev.changedTouches[0].clientX - wischX; wischX = null; if (Math.abs(d) > 60) A['k-schritt']({ dataset: { d: d < 0 ? 1 : -1 } }); }, { passive: true });
 matchMedia('(min-width:1000px)').addEventListener('change', () => zeichne());
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && s.ansicht !== 'kochen') { if (document.querySelector('.vollbild')) A['voll-zu'](); else if (document.querySelector('.bildvoll')) A['bv-zu'](); else if ($('fensterort').innerHTML) fensterZu(); else if (s.leisteAuf) { s.leisteAuf = false; leisteZeichnen(); } } });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && s.ansicht !== 'kochen') { if (document.querySelector('.vollbild')) A['voll-zu'](); else if (s.nurDies && !breit() && !$('fensterort').innerHTML) A.vollbild(); else if (document.querySelector('.bildvoll')) A['bv-zu'](); else if ($('fensterort').innerHTML) fensterZu(); else if (s.leisteAuf) { s.leisteAuf = false; leisteZeichnen(); } } });
 $('datei-sicherung').addEventListener('change', async (ev) => { const d = ev.target.files[0]; ev.target.value = ''; if (!d) return; try { dateiFrage(lies(await W.mit(L('Datei wird eingelesen …', 'Reading the file …'), () => d.text())), '', d.name); } catch (f) { melde(fehlerText(f, L('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'))); } });
 $('datei-bild').addEventListener('change', async (ev) => { const d = ev.target.files[0]; ev.target.value = ''; if (!d) return; if (s.bildZiel) { const uid = s.bildZiel; s.bildZiel = null; try { const img = await W.mit(L('Foto wird aufbereitet …', 'Preparing the photo …'), () => bildAusDatei(d)); Z.rezepte = Z.rezepte.map((r) => (r.uid === uid ? { ...r, img, imgCrop: { x: 50, y: 50, scale: 1 } } : r)); sichern(); zeichne(); melde(L('Bild eingefügt', 'Picture added'), L('Gerade ziehen', 'Straighten'), () => A['blatt-gerade']({ dataset: { uid } })); } catch { melde(L('Das Bild konnte nicht gelesen werden.', 'The picture could not be read.')); } return; }
   if (!s.form) return; try { s.form.img = await W.mit(L('Foto wird aufbereitet …', 'Preparing the photo …'), () => bildAusDatei(d)); zeichne(); } catch { melde(L('Das Bild konnte nicht gelesen werden.', 'The picture could not be read.')); } });
