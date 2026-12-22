@@ -1378,4 +1378,5 @@ export default {
   "{0} Std": "{0} h",
   "Zub.": "Prep.",
   "Schritt-Wecker: Die Zeit ist um.": "Temporizador del paso: se acabó el tiempo.",
+  "Tipp: groß · Doppeltipp: Zubereitung/Kochen wechseln": "Toque: grande · doble toque: cambiar preparación/cocción",
 };

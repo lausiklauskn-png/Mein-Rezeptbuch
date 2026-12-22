@@ -4,18 +4,22 @@
 :root[data-hell="dunkel"]{--uhr-lauf:#73d79c}
 
 /* ---------- Pille neben den Personen und schwebend ---------- */
-.uhr-pille{display:inline-flex;align-items:stretch;min-height:48px;border-radius:999px;border:2px solid var(--line);background:var(--fl);color:var(--ink);overflow:hidden;flex:none;max-width:100%}
-.uhr-pille.lauft{border-color:var(--uhr-lauf)}
+/* Rahmen und Ecken wie der Personen-Knopf (.portion: 1px var(--line), 12px) – Klaus 22.12.2026: „sieht viel größer aus als die anderen“. Läuft sie,
+   zeigen es die Ziffernfarbe und ein kleiner Punkt am Symbol, nicht ein dicker Rahmen. */
+.uhr-pille{display:inline-flex;align-items:stretch;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--fl);color:var(--ink);overflow:hidden;flex:none;max-width:100%}
 .uhr-pille.klingelt{border-color:#c81e17}
-.uhr-p-sym{width:46px;flex:none;display:grid;place-items:center;background:var(--fl2);border-right:1px solid var(--line);color:var(--ink);cursor:pointer}
+.uhr-p-sym{position:relative;width:46px;flex:none;display:grid;place-items:center;background:var(--fl2);border-right:1px solid var(--line);color:var(--ink);cursor:pointer;touch-action:manipulation}
+.uhr-pille.lauft .uhr-p-sym::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--uhr-lauf)}
 .uhr-p-sym .ic{width:24px;height:24px}
 .uhr-p-zeit{display:grid;justify-items:start;align-content:center;padding:3px 14px 3px 10px;line-height:1.05;cursor:pointer;color:var(--ink);text-align:left;min-width:0}
 .uhr-p-zeit .uhr-zif{font:700 22px/1.05 ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono","Droid Sans Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
 .uhr-p-zeit small{font-size:11.5px;color:var(--mut);white-space:nowrap}
 .uhr-pille.lauft .uhr-p-zeit{color:var(--uhr-lauf)}
 .uhr-p-kurz{display:none}
-/* enger, wenn die Knopfgruppe sonst eine dritte Zeile bräuchte (zeilenPruefen) */
-.uhr-pille.eng{min-height:44px}.uhr-pille.eng .uhr-p-sym{width:36px}.uhr-pille.eng .uhr-p-sym .ic{width:21px;height:21px}
+/* In der Knopfgruppe am Rezept immer kompakt (Bild 3 vom Tab S6 ist das Soll: „03:38 Zub.“ neben den Personen, so hoch wie sie); „enger“, wenn sie
+   sonst nicht in die Zeile der Personen passt (zeilenPruefen). Die Höhe gibt die Zeile vor (align-items:stretch), nie die Pille. */
+.rz-aktion .uhr-pille{min-height:0}
+.uhr-pille.eng{min-height:0}.uhr-pille.eng .uhr-p-sym{width:36px}.uhr-pille.eng .uhr-p-sym .ic{width:21px;height:21px}
 .uhr-pille.eng .uhr-p-zeit{padding:2px 9px 2px 7px}.uhr-pille.eng .uhr-zif{font-size:17px}
 .uhr-pille.eng .uhr-p-lang{display:none}.uhr-pille.eng .uhr-p-kurz{display:block}
 .uhr-pille.enger .uhr-p-sym{width:32px}.uhr-pille.enger .uhr-p-zeit{padding:2px 7px 2px 6px}.uhr-pille.enger .uhr-zif{font-size:15px;letter-spacing:-.03em}
@@ -23,15 +27,15 @@
 .koch .uhr-pille{min-height:40px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#f7efe6}
 .koch .uhr-pille .uhr-p-sym{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#f7efe6;width:40px}
 .koch .uhr-pille .uhr-p-zeit{color:#f7efe6;padding:2px 12px 2px 8px}.koch .uhr-pille .uhr-p-zeit small{color:#c2b3a2}
-.koch .uhr-pille.lauft{border-color:#73d79c}.koch .uhr-pille.lauft .uhr-p-zeit{color:#8fe0ad}
+.koch .uhr-pille.lauft .uhr-p-zeit{color:#8fe0ad}.koch .uhr-pille.lauft .uhr-p-sym::after{background:#8fe0ad}
 .koch .uhr-pille .uhr-zif{font-size:19px}
 
-.uhr-flieg{position:fixed;z-index:44;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));display:grid;justify-items:start;gap:5px;touch-action:none;transition:opacity .2s,transform .2s;transform-origin:left top;user-select:none;-webkit-user-select:none}
+.uhr-flieg{position:fixed;z-index:44;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));display:grid;justify-items:start;align-content:start;gap:5px;max-width:min(300px,calc(100vw - 8px));touch-action:none;transition:opacity .2s,transform .2s;transform-origin:left top;user-select:none;-webkit-user-select:none}
 body[data-rail="u"] .uhr-flieg{bottom:calc(var(--rail-h,0px) + 74px)}
-.uhr-flieg .uhr-pille{box-shadow:0 10px 26px rgba(0,0,0,.25)}
+.uhr-flieg .uhr-pille{box-shadow:0 10px 26px rgba(0,0,0,.25);height:52px;min-height:0}   /* feste Größe: nie gestreckt, auch wenn der Kasten es wäre */
 .uhr-flieg.zieht{transition:none;cursor:grabbing}
 .uhr-flieg.hinten{opacity:.55;transform:scale(.85)}
-.uhr-hinten{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--fl);color:var(--ink);font-size:12.5px;box-shadow:0 4px 12px rgba(0,0,0,.15);cursor:pointer}
+.uhr-hinten{height:32px;min-height:0;white-space:nowrap;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--fl);color:var(--ink);font-size:12.5px;box-shadow:0 4px 12px rgba(0,0,0,.15);cursor:pointer}
 
 /* ---------- Große Uhr ---------- */
 .uhr-gross{position:fixed;inset:0;z-index:55;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;overflow:hidden;

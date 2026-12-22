@@ -2614,3 +2614,28 @@ nach, ein Neuladen oder das Verlassen der Kochansicht verlor ihn; `piep()` legte
   `klingelt`), in `gegenprobe_kochuhr` vier Anker nachgezogen. `npm test` 612 · 0.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht nötig (Plugin unverändert) · im Browser klingelt es im Hintergrund nicht zuverlässig (wie die
   Kochuhr) · ein Schritt-Wecker je Gerät (er gehört dem Rezept und Schritt, an dem er gestartet wurde).
+
+## 📐 Kochuhr in jeder Fenstergröße · Rahmen wie die Personen · Doppeltipp (Gerätefunde Klaus 22.12.2026, Tab S6, 0.41.0; PWA 0.41.1)
+
+Drei Fotos: geteilter Bildschirm → die schwebende Uhr als riesiges Oval (~360×470), „In den Hintergrund“ ebenso · Tablet quer nach Minimieren → große Pille
+allein in Zeile 2 · Vollbild → richtig („03:38 Zub.“ neben „2 Pers.“, so hoch wie sie). Dazu: *„Vom Rahmen sieht sie größer aus als die anderen“* und
+*„Doppelklick auf die Uhr, dann kann ich umstellen zwischen Kochen und Zubereitung.“*
+- **Oval, Ursache gemessen:** nach dem Ziehen setzte `platzieren` `top` und ließ `bottom` aus dem CSS stehen (`style.bottom = ''`) – der Kasten wurde
+  zwischen beiden gestreckt, die Grid-Kinder mit (gemessen bis 406 px hoch). Jetzt `bottom:auto`, Pille fest 52 px hoch, „In den Hintergrund“ fest 32 px,
+  Kasten höchstens 300 px breit. Nach jedem Größenwechsel, nach der Rückkehr und wenn der Kopf/die Seitenleiste die Größe ändert (ResizeObserver auf `#kopf`)
+  wird neu ins Fenster geklemmt. Ohne vorheriges Ziehen war die schwebende Uhr in der ganzen Matrix schon auf main heil.
+- **Pille im Rezept:** immer kompakt (`eng`, „Zub.“); `enger` (nur Ziffern), wenn sie sonst nicht in der Zeile der Personen steht oder es eine dritte Zeile
+  würde. ⚠ **Ersetzt:** bis 0.41.0 griff `eng` erst ab drei Zeilen – eine Pille allein in Zeile 2 blieb groß. Passt sie wirklich nicht daneben (gemessen bei
+  1000 px mit Seitenleiste und 412 px: 6 bzw. 16 px frei, die Pille braucht 90), bricht sie um, dann so hoch wie der Personen-Knopf. Eingepasst wird bei
+  jedem Zeichnen, per ResizeObserver auf die Gruppe, nach `document.fonts.ready` und nach `visibilitychange`.
+- **Rahmen und Ecken wie `.portion`** (1px `var(--line)`, 12px), laufend und ruhend; ob sie läuft, zeigen die Ziffernfarbe und ein Punkt am Symbol, nicht der
+  Rahmen (vorher 2px grün, `999px`). Klingeln bleibt rot gerahmt.
+- **Doppeltipp** aufs Uhr-Symbol der Pille (`.uhr-p-sym`, auch schwebend): Zubereitung ↔ Kochen; läuft eine Phase, hält sie an und die andere läuft; ruhend
+  wird nur umgestellt. Ein Einzeltipp öffnet die große Uhr nach `DOPPEL` = 280 ms. Eigene Zeitmessung statt `dblclick`, `touch-action:manipulation` am
+  Symbol. Kein sichtbarer Erklärtext (Handbuch), nur `title`/`aria-label` „Tipp: groß · Doppeltipp: Zubereitung/Kochen wechseln“.
+- Probe `tests/smoke_neu_kochuhr_groessen.mjs` (Teil 1: 2000/1280/1000/510/412 px laufend und ruhend, Wechsel 2000 → 1000 → 2000, hidden/visible; Teil 2:
+  Matrix 360…2000 × 600/900/1200 in Einkauf, Planer, Einstellungen, Ziehen und Klemmen, Leiste oben/unten, Hintergrund, Symbol und Ziffern; Teil 3: Doppeltipp
+  mit Maus und CDP-Touch, im Rezept und schwebend) **385 grün · 0 ROT**, auf main **331 grün · 48 ROT** (Teil 2 dort abgebrochen: nach dem Ziehen lag der
+  Knopf außerhalb des Fensters).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · ein Einzeltipp aufs Symbol öffnet die große Uhr 280 ms später als bisher · die Matrix misst das Ablageziel
+  ohne den Rand des Android-Fensters selbst.

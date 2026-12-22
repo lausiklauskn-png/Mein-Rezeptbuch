@@ -1378,4 +1378,5 @@ export default {
   "{0} Std": "{0} h",
   "Zub.": "Prép.",
   "Schritt-Wecker: Die Zeit ist um.": "Minuteur de l’étape : le temps est écoulé.",
+  "Tipp: groß · Doppeltipp: Zubereitung/Kochen wechseln": "Toucher : grand · double toucher : préparation/cuisson",
 };

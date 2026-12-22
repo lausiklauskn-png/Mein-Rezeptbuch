@@ -1375,4 +1375,5 @@ export default {
   "{0} Std": "{0} 小时",
   "Zub.": "准备",
   "Schritt-Wecker: Die Zeit ist um.": "步骤计时器：时间到了。",
+  "Tipp: groß · Doppeltipp: Zubereitung/Kochen wechseln": "轻点：放大 · 双击：切换准备/烹饪",
 };

@@ -94,19 +94,30 @@ export function kochuhr(app) {
     return pille(wo);
   }
   function pille(wo) {
-    return `<div class="uhr-pille${K.lauf ? ' lauft' : ''}${K.klingelt ? ' klingelt' : ''}" role="group" aria-label="${esc(L('Kochuhr', 'Kitchen timer'))}" data-wo="${wo}"><button class="uhr-p-sym" data-a="uhr-gross" data-wo="${wo}" aria-label="${esc(U.offen ? L('Große Uhr schließen', 'Close the large timer') : L('Große Uhr öffnen', 'Open the large timer'))}">${ic('kochuhr')}</button><button class="uhr-p-zeit" data-a="uhr-zeit" aria-label="${esc(fuelle(K.lauf ? L('{0} läuft – anhalten', '{0} running – stop') : L('{0} starten', 'Start {0}'), name(K.phase)))}">${zif(K.phase, 'pille')}<small class="uhr-p-lang">${esc(name(K.phase))}${K.modus === 'wecker' ? ' · ' + esc(L('Wecker', 'Alarm')) : ''}</small><small class="uhr-p-kurz" aria-hidden="true">${esc(K.phase === 'vor' ? L('Zub.', 'Prep') : L('Kochen', 'Cooking'))}</small></button></div>`;
+    return `<div class="uhr-pille${K.lauf ? ' lauft' : ''}${K.klingelt ? ' klingelt' : ''}" role="group" aria-label="${esc(L('Kochuhr', 'Kitchen timer'))}" data-wo="${wo}"><button class="uhr-p-sym" data-a="uhr-gross" data-wo="${wo}" title="${esc(L('Tipp: groß · Doppeltipp: Zubereitung/Kochen wechseln', 'Tap: large · double tap: switch preparation/cooking'))}" aria-label="${esc((U.offen ? L('Große Uhr schließen', 'Close the large timer') : L('Große Uhr öffnen', 'Open the large timer')) + ' · ' + L('Tipp: groß · Doppeltipp: Zubereitung/Kochen wechseln', 'Tap: large · double tap: switch preparation/cooking'))}">${ic('kochuhr')}</button><button class="uhr-p-zeit" data-a="uhr-zeit" aria-label="${esc(fuelle(K.lauf ? L('{0} läuft – anhalten', '{0} running – stop') : L('{0} starten', 'Start {0}'), name(K.phase)))}">${zif(K.phase, 'pille')}<small class="uhr-p-lang">${esc(name(K.phase))}${K.modus === 'wecker' ? ' · ' + esc(L('Wecker', 'Alarm')) : ''}</small><small class="uhr-p-kurz" aria-hidden="true">${esc(K.phase === 'vor' ? L('Zub.', 'Prep') : L('Kochen', 'Cooking'))}</small></button></div>`;
   }
-  /** Höchstens zwei Zeilen in der Knopfgruppe am Rezept (Klaus 22.12.2026, Foto „Melya“ im schmalen Fenster): wird es eine dritte,
-   *  wird die Pille enger (kleinere Ziffern, Kürzel), und wenn das nicht reicht, noch enger (nur Ziffern). Gemessen, nicht geraten. */
+  /** Pille in der Knopfgruppe am Rezept (Klaus 22.12.2026, Tab S6: „sprang nicht sofort an die Position hinter den Personen, hat sich nicht verkleinert …
+   *  hat eine neue Zeile eröffnet“): immer kompakt („eng“, Kürzel); steht sie damit nicht in der Zeile der Personen oder wird es eine dritte Zeile,
+   *  noch enger (nur Ziffern). Bis 0.41.0 griff „eng“ erst ab drei Zeilen – eine Pille allein in Zeile 2 blieb groß. Gemessen, nicht geraten. */
   function zeilenPruefen() {
     for (const g of document.querySelectorAll('#main .rz-aktion')) {
       const p = g.querySelector('.uhr-pille'); if (!p) continue;
-      const zeilen = () => new Set([...g.children].filter((c) => c.offsetParent !== null).map((c) => Math.round(c.getBoundingClientRect().top))).size;
-      p.classList.remove('eng', 'enger');
-      if (zeilen() > 2) p.classList.add('eng');
-      if (zeilen() > 2) p.classList.add('enger');
+      beobachten(g);
+      const sicht = () => [...g.children].filter((c) => c.offsetParent !== null), zeilen = () => new Set(sicht().map((c) => Math.round(c.getBoundingClientRect().top))).size;
+      const po = g.querySelector('.portion'), daneben = () => !po || Math.abs(p.getBoundingClientRect().top - po.getBoundingClientRect().top) < 3;
+      p.classList.remove('enger'); p.classList.add('eng'); p.style.minHeight = '';
+      if (zeilen() > 2 || !daneben()) p.classList.add('enger');
+      /* Passt sie wirklich nicht neben die Personen, bricht sie um – dann aber so hoch wie der Personen-Knopf, nicht flacher und nicht höher */
+      if (po && !daneben()) p.style.minHeight = po.offsetHeight + 'px';
     }
   }
+  /* Einpassen nicht nur beim resize des Fensters: auch wenn die Gruppe selbst ihre Breite ändert (geteilter Bildschirm, Seitenleiste), wenn die Schrift
+     nachgeladen ist und wenn die App zurück in den Vordergrund kommt. */
+  const RO = globalThis.ResizeObserver ? new ResizeObserver(() => requestAnimationFrame(zeilenPruefen)) : null, beobachtet = new WeakSet();
+  function beobachten(g) { if (RO && !beobachtet.has(g)) { beobachtet.add(g); RO.observe(g); } }
+  document.fonts?.ready?.then(() => zeilenPruefen());
+  /* Die schwebende Uhr folgt dem Kopf bzw. der Seitenleiste, auch wenn diese erst nach dem Größenwechsel breiter wird (Übergang, Ziehen der Breite). */
+  if (globalThis.ResizeObserver) { const kopf = document.getElementById('kopf'); if (kopf) new ResizeObserver(() => { const f = document.getElementById('uhr-flieg'); if (f) platzieren(f); }).observe(kopf); }
   const inZeile = () => !!document.querySelector('#main .uhr-pille, #kochort .uhr-pille');
   /** Schwebende Pille: läuft eine Uhr und steht sie nicht schon in der Zeile, schwebt sie über der Ansicht. */
   function schweben() {
@@ -118,8 +129,11 @@ export function kochuhr(app) {
     platzieren(f);
   }
   function platzieren(f) {
-    const w = f.offsetWidth, h = f.offsetHeight, vw = innerWidth, vh = innerHeight;
-    if (K.pos && Number.isFinite(K.pos.x) && Number.isFinite(K.pos.y)) { f.style.left = Math.round(Math.max(4, Math.min(vw - w - 4, K.pos.x * vw))) + 'px'; f.style.top = Math.round(Math.max(4, Math.min(vh - h - 4, K.pos.y * vh))) + 'px'; f.style.bottom = ''; }
+    const vw = innerWidth, vh = innerHeight;
+    if (K.pos && Number.isFinite(K.pos.x) && Number.isFinite(K.pos.y)) {
+      /* bottom:auto ist der Riegel gegen das Oval (Tab S6, geteilter Bildschirm): mit top UND dem bottom aus dem CSS wurde der Kasten gestreckt */
+      f.style.bottom = 'auto'; const w = f.offsetWidth, h = f.offsetHeight;
+      f.style.left = Math.round(Math.max(4, Math.min(vw - w - 4, K.pos.x * vw))) + 'px'; f.style.top = Math.round(Math.max(4, Math.min(vh - h - 4, K.pos.y * vh))) + 'px'; }
     else {   /* Vorgabe: unten links über Toast und unterer Leiste (CSS); am breiten Schirm neben der Seitenleiste, nicht auf ihr */
       f.style.top = ''; f.style.bottom = ''; f.style.left = '';
       const k = document.getElementById('kopf')?.getBoundingClientRect();
@@ -185,7 +199,7 @@ export function kochuhr(app) {
       }
     }
   }
-  addEventListener('resize', () => { if (U.offen) passen(); zeilenPruefen(); });
+  addEventListener('resize', () => { if (U.offen) passen(); zeilenPruefen(); const f = document.getElementById('uhr-flieg'); if (f) platzieren(f); });   /* nach einem Größenwechsel zurück ins Fenster */
 
   /* ---------- Takt: nur, solange etwas läuft, klingelt oder die große Uhr offen ist ---------- */
   function laufen() { const n = K.lauf || K.klingelt || U.offen || swLauf() || swKlingelt(); if (n && !U.uhr) U.uhr = setInterval(takt, 250); if (!n && U.uhr) { clearInterval(U.uhr); U.uhr = null; } }
@@ -197,7 +211,7 @@ export function kochuhr(app) {
     if (U.offen && laengen !== U.laengen) { U.laengen = laengen; passen(); }
     const pl = document.querySelector('#main .rz-aktion [data-uhr-z="pille"]')?.textContent.length || 0; if (pl !== U.pilleLaenge) { U.pilleLaenge = pl; zeilenPruefen(); }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { takt(); wachSetzen(); planSetzen(); if ((K.klingelt || swKlingelt()) && !U.ton) klingel(true); } else planSetzen(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { requestAnimationFrame(() => { zeilenPruefen(); const f = document.getElementById('uhr-flieg'); if (f) platzieren(f); }); takt(); wachSetzen(); planSetzen(); if ((K.klingelt || swKlingelt()) && !U.ton) klingel(true); } else planSetzen(); });
 
   /* ---------- Schritt-Wecker ---------- */
   function schrittTakt() {
@@ -208,7 +222,7 @@ export function kochuhr(app) {
   function schrittKlingeln() {
     const w = SW(); if (!w) return; E().schrittUhr = { ...w, ende: 0, klingelt: true }; sichern(true); wachSetzen(); planSetzen(); laufen(); kochZeichnen(); schrittFlieg();
     if (!bruecke() || document.visibilityState !== 'hidden') klingel(true);   /* APK im Hintergrund: dort klingelt die Meldung von Android */
-    if (huelle()) fetch('/_vorn', { method: 'POST' }).catch(() => null);   /* Windows: Fenster nach vorn */
+    huelle() && fetch('/_vorn', { method: 'POST' }).catch(() => null);   /* Windows: Fenster nach vorn (anders geschrieben als in klingeln(), damit jede Zeile ihre eigene Probe hat) */
     melde(L('Die Zeit ist um.', 'Time is up.'), L('Aus', 'Off'), schrittAus);
   }
   function schrittAus() { if (SW()) { E().schrittUhr = null; sichern(true); } schritt(); kochZeichnen(); }
@@ -282,8 +296,19 @@ export function kochuhr(app) {
   document.addEventListener('submit', (e) => { if (e.target.dataset?.form === 'uhr-uebernehmen') { e.preventDefault(); e.stopPropagation(); H['uhr-ja'](); } }, true);
 
   /* ---------- Handlungen ---------- */
+  const DOPPEL = 280;
+  function phaseWechseln() { if (!K.uid || !rezept(K.uid)) K.uid = app.s.uid || K.uid; const p = K.phase === 'vor' ? 'koch' : 'vor'; if (K.lauf) start(p); else K.phase = p; geaendert(); }
+  function grossUmschalten() { if (K.klingelt) return; if (U.offen) { U.offen = false; U.blatt = null; } else { if (!aktiv(K) || !K.uid || !rezept(K.uid)) K.uid = app.s.uid || K.uid; U.offen = true; } speichern(); laufen(); zeichneAlles(); }
   const H = {
-    'uhr-gross': (e) => { if (K.klingelt) return; if (U.offen) { U.offen = false; U.blatt = null; } else { if (!aktiv(K) || !K.uid || !rezept(K.uid)) K.uid = app.s.uid || K.uid; U.offen = true; } speichern(); laufen(); zeichneAlles(); },
+    'uhr-gross': (e) => {
+      /* Doppeltipp aufs Uhr-Symbol der Pille (Klaus 22.12.2026): Zubereitung ↔ Kochen; ein einzelner Tipp öffnet die große Uhr erst, wenn binnen
+         DOPPEL ms kein zweiter kommt. Eigene Zeitmessung statt dblclick – am Finger kommt dblclick nicht zuverlässig. */
+      if (e?.classList?.contains('uhr-p-sym') && !K.klingelt) {
+        if (U.tipp) { clearTimeout(U.tipp); U.tipp = null; phaseWechseln(); return; }
+        U.tipp = setTimeout(() => { U.tipp = null; grossUmschalten(); }, DOPPEL); return;
+      }
+      grossUmschalten();
+    },
     'uhr-zu': () => { if (K.klingelt) return; U.offen = false; U.blatt = null; laufen(); zeichneAlles(); },
     'uhr-zeit': () => { if (K.klingelt) return; if (!K.uid || !rezept(K.uid)) K.uid = app.s.uid || K.uid; if (K.lauf) halt(); else start(K.phase); geaendert(); },
     'uhr-haelfte': (e) => { if (K.klingelt) return; const p = e.dataset.k; if (K.lauf && K.phase === p) halt(); else start(p); geaendert(); },
