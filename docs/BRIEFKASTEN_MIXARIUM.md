@@ -22,6 +22,8 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Hier:** Zahl-Pille `inline-block` + `text-box:trim-both cap alphabetic` (⚠ in inline-flex greift text-box nicht), Detail-Spalte ≥ 420 px, Leiste höchstens
   `min(50vw, 100vw − 680 px × Schriftzoom)`, `@container detail (max-width:559px)` ohne Hineinragen ins Bild; `E.railSeite` 'l'|'r'|'o'|'u' mit vier
   Ablagezielen, Tipp auf ✥ = Auswahl, oben/unten eine Zeile mit Menüs am Knopf. Einzelheiten in CLAUDE.md.
+- **Nachtrag „Drüberstreichen öffnet“ (Handy, Tablet-Teilansicht):** Finger-Strich über den Griff öffnet (verschoben wird erst nach dem Langdruck), Wisch vom
+  Rand herein (16 px, nahe dem Griff) öffnet; der Wisch zwischen den Bildschirmen beginnt dort nicht.
 - **Mixarium:** baut dasselbe parallel (Sitzung session_01PwFFS4SvuQSFQ1zuZjrHBe); die Bauart ist ihr per Nachricht geschickt (Zielwahl, Maße, Fallen).
 - Proben: `tests/smoke_neu_leiste_vier.mjs`, `tests/gegenprobe_leiste_vier.mjs`. ⚠ Am Gerät nicht gemessen.
 

@@ -349,7 +349,7 @@ export default {
   '{0} schon da': '{0} 个已存在',
   '{0} ohne Kategorie': '{0} 个无分类',
   'Bereiche': '栏目',
-  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Lange drücken oder ziehen verschiebt sie.': '打开导航栏：食谱、计划、购物、设置。长按或拖动可移动。',
+  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Tippen oder darüberstreichen öffnet sie, lange drücken und ziehen verschiebt sie.': '打开侧栏：菜谱、计划、购物、设置。轻点或划过即可打开；长按并拖动可移动。',
   'Nach oben': '回到顶部',
   'Werkzeuge': '工具',
   'Schrift': '字体',

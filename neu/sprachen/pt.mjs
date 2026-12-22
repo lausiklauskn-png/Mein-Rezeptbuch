@@ -349,7 +349,7 @@ export default {
   '{0} schon da': '{0} já existentes',
   '{0} ohne Kategorie': '{0} sem categoria',
   'Bereiche': 'Secções',
-  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Lange drücken oder ziehen verschiebt sie.': 'Abrir barra: receitas, planeador, compras, definições. Mantenha premido ou arraste para a mover.',
+  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Tippen oder darüberstreichen öffnet sie, lange drücken und ziehen verschiebt sie.': 'Abrir a barra: receitas, planeador, compras, definições. Tocar ou deslizar por cima abre-a; manter premido e arrastar move-a.',
   'Nach oben': 'Para cima',
   'Werkzeuge': 'Ferramentas',
   'Schrift': 'Texto',

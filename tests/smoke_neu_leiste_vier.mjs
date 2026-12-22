@@ -9,11 +9,14 @@
 //  3 · Seitenleiste links, rechts, OBEN, UNTEN: Langdruck mit dem Finger (CDP) und Ziehen mit der Maus am Griff ✥, vier Ablageziele, nach dem
 //      Neuladen bleibt sie; ein Tipp auf ✥ wählt die Lage (Vorleser); oben/unten eine Zeile, nichts läuft quer (1000/1280/2000), Bibliothek und
 //      Drucken öffnen ganz sichtbar, der Inhalt wird nicht verdeckt. Schmales Fenster (Handy, Tablet-Teilansicht 600–900 px): die fliegende Leiste.
-// Aufruf: node tests/smoke_neu_leiste_vier.mjs   (NUR=1,2,3 für einzelne Teile; am Gerät NICHT gemessen)
+//  4 · Nachtrag Klaus 22.12.2026, Handy und Tablet-Teilansicht: „Drüberstreichen öffnet“ – ein Streichen über den Griff oder ein Wisch vom Rand herein
+//      (schmaler Streifen nahe dem Griff) öffnet die fliegende Leiste ohne Tipp. Senkrechtes Scrollen daneben und am Rand öffnet nicht, das Wischen
+//      zwischen den Bildschirmen geht in der Mitte weiter, Tippen öffnet weiter, der Langdruck verschiebt weiter. Echte Berührungen über CDP.
+// Aufruf: node tests/smoke_neu_leiste_vier.mjs   (NUR=1,2,3,4 für einzelne Teile; am Gerät NICHT gemessen)
 import { createRequire } from 'node:module';
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const WURZEL = process.env.WURZEL || process.cwd(), NUR = (process.env.NUR || '1,2,3').split(',');
+const WURZEL = process.env.WURZEL || process.cwd(), NUR = (process.env.NUR || '1,2,3,4').split(',');
 const TYP = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer(async (q, a) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; try { const d = await readFile(join(WURZEL, p)); a.writeHead(200, { 'content-type': TYP[extname(p)] || 'application/octet-stream' }); a.end(d); } catch { a.writeHead(404); a.end(); } });
 await new Promise((r) => srv.listen(0, r));
@@ -220,6 +223,55 @@ try {
       ok(!g.rail && g.fl && g.kopfH < 80, `${bw} px: fliegende Leiste statt Seitenleiste (Handy / Tablet-Teilansicht)`, JSON.stringify(g));
       ok(await quer(q) <= 0, `${bw} px: nichts läuft quer`);
       await q.context().close();
+    }
+  }
+  if (NUR.includes('4')) {
+    console.log('4 · Fliegende Leiste: Drüberstreichen öffnet (Finger, CDP)');
+    const auf = (p) => p.evaluate(() => !!document.querySelector('#leiste .fl-knoepfe'));
+    const streich = async (cdp, von, bis, n = 8) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: von[0], y: von[1] }] });
+      for (let i = 1; i <= n; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: von[0] + (bis[0] - von[0]) * i / n, y: von[1] + (bis[1] - von[1]) * i / n }] }); await warte(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await warte(350); };
+    for (const [bw, bh, sz] of [[412, 900, 'r'], [800, 1000, 'r'], [412, 900, 'l'], [412, 900, 'u']]) {
+      const fall = `${bw} px, Leiste ${sz}`, einst = { leiste: { seite: sz, pos: sz === 'u' ? 50 : 50 } };
+      const p = await seite({ breite: bw, hoehe: bh, finger: true, einst }); const cdp = await p.context().newCDPSession(p);
+      const griff = async () => p.evaluate(() => { const r = document.querySelector('#leiste .fl-griff').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; });
+      const innen = (g, d) => (sz === 'l' ? [g.x + d, g.y] : sz === 'r' ? [g.x - d, g.y] : [g.x, g.y - d]);
+      const zu = async () => { if (await auf(p)) { await p.click('#leiste [data-a="leiste-zu"]'); await warte(250); } };
+      ok(!(await auf(p)), `${fall}: Selbst-Riegel – die Leiste ist anfangs zu`);
+      /* A · Streichen über den Griff nach innen */
+      let g = await griff(); await streich(cdp, [g.x, g.y], innen(g, 40));
+      ok(await auf(p), `${fall}: Streichen über den Griff öffnet die Leiste`);
+      ok((await lies(p))?.einstellungen?.leiste?.seite === sz, `${fall}: das Streichen verschiebt die Leiste nicht`, JSON.stringify((await lies(p))?.einstellungen?.leiste));
+      await zu();
+      /* B · Wisch vom Rand herein, neben dem Griff (nicht auf ihm) */
+      g = await griff(); const ansicht0 = await p.evaluate(() => document.body.dataset.ansicht || '');
+      const rand = sz === 'l' ? [4, g.y + 70] : sz === 'r' ? [bw - 4, g.y + 70] : [g.x + 70, bh - 4];
+      const randInnen = sz === 'l' ? [rand[0] + 90, rand[1]] : sz === 'r' ? [rand[0] - 90, rand[1]] : [rand[0], rand[1] - 90];
+      await streich(cdp, rand, randInnen);
+      ok(await auf(p), `${fall}: ein Wisch vom Rand herein öffnet die Leiste`);
+      ok(await p.evaluate(() => document.body.dataset.ansicht || '') === ansicht0, `${fall}: der Wisch vom Rand wechselt nicht den Bildschirm`, await p.evaluate(() => document.body.dataset.ansicht));
+      await zu();
+      /* C · senkrecht scrollen daneben (Mitte) und den Rand entlang öffnet nicht */
+      await streich(cdp, [bw / 2, bh * 0.7], [bw / 2, bh * 0.3]);
+      ok(!(await auf(p)), `${fall}: senkrechtes Scrollen in der Mitte öffnet nicht`);
+      const entlang = sz === 'u' ? [[g.x + 60, bh - 4], [g.x - 60, bh - 4]] : [[rand[0], g.y + 80], [rand[0], g.y - 80]];
+      await streich(cdp, entlang[0], entlang[1]);
+      ok(!(await auf(p)), `${fall}: am Rand ${sz === 'u' ? 'waagrecht' : 'senkrecht'} entlang streichen öffnet nicht`);
+      /* D · Tippen öffnet weiter */
+      await p.evaluate(() => { window.__log = []; for (const t of ['pointerdown', 'pointerup', 'click', 'pointercancel']) document.addEventListener(t, (e) => window.__log.push(t + ':' + (e.target.className?.baseVal ?? e.target.className ?? e.target.tagName)), true); });
+      await warte(700); g = await griff(); await p.touchscreen.tap(g.x, g.y); await warte(300);   /* Abstand zur vorigen Berührung: gemessen kam mit 300 ms kein click an (pointerdown und pointerup schon), mit 700 ms in jedem Lauf */
+      ok(await auf(p), `${fall}: ein Tipp auf den Griff öffnet weiter`, JSON.stringify({ g, oben: await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 120), [g.x, g.y]), log: await p.evaluate(() => window.__log), fenster: await p.locator('.fenster').count(), ansicht: await p.evaluate(() => document.body.dataset.ansicht) }));
+      await zu();
+      /* E · Langdruck verschiebt weiter */
+      if (sz === 'r') { g = await griff(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: g.x, y: g.y }] }); await warte(600);
+        for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: g.x - (g.x - 20) * i / 10, y: g.y }] }); await warte(16); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await warte(400);
+        ok(await p.evaluate(() => document.getElementById('leiste').classList.contains('l')) && !(await auf(p)), `${fall}: lange drücken und ziehen verschiebt die Leiste (nach links), ohne sie zu öffnen`); }
+      /* F · das Wischen zwischen den Bildschirmen geht in der Mitte weiter */
+      if (sz === 'r' && bw === 412) { const a0 = await p.evaluate(() => document.body.dataset.ansicht || 'start');
+        await streich(cdp, [bw * 0.75, bh / 2], [bw * 0.2, bh / 2]);
+        ok(await p.evaluate(() => document.body.dataset.ansicht || 'start') !== a0 && !(await auf(p)), 'ein Wisch in der Mitte wechselt weiter den Bildschirm und öffnet nicht die Leiste', `${a0} → ${await p.evaluate(() => document.body.dataset.ansicht)}`); }
+      await p.context().close();
     }
   }
   console.log('');
