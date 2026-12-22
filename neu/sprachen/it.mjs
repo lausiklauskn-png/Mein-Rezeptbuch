@@ -350,7 +350,7 @@ export default {
   '{0} schon da': '{0} già presenti',
   '{0} ohne Kategorie': '{0} senza categoria',
   'Bereiche': 'Sezioni',
-  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Tippen oder darüberstreichen öffnet sie, lange drücken und ziehen verschiebt sie.': 'Aprire la barra: ricette, pianificatore, spesa, impostazioni. Un tocco o uno scorrimento sopra la apre; tieni premuto e trascina per spostarla.',
+  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Ziehen verschiebt den Griff am Rand; lange halten und ziehen legt die Leiste an eine andere Seite.': 'Aprire la barra: ricette, pianificatore, spesa, impostazioni. Trascinare sposta la maniglia lungo il bordo; tieni premuto e trascina per mettere la barra su un altro lato.',
   'Nach oben': 'Torna su',
   'Werkzeuge': 'Strumenti',
   'Schrift': 'Testo',

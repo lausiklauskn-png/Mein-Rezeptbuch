@@ -14,6 +14,15 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AP · 22.12.2026 · PWA 0.39.1, Kern unverändert (Griff der fliegenden Leiste nach Meine Familienakte)
+
+- **Klaus (22.12.2026, Handy, Foto 0.39.0):** *„Die Leiste lässt sich nicht nach oben ziehen … Vorbild Familienakte … größer wird, wenn man mit der Maus oder
+  mit dem Finger drauf geht.“* „Drüberstreichen“ meinte dieses Vorbild – der Nachtrag „Strich über den Griff öffnet“ aus Runde AO ist ersetzt.
+- **Hier:** Ziehen ab 6 px verschiebt den Griff sofort am Rand, gemerkt, Andocken < 24 px am Werksplatz; Tipp öffnet; Langdruck legt an eine andere Seite;
+  Nähe (40 px) / Berührung → 18 × 96 statt 12 × 64; Fangzone 44 px nur über Unbedienbarem; eingeklappte Seitenleiste breit: Ring um ✥. Werte und Fallen in
+  CLAUDE.md, die Bauart ist der Mixarium-Sitzung per Nachricht geschickt.
+- Proben: `tests/smoke_neu_griff.mjs`, `tests/gegenprobe_griff.mjs`. ⚠ Am Gerät nicht gemessen.
+
 ## Runde AO · 22.12.2026 · PWA 0.39.0, Kern unverändert (Zahlen mittig, Rezeptkopf bei schmaler Spalte, Leiste auf vier Seiten)
 
 - **Gelesen:** euer `docs/ABGLEICH_REZEPTBUCH.md` (Runde 30/29) – nichts Neues für dieses Paket.
@@ -26,11 +35,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   Rand herein (16 px, nahe dem Griff) öffnet; der Wisch zwischen den Bildschirmen beginnt dort nicht.
 - **Mixarium:** baut dasselbe parallel (Sitzung session_01PwFFS4SvuQSFQ1zuZjrHBe); die Bauart ist ihr per Nachricht geschickt (Zielwahl, Maße, Fallen).
 - Proben: `tests/smoke_neu_leiste_vier.mjs`, `tests/gegenprobe_leiste_vier.mjs`. ⚠ Am Gerät nicht gemessen.
-
-## Runde AN · 22.12.2026 · PWA 0.38.1, Kern unverändert (Seitenleiste scrollt selbst)
-
-- **Klaus (22.12.2026, Tab S6 quer, mit Bild):** die linke Navi-Leiste ließ sich nicht scrollen, stattdessen bewegte sich die rechte Seite; die Bibliothek
-  unten war nicht erreichbar – in allen Ansichten. *„Prüf bitte auch bei Mixarium, ob das passt.“*
-- **Hier:** Mittelteil der Leiste in `.rail-mitte` (`overflow-y:auto`, `overscroll-behavior:contain`, Rand `margin:0 -10px` gegen abgeschnittene Zahlen);
-  Kopf und Breiten-Griff bleiben stehen. Probe `tests/smoke_neu_leiste_scroll.mjs` (auf main 7 grün · 6 ROT, jetzt 21 grün).
-- **Mixarium:** von der Hauptsitzung im selben Zug gebaut (`.nav-mitte`, gemessen auf main: Leiste 567 px bei 560 hoch, unten abgeschnitten, kein Scroll).

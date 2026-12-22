@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.39.0';
+const FASSUNG = '0.39.1';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1114,7 +1114,7 @@ let sw = null;
 const rolltQuer = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(e).overflowX)) return true; } return false; };
 document.addEventListener('touchstart', (ev) => {
   const t = ev.target; sw = null;
-  if (breit() || ev.touches.length > 1 || $('fensterort').innerHTML || document.querySelector('.vollbild, .bildvoll') || t.closest?.('input, textarea, select, #leiste, #zs-rahmen, .koch, .bz-rgriff, .bz-ggriff, .griff') || rolltQuer(t) || amRand(ev.touches[0].clientX, ev.touches[0].clientY)) return;   /* im Randstreifen öffnet ein Wisch die Leiste */
+  if (breit() || ev.touches.length > 1 || $('fensterort').innerHTML || document.querySelector('.vollbild, .bildvoll') || t.closest?.('input, textarea, select, #leiste, #zs-rahmen, .koch, .bz-rgriff, .bz-ggriff, .griff') || rolltQuer(t) || amRand(ev.touches[0].clientX, ev.touches[0].clientY) || flInZone(ev.touches[0].clientX, ev.touches[0].clientY)) return;   /* im Randstreifen öffnet ein Wisch die Leiste */
   sw = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
 }, { passive: true });
 document.addEventListener('touchend', (ev) => {
@@ -1797,7 +1797,7 @@ function leisteZeichnen() {
      ein Tipp daneben schließt, die Leiste steht dann als Griff an ihrem neuen Platz. */
   if (s.leisteAuf && s.flPos) { o.style.top = u ? '' : `clamp(110px, ${lage.pos}%, calc(100% - 110px))`; o.style.left = u ? `clamp(110px, ${lage.pos}%, calc(100% - 110px))` : '';
     o.innerHTML = `<div class="fl-knoepfe fl-nur-pos" role="group" aria-label="${L('Leiste verschieben', 'Move the bar')}"><div class="fl-pos">${[['hoch', 'hoch', L('nach oben', 'up')], ['runter', 'hoch', L('nach unten', 'down')], ['links', 'links', L('nach links', 'left')], ['rechts', 'rechts', L('nach rechts', 'right')]].map(([r, i, t]) => `<button data-a="fl-schieb" data-r="${r}" class="${r === 'runter' ? 'dreh' : ''}" aria-label="${esc(t)}" title="${esc(t)}">${ic(i)}</button>`).join('')}</div></div>`; return; }
-  if (!s.leisteAuf) { o.innerHTML = `<button class="fl-griff" data-a="leiste-auf" aria-label="${L('Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Tippen oder darüberstreichen öffnet sie, lange drücken und ziehen verschiebt sie.', 'Open bar: recipes, planner, shopping, settings. Tap or swipe over it to open; long-press and drag to move it.')}"><span></span></button>`; return; }
+  if (!s.leisteAuf) { o.innerHTML = `<button class="fl-griff" data-a="leiste-auf" aria-label="${L('Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Ziehen verschiebt den Griff am Rand; lange halten und ziehen legt die Leiste an eine andere Seite.', 'Open bar: recipes, planner, shopping, settings. Drag to move the handle along the edge; hold and drag to put the bar on another side.')}"><span></span></button>`; return; }
   const k = (a, i, t, x = '') => `<button role="menuitem" data-a="${a}" ${x}>${i}${t}</button>`;
   o.innerHTML = `<div class="fl-knoepfe" role="menu"><button class="fl-zu" data-a="leiste-zu" aria-label="${L('Schließen', 'Close')}">${ic('x')}</button>`
     + k('geh', ic('buch'), L('Rezepte', 'Recipes') + zahlPille(rezeptZahl()), `data-zu="start" ${s.ansicht === 'start' ? 'aria-current="page"' : ''}`) + k('geh', ic('ordner'), L('Ordner', 'Folders') + zahlPille(ordnerZahl()), `data-zu="baum" ${s.ansicht === 'baum' ? 'aria-current="page"' : ''}`) + k('geh', ic('plan'), L('Planer', 'Planner'), `data-zu="plan" ${s.ansicht === 'plan' ? 'aria-current="page"' : ''}`)
@@ -1808,22 +1808,51 @@ function leisteZeichnen() {
     + `<hr><div class="fl-werk" role="group" aria-label="${L('Werkzeuge', 'Tools')}">${k('ton', ic('sonne'), L('Hell', 'Light'), `data-ton="hell" aria-pressed="${!istDunkel(E.farbe, E.ton)}"`)}${k('ton', ic('mond'), L('Dunkel', 'Dark'), `data-ton="dunkel" aria-pressed="${istDunkel(E.farbe, E.ton)}"`)}${k('farbe', '<span class="farbknopf"></span>', L('Farbe', 'Colour'))}${k('schrift', '<span class="aa" aria-hidden="true">A<b>A</b></span>', L('Schrift', 'Text'))}${k('sichern', ic('tresor'), L('Sichern', 'Backup'), `class="breit"
  title="${L('Sicherung als Datei speichern', 'Save a backup file')}"`)}</div></div>`;
 }
-let zug = null, gezogen = 0;
-const zieht = () => { if (!zug || zug.weit) return; zug.weit = true; const o = $('leiste'); o.classList.add('zieht'); const g = o.querySelector('.fl-griff span'); if (g) g.innerHTML = ic('pfeile'); };
-document.addEventListener('pointerdown', (ev) => { const g = ev.target.closest?.('.fl-griff'); if (!g) return; zug = { x: ev.clientX, y: ev.clientY, weit: false, finger: ev.pointerType !== 'mouse', uhr: setTimeout(zieht, 450) }; try { g.setPointerCapture(ev.pointerId); } catch { /* geht auch ohne */ } });
+/* ---------- Griff der fliegenden Leiste, nach dem Vorbild Meine Familienakte (app/fliegend.tsx: useVerschiebbar, useNahGross, useFangzone;
+   Klaus 22.12.2026: „Die Leiste lässt sich nicht nach oben ziehen … Vorbild Familienakte … größer wird, wenn man mit der Maus oder mit dem Finger
+   drauf geht“). Ersetzt den Nachtrag vom selben Tag („ein Strich über den Griff öffnet“), der „drüberstreichen“ falsch verstanden hatte.
+   · Tipp öffnet. Ziehen ab FL_SCHWELLE px (Finger oder Maus) schiebt den Griff SOFORT am Rand entlang (unten: waagrecht); die Lage wird gemerkt.
+     Zurück in FL_ANDOCKEN px Nähe des Werksplatzes = angedockt (die Vorgabe gilt wieder).
+   · Lange halten (450 ms) ohne Bewegung und dann ziehen legt die Leiste an eine andere Seite (wie bisher; ebenso „Leiste verschieben“ im Menü).
+   · Maus oder Stift in FL_NAH px Nähe → data-nah, ein Finger darauf → data-fasst: das CSS macht den Griff ≈ 1,5× so groß, nach dem Loslassen zurück.
+   · Fangzone: mindestens FL_FANG px (wächst mit der Schrift) um den Griff, aber nur, wo darunter nichts Bedienbares liegt; dort beginnt ein Zug am
+     Griff, der Finger scrollt die Seite nicht, ein Tipp ohne Bewegung öffnet. ---------- */
+let zug = null, gezogen = 0, flFangTipp = 0;
+const FL_SCHWELLE = 6, FL_ANDOCKEN = 24, FL_NAH = 40, FL_FANG = 44, FL_WERK = { seite: 'r', pos: 64 };
+const FL_BEDIENBAR = "button, a[href], input, textarea, select, summary, label, [role=button], [role=menuitem], [role=checkbox], [role=radio], [role=tab], [contenteditable=true], [tabindex]:not([tabindex='-1'])";
+const zieht = () => { if (!zug || zug.weit || zug.gleitet) return; zug.weit = true; const o = $('leiste'); o.classList.add('zieht'); const g = o.querySelector('.fl-griff span'); if (g) g.innerHTML = ic('pfeile'); };
+const flGriff = () => (breit() || s.leisteAuf ? null : document.querySelector('#leiste .fl-griff'));
+function flZugStart(ev, fang) {
+  const o = $('leiste'), r = o.getBoundingClientRect(), u = E.leiste.seite === 'u';
+  zug = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, weit: false, gleitet: false, fang, mitte: u ? r.left + r.width / 2 : r.top + r.height / 2, halb: (u ? r.width : r.height) / 2, uhr: setTimeout(zieht, 450) };
+}
+document.addEventListener('pointerdown', (ev) => { const g = ev.target.closest?.('.fl-griff'); if (!g || (ev.pointerType === 'mouse' && ev.button > 0)) return; flZugStart(ev, false); try { g.setPointerCapture(ev.pointerId); } catch { /* geht auch ohne */ } });
 document.addEventListener('pointermove', (ev) => {
-  if (!zug) return; if (!zug.weit && Math.hypot(ev.clientX - zug.x, ev.clientY - zug.y) < 10) return;
-  if (!zug.weit && zug.finger) { flAufStreichen(); return; }   /* Klaus 22.12.2026: „Drüberstreichen öffnet“ – mit dem Finger öffnet ein Streichen vor dem Langdruck; verschoben wird erst nach dem Langdruck */
-  zieht(); const o = $('leiste'); o.classList.remove('l', 'r', 'u'); o.classList.add('frei'); o.style.top = ev.clientY + 'px'; o.style.left = ev.clientX + 'px';
+  if (!zug || ev.pointerId !== zug.id) return; const d = Math.hypot(ev.clientX - zug.x, ev.clientY - zug.y);
+  if (!zug.weit && !zug.gleitet) { if (d < FL_SCHWELLE) return; clearTimeout(zug.uhr); zug.gleitet = true; }
+  const o = $('leiste');
+  if (zug.gleitet) {   /* am Rand entlang: die Seite bleibt, nur die Lage wandert */
+    const u = E.leiste.seite === 'u', max = u ? innerWidth : innerHeight, m = Math.min(max - zug.halb - 4, Math.max(zug.halb + 4, zug.mitte + (u ? ev.clientX - zug.x : ev.clientY - zug.y)));
+    if (u) o.style.left = m + 'px'; else o.style.top = m + 'px'; zug.jetzt = m; return;
+  }
+  o.classList.remove('l', 'r', 'u'); o.classList.add('frei'); o.style.top = ev.clientY + 'px'; o.style.left = ev.clientX + 'px';
   const k = (v) => Math.round(Math.min(92, Math.max(8, v * 100)));
   E.leiste = ev.clientY > innerHeight * 0.86 ? { seite: 'u', pos: k(ev.clientX / innerWidth) } : { seite: ev.clientX < innerWidth / 2 ? 'l' : 'r', pos: k(ev.clientY / innerHeight) };
 });
-function flAufStreichen() { if (!zug) return; clearTimeout(zug.uhr); zug = null; gezogen = Date.now(); if (!s.leisteAuf) { s.leisteAuf = true; leisteZeichnen(); } }
-/* Wisch vom Rand herein (Klaus 22.12.2026): ein schmaler Streifen (RAND_STREIFEN px) am Rand, an dem die Leiste sitzt, und nur in der Nähe ihres Griffs.
-   Nach innen gewischt öffnet sie; wer dort senkrecht (unten: waagrecht) streicht, scrollt wie bisher. Das Wischen zwischen den Bildschirmen beginnt
-   nicht in diesem Streifen. Touch-Ereignisse statt Pointer: die laufen weiter, auch wenn der Browser die Bewegung zum Scrollen nimmt. */
+/* Wisch vom Rand herein (Nachtrag 22.12.2026, bleibt): ein schmaler Streifen (RAND_STREIFEN px) am Rand der Leistenseite, nahe dem Griff, aber nicht in seiner
+   Fangzone (dort wird der Griff gezogen). Nach innen gewischt öffnet sie; wer dort senkrecht (unten: waagrecht) streicht, scrollt wie bisher. Das Wischen
+   zwischen den Bildschirmen beginnt nicht in diesem Streifen. Touch-Ereignisse statt Pointer: die laufen weiter, auch wenn der Browser scrollt. */
 const RAND_STREIFEN = 16, RAND_NAEHE = 120;
-const amRand = (x, y) => { if (breit() || s.leisteAuf || $('fensterort')?.innerHTML) return false; const g = document.querySelector('#leiste .fl-griff')?.getBoundingClientRect(); if (!g) return false; const sz = E.leiste.seite;
+const flFang = () => (FL_FANG * parseFloat(getComputedStyle(document.documentElement).fontSize || '16')) / 16;
+const flInZone = (x, y) => { const g = flGriff(); if (!g) return null; const r = g.getBoundingClientRect(), f = flFang(), sz = E.leiste.seite;
+  if (sz === 'u') { const w = Math.max(r.width, f), h = Math.max(r.height, f), l = r.left + r.width / 2 - w / 2; return x >= l && x <= l + w && y >= r.bottom - h && y <= r.bottom ? g : null; }
+  const w = Math.max(r.width, f), h = Math.max(r.height, f), o = r.top + r.height / 2 - h / 2, l = sz === 'l' ? r.left : r.right - w;
+  return x >= l && x <= l + w && y >= o && y <= o + h ? g : null; };
+const flFrei = (t, g) => !!t && !g.contains(t) && !t.closest?.(FL_BEDIENBAR) && !t.closest?.('#fensterort, #toast');
+document.addEventListener('pointerdown', (ev) => { const g = flInZone(ev.clientX, ev.clientY); if (!g || !flFrei(ev.target, g) || (ev.pointerType === 'mouse' && ev.button > 0)) return;
+  g.dataset.fasst = 'ja'; flZugStart(ev, true); }, true);
+document.addEventListener('touchstart', (ev) => { const t = ev.touches[0]; if (!t || ev.touches.length > 1) return; const g = flInZone(t.clientX, t.clientY); if (g && flFrei(ev.target, g)) ev.preventDefault(); }, { capture: true, passive: false });   /* in der Fangzone scrollt der Finger nicht, und kein Klick landet auf dem Inhalt darunter */
+const amRand = (x, y) => { if (breit() || s.leisteAuf || $('fensterort')?.innerHTML || flInZone(x, y)) return false; const g = document.querySelector('#leiste .fl-griff')?.getBoundingClientRect(); if (!g) return false; const sz = E.leiste.seite;
   if (sz === 'u') return y > innerHeight - RAND_STREIFEN && Math.abs(x - (g.left + g.width / 2)) < RAND_NAEHE;
   const mitte = Math.abs(y - (g.top + g.height / 2)) < RAND_NAEHE; return mitte && (sz === 'l' ? x < RAND_STREIFEN : x > innerWidth - RAND_STREIFEN); };
 let rw = null;
@@ -1832,8 +1861,22 @@ document.addEventListener('touchmove', (ev) => { if (!rw) return; const t = ev.t
   const hinein = sz === 'l' ? dx : sz === 'r' ? -dx : -dy, quer = Math.abs(sz === 'u' ? dx : dy);
   if (hinein >= 24 && hinein > quer * 1.5) { rw = null; gezogen = Date.now(); s.leisteAuf = true; leisteZeichnen(); } else if (quer > 24 && quer > hinein) rw = null; }, { passive: true });
 document.addEventListener('touchend', () => { rw = null; }, { passive: true });
-const los = () => { if (!zug) return; const weit = zug.weit; clearTimeout(zug.uhr); zug = null; const o = $('leiste'); o.classList.remove('zieht', 'frei'); if (weit) { gezogen = Date.now(); sichern(); leisteZeichnen(); } };
+const los = (ev) => { if (!zug || (ev && ev.pointerId !== zug.id)) return; const z = zug; clearTimeout(z.uhr); zug = null; const o = $('leiste'); o.classList.remove('zieht', 'frei');
+  if (z.gleitet) {
+    const u = E.leiste.seite === 'u', max = u ? innerWidth : innerHeight, m = z.jetzt ?? z.mitte, werk = (FL_WERK.pos / 100) * max;
+    E.leiste = E.leiste.seite === FL_WERK.seite && Math.abs(m - werk) < FL_ANDOCKEN ? { ...FL_WERK } : { seite: E.leiste.seite, pos: Math.round(Math.min(92, Math.max(8, (m / max) * 100)) * 10) / 10 };
+    gezogen = Date.now(); sichern(); leisteZeichnen();
+  } else if (z.weit) { gezogen = Date.now(); sichern(); leisteZeichnen(); }
+  else if (z.fang && ev?.type === 'pointerup') { flFangTipp = Date.now(); s.leisteAuf = true; leisteZeichnen(); }   /* Tipp in der Fangzone ohne Bewegung öffnet */
+};
 document.addEventListener('pointerup', los); document.addEventListener('pointercancel', los);
+/* Nah und gefasst (useNahGross): der Griff der fliegenden Leiste und, am breiten Schirm eingeklappt, der Griff ✥ der Seitenleiste. */
+const nahZiele = () => [flGriff(), breit() && E.railZu ? document.querySelector('#kopf .rail-griff') : null].filter(Boolean);
+document.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'touch') return; for (const el of nahZiele()) { const r = el.getBoundingClientRect(), dx = Math.max(r.left - ev.clientX, 0, ev.clientX - r.right), dy = Math.max(r.top - ev.clientY, 0, ev.clientY - r.bottom), nah = Math.hypot(dx, dy) <= FL_NAH;
+  if (nah !== (el.dataset.nah === 'ja')) { if (nah) el.dataset.nah = 'ja'; else delete el.dataset.nah; } } }, { passive: true });
+document.addEventListener('pointerdown', (ev) => { for (const el of nahZiele()) if (el.contains(ev.target)) el.dataset.fasst = 'ja'; }, { capture: true, passive: true });
+const nahLos = () => { document.querySelectorAll('[data-fasst]').forEach((el) => delete el.dataset.fasst); };
+document.addEventListener('pointerup', nahLos, true); document.addEventListener('pointercancel', nahLos, true);
 document.addEventListener('contextmenu', (ev) => { if (ev.target.closest?.('.fl-griff')) ev.preventDefault(); });
 
 /* ---------- Seitenleiste am breiten Schirm verschieben (Klaus 25.11., R11; erweitert 22.12.2026): lange drücken (oder mit der Maus am Griff ✥
@@ -2324,7 +2367,7 @@ addEventListener('resize', fragZu); document.addEventListener('scroll', (ev) => 
 document.addEventListener('click', (ev) => {
   if (Date.now() - railGezogen < 400 && ev.target.closest?.('#kopf')) return;   /* der Zug an der Seitenleiste ist kein Tipp */
   const e = ev.target.closest('[data-a]');
-  if (s.leisteAuf && !ev.target.closest('#leiste')) { s.leisteAuf = false; s.flPos = false; leisteZeichnen(); }
+  if (s.leisteAuf && !ev.target.closest('#leiste') && Date.now() - flFangTipp > 400) { s.leisteAuf = false; s.flPos = false; leisteZeichnen(); }   /* der Klick nach einem Tipp in der Fangzone schließt nicht gleich wieder */
   if (e && A[e.dataset.a]) A[e.dataset.a](e, ev);
   if (e && s.leisteAuf && e.closest('.fl-werk')) { s.leisteAuf = false; leisteZeichnen(); }   /* ein Werkzeug aus der Leiste gewählt: Leiste zu */
 });

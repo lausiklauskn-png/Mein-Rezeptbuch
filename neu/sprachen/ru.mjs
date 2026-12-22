@@ -349,7 +349,7 @@ export default {
   '{0} schon da': 'Уже есть: {0}',
   '{0} ohne Kategorie': 'Без категории: {0}',
   'Bereiche': 'Разделы',
-  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Tippen oder darüberstreichen öffnet sie, lange drücken und ziehen verschiebt sie.': 'Открыть панель: рецепты, планировщик, покупки, настройки. Касание или проведение по ней открывает её; удерживайте и перетащите, чтобы переместить.',
+  'Leiste öffnen: Rezepte, Planer, Einkauf, Einstellungen. Ziehen verschiebt den Griff am Rand; lange halten und ziehen legt die Leiste an eine andere Seite.': 'Открыть панель: рецепты, планировщик, покупки, настройки. Перетаскивание двигает ручку вдоль края; удерживайте и тяните, чтобы положить панель на другую сторону.',
   'Nach oben': 'Наверх',
   'Werkzeuge': 'Инструменты',
   'Schrift': 'Шрифт',

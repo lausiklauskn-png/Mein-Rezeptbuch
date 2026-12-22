@@ -2390,9 +2390,9 @@ Klaus mit Bild: *„wenn ich auf der linken Seite die Navi-Leiste scrollen will,
   Zeile mit eigenem waagrechtem Scroll; Drucken und Bibliothek als Menü am Knopf (fest im Fenster, Tipp daneben schließt); keine Breiten-Kante; der Inhalt
   bekommt `--rail-h`. Der Kommentar vom 25.11. („Oben und unten gibt es nicht“) ist benannt ersetzt. Unter 1000 px (Handy, Tablet-Teilansicht 600–900 px)
   bleibt die fliegende Leiste, auch mit gemerkter Lage „oben“.
-- **Drüberstreichen öffnet** (Nachtrag Klaus 22.12.2026, Handy und Tablet-Teilansicht): ein Streichen mit dem Finger über den Griff öffnet die fliegende
-  Leiste (bis dahin verschob es sie sofort); verschoben wird erst nach dem Langdruck (450 ms), mit der Maus wie bisher. Ein Wisch vom Rand herein öffnet sie
-  ebenso: Streifen `RAND_STREIFEN` = 16 px am Rand der Leistenseite, nur bis `RAND_NAEHE` = 120 px vom Griff, ≥ 24 px nach innen und deutlich mehr hinein
+- **Drüberstreichen öffnet** (Nachtrag Klaus 22.12.2026, Handy und Tablet-Teilansicht): ~~ein Streichen mit dem Finger über den Griff öffnet die fliegende
+  Leiste~~ – **ersetzt in 0.39.1** durch den Griff nach Meine Familienakte (Abschnitt unten; „drüberstreichen“ meinte das Vorbild). Ein Wisch vom Rand herein
+  öffnet sie weiter: Streifen `RAND_STREIFEN` = 16 px am Rand der Leistenseite, nur bis `RAND_NAEHE` = 120 px vom Griff, ≥ 24 px nach innen und deutlich mehr hinein
   als quer (Touch-Ereignisse, die laufen auch beim Scrollen weiter). Der Wisch zwischen den Bildschirmen beginnt nicht in diesem Streifen.
 - Proben: `tests/smoke_neu_leiste_vier.mjs` (`NUR=1,2,3,4`) **360 grün · 0 ROT** (Teile 1–3 auf main 117 grün · 42 ROT, Teil 4 auf main 25 grün · 10 ROT),
   Gegenprobe `tests/gegenprobe_leiste_vier.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`) **27 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**
@@ -2409,3 +2409,32 @@ Klaus mit Bild: *„wenn ich auf der linken Seite die Navi-Leiste scrollen will,
   bewegt die Seite nicht“ (touchmove-Riegel) und die Nähe zum Griff (`RAND_NAEHE`) haben keinen Gegenprobe-Fall · ein Tipp kurz (300 ms) nach einem
   Strich kam in der Probe ohne click an, mit 700 ms Abstand in jedem Lauf – am Gerät nicht geprüft, ob ein Finger das trifft · die toten Anker in `gegenprobe_bibliothek` (2) und `gegenprobe_tresorordner` (1)
   gibt es auf main genauso.
+
+## ✋ Griff der fliegenden Leiste nach Meine Familienakte (Klaus 22.12.2026, Handy, PWA 0.39.1, Kern unverändert)
+
+Klaus mit Foto (0.39.0, Handy): *„Die Leiste lässt sich nicht nach oben ziehen, aber es gibt dafür schon ein Vorbild, und zwar in Familienakte. Der Button,
+die Navi-Leiste, die in der Seitenansicht oder im eingezogenen Modus größer wird, wenn man mit der Maus oder mit dem Finger drauf geht.“* Vorbild
+`Meine-Familienakte` @ `ca42808`: `app/fliegend.tsx` (`useVerschiebbar`, `useNahGross`, `useFangzone`), `globals.css` („griffe-131“), dortige CLAUDE.md
+„Griffe greifbar, ohne zu verdecken“. Gebaut in `neu/app.mjs` (Block „Griff der fliegenden Leiste“) und am Ende von `neu/app.css`.
+- **Tipp öffnet.** **Ziehen ab `FL_SCHWELLE` = 6 px** (Finger oder Maus) schiebt den Griff **sofort** am Rand entlang (unten: waagrecht), die Lage steht in
+  `E.leiste.pos`. Zurück in **`FL_ANDOCKEN` = 24 px** Nähe des Werksplatzes (`FL_WERK` = rechts, 64 %) = angedockt. **Lange halten (450 ms) ohne Bewegung und
+  dann ziehen** legt die Leiste wie bisher an eine andere Seite; ebenso „Leiste verschieben“ im Menü. ⚠ **Ersetzt** den Nachtrag „ein Strich über den Griff
+  öffnet“ (0.39.0) – er hatte Klaus' „drüberstreichen“ falsch verstanden.
+- **Größer:** Maus/Stift in **`FL_NAH` = 40 px** Nähe → `data-nah`, Finger darauf → `data-fasst`; der Griff wächst über Breite und Höhe 12 × 64 → **18 × 96**
+  (unten gedreht), `transition .12s`, nach dem Loslassen zurück. Am breiten Schirm **eingeklappt** wächst der Griff ✥ nur über einen Ring (`::after`, −7 px),
+  sein Kasten bleibt (sonst rutschten die Knöpfe darunter).
+- **Fangzone** mindestens **`FL_FANG` = 44 px** (wächst mit der Schrift) um den Griff, nur wo darunter **nichts Bedienbares** liegt (Selektor wortgleich aus
+  dem Vorbild): dort beginnt ein Zug am Griff, der Finger scrollt die Seite nicht (`touchstart` nicht passiv), ein Tipp ohne Bewegung öffnet. Ein Knopf neben
+  dem Griff bleibt tippbar. Der Wisch vom Rand herein bleibt, aber nicht in der Fangzone; der Wisch zwischen den Bildschirmen beginnt dort auch nicht.
+- Proben: `tests/smoke_neu_griff.mjs` (`NUR=1…6`, CDP-Touch und Maus, 412/800/1280 px) **40 grün · 0 ROT** (auf main 13 grün · 12 ROT; dort öffnet der erste Strich die Leiste, Teile 1 und 4 brechen nach ihrer ersten roten Zeile ab und melden das als ROT), Gegenprobe `tests/gegenprobe_griff.mjs` **16 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker** (der erste Lauf meldete 12 · 2 · 2 – alle vier im Prüfwerkzeug, siehe unten; nach den Reparaturen einzeln nachgefahren und ein voller Lauf unter Last). `gegenprobe_leiste_vier` 26 · 0 · 0 · 0. `npm test` 599 · 0; Nachbarn grün: leiste_vier 360, smoke_neu 188 (ein Lauf 187 · 1 „Vorschaubilder“, wackelt wie auf main), leiste_scroll 21, optik 61, navi 59; `smoke_neu_bedienung` 3 ROT wie auf main.
+- Lighthouse (lokal, Handy-Profil, je 5 Läufe abwechselnd, Median): main 68 · FCP 3,30 s · LCP 10,00 s · TBT 92 ms → 68 · 3,30 s · 9,99 s · 71 ms. Startweg +2,1 KB gepackt (app.mjs +1,8, app.css +0,4); der Griff steht beim Start, darum nicht nachgeladen.
+  Benannt nachgezogen: `smoke_neu_leiste_vier` Teil 4 A (der Strich über den Griff öffnet NICHT mehr), `gegenprobe_leiste_vier` (Fall „Strich öffnet“ raus,
+  Anker des Bildschirm-Wischs).
+- ⚠ **Vier Fallen beim Bau der Probe, alle im Prüfwerkzeug:** (1) ein CDP-Strich dauert oft > 450 ms – dann fängt der Langdruck-Weg das Ziehen auf, und eine
+  Sabotage am Gleiten blieb grün; gemessen wird jetzt nach drei Schritten (< 400 ms), dass der Griff schon wandert. (2) Die erste Berührung startet das
+  Nachladen der Startbilder, und das speichert die Einstellungen mit: „gemerkt“ war ohne das eigene `sichern()` unter Last grün; die Probe löst es vorher aus.
+  (3) Nach einem kurzen Zug wird der Griff neu gezeichnet – „Loslassen räumt `data-fasst` auf“ ist dort unsichtbar und wird am ✥ gemessen. (4) Über einer
+  Rezeptkarte greift die Zone zu Recht nicht (Karte = Knopf); die Probe legt eine unbedienbare Fläche darunter und prüft das mit einem Selbst-Riegel.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · ohne Gegenprobe-Fall: die 400-ms-Sperre gegen das Schließen nach einem Fangzonen-Tipp (mit dem Finger
+  entsteht dort kein Klick, nur mit der Maus) und „der Bildschirm-Wisch beginnt nicht in der Fangzone“ (die Probe zieht unten am Griff selbst) · im Hochformat
+  am Handy liegt neben dem Griff oft eine Rezeptkarte – dort ist die Fangzone aus, und es bleibt der 12-px-Griff (wie im Vorbild: was bedienbar ist, gewinnt).
