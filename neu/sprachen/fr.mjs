@@ -1377,4 +1377,5 @@ export default {
   "{0} Std {1}": "{0} h {1}",
   "{0} Std": "{0} h",
   "Zub.": "Prép.",
+  "Schritt-Wecker: Die Zeit ist um.": "Minuteur de l’étape : le temps est écoulé.",
 };

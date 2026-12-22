@@ -85,3 +85,10 @@ body[data-rail="u"] .uhr-flieg{bottom:calc(var(--rail-h,0px) + 74px)}
 .uhr-felder{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
 .uhr-felder label{display:grid;gap:4px;font-weight:700;font-size:15px}
 .uhr-felder input{width:120px;min-height:48px;font-size:19px;padding:0 10px;border-radius:12px;border:2px solid var(--g-linie);background:var(--g-bg);color:var(--g-ink)}
+/* Schritt-Wecker der Kochansicht (Klaus 22.12.2026): klingelt er, heißt sein Knopf „Aus“ und blinkt; steht der Knopf nicht im Bild, bleibt ein „Aus“ unten. */
+.k-timer.klingelt{background:#b3261e;color:#fff;animation:sw-blink 1s steps(2,jump-none) infinite}
+@keyframes sw-blink{50%{background:#7a1712}}
+.schritt-aus{position:fixed;z-index:46;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:12px;max-width:calc(100vw - 20px);padding:10px 12px 10px 16px;border-radius:14px;background:#b3261e;color:#fff;font-weight:600;box-shadow:0 10px 26px rgba(0,0,0,.3)}
+.schritt-aus button{min-height:44px;min-width:64px;padding:0 16px;border-radius:999px;background:#fff;color:#7a1712;font-weight:700}
+body[data-rail="u"] .schritt-aus{bottom:calc(var(--rail-h,0px) + 74px)}
+@media (prefers-reduced-motion:reduce){.k-timer.klingelt{animation:none}}

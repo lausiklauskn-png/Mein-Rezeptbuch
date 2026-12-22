@@ -2592,3 +2592,25 @@ Ausgabe, die denselben Code nutzt), nicht im Mixarium. Dazu von Klaus über die 
   die große Uhr nicht (Esc am Rechner schon) · die Meldung im Hintergrund ist ungenau, wenn Android keine genauen Wecker erlaubt · Schriftgröße nur
   nachgestellt · unter 300 px (mit Schrift ×1,3) bzw. 280 px kann die Knopfgruppe dreizeilig werden · eine Uhr für alle Rezepte (sie gehört dem Rezept,
   an dem sie gestartet wurde) · „Zubereitung“ heißt in Chinesisch 做法 (wie im Rezept), das Kürzel „准备“ · Mixarium nicht nachgezogen (nicht gewünscht).
+
+## ⏲ Schritt-Wecker der Kochansicht über die Kochuhr (Klaus 22.12.2026: „Ja, Schritt-Wecker umstellen.“, PWA 0.41.1, Kern unverändert)
+
+Befund vorher (`neu/app.mjs`, `k-timer`/`wecker`): er zählte Ticks (`setInterval`, `K.rest--`) – in gedrosselten Tabs oder bei dunklem Bildschirm ging er
+nach, ein Neuladen oder das Verlassen der Kochansicht verlor ihn; `piep()` legte je Aufruf einen neuen AudioContext an, schluckte Fehler und piepte einmal 0,6 s.
+- **Endzeitpunkt** in `E.schrittUhr = { ende, min, uid, i, klingelt }` (Einstellungen dieses Geräts). Die Restzeit wird aus `ende − Date.now()` gerechnet;
+  sie überlebt Neuladen und Schlaf, und `visibilitychange` meldet eine abgelaufene Zeit **sofort**. Nach einem Neuladen öffnet „Kochen“ beim Schritt des
+  Weckers. Verlassen der Kochansicht, Schrittwechsel und ein zweiter Tipp halten ihn an wie bisher; ein Neuladen (Start ohne Kochansicht) nicht (`K.warKochen`).
+- **Klingel der Kochuhr** (`neu/kochuhr.mjs`, Teil „Schritt-Wecker“, `schritt()`): dieselben Töne, derselbe Lautstärkeregler, Wiederholung bis „Aus“; in der
+  APK das Plugin „Kochuhr“ (Wecker-Kanal, Bildschirm wach, Meldung im Hintergrund). `piep()` ist weg. „Aus“: der Knopf am Schritt (heißt beim Klingeln
+  „Aus“, blinkt rot), der Toast, und außerhalb der Kochansicht ein bleibendes `#schritt-aus` unten. Die Klingel hört nur auf, wenn sonst nichts klingelt.
+  Das Modul lädt beim ersten Tipp auf den Wecker oder beim Start, wenn einer läuft; der Startweg wächst gepackt um 0,3 KB (`app.mjs`).
+- ⚠ **Android hat EINEN Platz für die Meldung** (Plugin unverändert): laufen Kochuhr-Wecker und Schritt-Wecker zugleich, bekommt Android die **frühere**
+  Endzeit; die spätere meldet sich erst, wenn die App wieder vorn ist.
+- Proben: `tests/smoke_neu_schritt_wecker.mjs` **33 grün · 0 ROT** (gestellte Uhr: `Date.now` um 5 min vor, übersteht das Neuladen; Ton und APK gestellt;
+  auf main **10 grün · 20 ROT**: „9:59“ statt ~5:00, nichts gemerkt, 0 Oszillatoren, keine Plugin-Aufrufe) · Gegenprobe `tests/gegenprobe_schritt_wecker.mjs`
+  (`NUR_ANKER=1`, `NUR_FALL=…`) **18 gefangen · 0 · 0 · 0** – der erste Lauf meldete **17 · 0 · 1**: „eigener Piep statt gemeinsamer Klingel“ deckt im
+  Teil-1-Lauf der Rückkehr-Riegel der Kochuhr (`visibilitychange` → `klingel(true)`) im selben Ereignis; der Fall misst jetzt die Lautstärke des zweiten Laufs
+  (benannte Grenze: die zwei Riegel decken einander). `smoke_neu_kochuhr` 301 grün (eine Zusicherung benannt nachgezogen: der Knopf trägt beim Klingeln
+  `klingelt`), in `gegenprobe_kochuhr` vier Anker nachgezogen. `npm test` 612 · 0.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht nötig (Plugin unverändert) · im Browser klingelt es im Hintergrund nicht zuverlässig (wie die
+  Kochuhr) · ein Schritt-Wecker je Gerät (er gehört dem Rezept und Schritt, an dem er gestartet wurde).

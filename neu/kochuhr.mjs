@@ -74,6 +74,10 @@ export function kochuhr(app) {
   const lookName = { app: L('Anzeige (Farben der App)', 'Display (app colours)'), klar: L('Klar', 'Clear'), nacht: L('Nacht', 'Night'), kueche: L('Küche', 'Kitchen') };
   const tonName = { alarm: L('Alarm (sehr laut)', 'Alarm (very loud)'), glocke: L('Glocke', 'Bell'), gong: L('Gong', 'Gong'), kuckuck: L('Kuckuck', 'Cuckoo'), sanft: L('Sanftes Piepen', 'Gentle beep'), geraet: L('Weckton des Handys', 'Phone alarm sound') };
   const U = { offen: false, blatt: null, uhr: null, wach: null, ton: null, test: null, gezogen: 0, laengen: '' };
+  /* Schritt-Wecker der Kochansicht (E.schrittUhr, gesetzt von der App): gezählt aus dem Endzeitpunkt, geklingelt über dieselbe Klingel. */
+  const SW = () => E().schrittUhr || null;
+  const swLauf = () => !!SW()?.ende, swKlingelt = () => !!SW()?.klingelt;
+  const swText = () => { const w = SW(); if (!w?.ende) return ''; const s = Math.max(0, Math.ceil((w.ende - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   /* ---------- Zeit ---------- */
   const speichern = () => { E().kochuhr = K; sichern(true); };
@@ -184,15 +188,40 @@ export function kochuhr(app) {
   addEventListener('resize', () => { if (U.offen) passen(); zeilenPruefen(); });
 
   /* ---------- Takt: nur, solange etwas läuft, klingelt oder die große Uhr offen ist ---------- */
-  function laufen() { const n = K.lauf || K.klingelt || U.offen; if (n && !U.uhr) U.uhr = setInterval(takt, 250); if (!n && U.uhr) { clearInterval(U.uhr); U.uhr = null; } }
+  function laufen() { const n = K.lauf || K.klingelt || U.offen || swLauf() || swKlingelt(); if (n && !U.uhr) U.uhr = setInterval(takt, 250); if (!n && U.uhr) { clearInterval(U.uhr); U.uhr = null; } }
   function takt() {
+    schrittTakt();
     if (K.modus === 'wecker' && K.lauf && gemessen(K, K.phase) >= K.weck[K.phase] * 60000) { halt(); K.t[K.phase] = K.weck[K.phase] * 60000; klingeln(); return; }
     let laengen = '';
     for (const z of document.querySelectorAll('[data-uhr-z]')) { const w = z.dataset.uhrZ, t = w === 'sum' ? uhrText(gemessen(K, 'vor') + gemessen(K, 'koch')) : uhrText(anzeige(K, PHASEN.includes(w) ? w : K.phase)); if (z.textContent !== t) z.textContent = t; if (PHASEN.includes(w)) laengen += t.length; }
     if (U.offen && laengen !== U.laengen) { U.laengen = laengen; passen(); }
     const pl = document.querySelector('#main .rz-aktion [data-uhr-z="pille"]')?.textContent.length || 0; if (pl !== U.pilleLaenge) { U.pilleLaenge = pl; zeilenPruefen(); }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { takt(); wachSetzen(); planSetzen(); if (K.klingelt && !U.ton) klingel(true); } else planSetzen(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { takt(); wachSetzen(); planSetzen(); if ((K.klingelt || swKlingelt()) && !U.ton) klingel(true); } else planSetzen(); });
+
+  /* ---------- Schritt-Wecker ---------- */
+  function schrittTakt() {
+    const w = SW(); if (!w?.ende) return;
+    if (Date.now() >= w.ende) { schrittKlingeln(); return; }
+    const t = swText(); for (const z of document.querySelectorAll('[data-schritt-z]')) if (z.textContent !== t) z.textContent = t;
+  }
+  function schrittKlingeln() {
+    const w = SW(); if (!w) return; E().schrittUhr = { ...w, ende: 0, klingelt: true }; sichern(true); wachSetzen(); planSetzen(); laufen(); kochZeichnen(); schrittFlieg();
+    if (!bruecke() || document.visibilityState !== 'hidden') klingel(true);   /* APK im Hintergrund: dort klingelt die Meldung von Android */
+    if (huelle()) fetch('/_vorn', { method: 'POST' }).catch(() => null);   /* Windows: Fenster nach vorn */
+    melde(L('Die Zeit ist um.', 'Time is up.'), L('Aus', 'Off'), schrittAus);
+  }
+  function schrittAus() { if (SW()) { E().schrittUhr = null; sichern(true); } schritt(); kochZeichnen(); }
+  /** Klingelt der Schritt-Wecker, und sein Knopf steht nicht im Bild (andere Ansicht, nach einem Neuladen): ein „Aus“, das bleibt. */
+  function schrittFlieg() {
+    let f = document.getElementById('schritt-aus'); const sichtbar = !!document.querySelector('#kochort .k-timer.klingelt');
+    if (!swKlingelt() || sichtbar) { f?.remove(); return; }
+    if (!f) { f = document.createElement('div'); f.id = 'schritt-aus'; f.className = 'schritt-aus'; f.setAttribute('role', 'alert'); document.body.appendChild(f); }
+    f.innerHTML = `<span>${esc(L('Schritt-Wecker: Die Zeit ist um.', 'Step timer: time is up.'))}</span><button data-a="schritt-aus">${esc(L('Aus', 'Off'))}</button>`;
+  }
+  /** Von der App gerufen, wenn der Schritt-Wecker gestartet, gestoppt oder umgestellt wurde. */
+  function schritt() { if (swLauf()) tonBereit(); if (U.ton && !swKlingelt() && !K.klingelt) klingel(false);   /* „Aus“ am Knopf, im Toast oder im Hinweis: die gemeinsame Klingel hört auf, wenn sonst nichts klingelt */
+    wachSetzen(); planSetzen(); laufen(); schrittTakt(); schrittFlieg(); }
 
   /* ---------- Ton ---------- */
   function tonBereit() { try { if (!U.ctx) U.ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)(); U.ctx.resume?.(); } catch { U.ctx = null; } }
@@ -221,7 +250,7 @@ export function kochuhr(app) {
 
   /* ---------- Bildschirm an, Meldung im Hintergrund ---------- */
   async function wachSetzen() {
-    const soll = K.lauf || K.klingelt, P = bruecke();
+    const soll = K.lauf || K.klingelt || swLauf() || swKlingelt(), P = bruecke();
     if (P) P.wach?.({ an: soll }).catch(() => {});
     if (soll && !U.wach && document.visibilityState === 'visible') { try { U.wach = await navigator.wakeLock?.request('screen') || null; U.wach?.addEventListener?.('release', () => { U.wach = null; }); } catch { U.wach = null; } }
     if (!soll && U.wach) { try { U.wach.release(); } catch { /* schon frei */ } U.wach = null; }
@@ -229,8 +258,11 @@ export function kochuhr(app) {
   /** APK: Endzeit des Weckers an Android geben, solange die App im Hintergrund ist; vorn klingelt die App selbst. */
   function planSetzen() {
     const P = bruecke(); if (!P) return;
-    const hinten = document.visibilityState === 'hidden', wann = K.modus === 'wecker' && K.lauf ? K.ab + (K.weck[K.phase] * 60000 - K.t[K.phase]) : 0;
-    if (hinten && wann > Date.now()) P.planen?.({ wann, titel: L('Kochuhr', 'Kitchen timer'), text: fuelle(L('{0}: die Zeit ist um.', '{0}: time is up.'), name(K.phase)), art: K.ton === 'geraet' ? 'geraet' : 'eigen', lautstaerke: verstaerkung(K.vol) }).catch(() => {});
+    const hinten = document.visibilityState === 'hidden', jetzt = Date.now(), uhr = K.modus === 'wecker' && K.lauf ? K.ab + (K.weck[K.phase] * 60000 - K.t[K.phase]) : 0, sw = SW()?.ende || 0;
+    /* Android hat EINEN Platz für die Meldung: es bekommt die frühere der beiden Endzeiten (Kochuhr oder Schritt-Wecker). */
+    const nimmSchritt = sw > jetzt && !(uhr > jetzt && uhr <= sw), wann = nimmSchritt ? sw : uhr;
+    const text = nimmSchritt ? L('Schritt-Wecker: Die Zeit ist um.', 'Step timer: time is up.') : fuelle(L('{0}: die Zeit ist um.', '{0}: time is up.'), name(K.phase));
+    if (hinten && wann > jetzt) P.planen?.({ wann, titel: L('Kochuhr', 'Kitchen timer'), text, art: K.ton === 'geraet' ? 'geraet' : 'eigen', lautstaerke: verstaerkung(K.vol) }).catch(() => {});
     else P.absagen?.().catch(() => {});
   }
 
@@ -271,10 +303,11 @@ export function kochuhr(app) {
     'uhr-modus': (e) => { halt(); K.modus = e.dataset.m === 'wecker' ? 'wecker' : 'stopp'; geaendert(); },
     'uhr-weck': (e) => { K.weck[e.dataset.k] = +e.dataset.m; geaendert(); },
     'uhr-look': (e) => { K.look = LOOKS.includes(e.dataset.l) ? e.dataset.l : 'app'; speichern(); grossZeichnen(); },
-    'uhr-ton': (e) => { K.ton = e.dataset.t; speichern(); grossZeichnen(); klingel(false); klingel(true); clearTimeout(U.test); U.test = setTimeout(() => { if (!K.klingelt) klingel(false); }, 2500); },
-    'uhr-test': () => { klingel(false); klingel(true); clearTimeout(U.test); U.test = setTimeout(() => { if (!K.klingelt) klingel(false); }, 3000); },
-    'uhr-test-stopp': () => { clearTimeout(U.test); if (!K.klingelt) klingel(false); },
-    'uhr-aus': () => { klingel(false); K.klingelt = false; geaendert(); },
+    'uhr-ton': (e) => { K.ton = e.dataset.t; speichern(); grossZeichnen(); klingel(false); klingel(true); clearTimeout(U.test); U.test = setTimeout(() => { if (!K.klingelt && !swKlingelt()) klingel(false); }, 2500); },
+    'uhr-test': () => { klingel(false); klingel(true); clearTimeout(U.test); U.test = setTimeout(() => { if (!K.klingelt && !swKlingelt()) klingel(false); }, 3000); },
+    'uhr-test-stopp': () => { clearTimeout(U.test); if (!K.klingelt && !swKlingelt()) klingel(false); },
+    'uhr-aus': () => { if (!swKlingelt()) klingel(false); K.klingelt = false; geaendert(); },
+    'schritt-aus': () => schrittAus(),
     'uhr-hinten': () => { K.hinten = !K.hinten; speichern(); schweben(); },
   };
   Object.assign(A, H);
@@ -282,5 +315,6 @@ export function kochuhr(app) {
 
   /* Beim Laden: läuft eine Uhr schon, zählt sie aus dem gemerkten Startzeitpunkt weiter; war der Wecker inzwischen um, klingelt es. */
   wachSetzen(); laufen(); if (K.klingelt) { K.klingelt = false; klingeln(); } else takt();
-  return { knopf, nachZeichnen: () => { Kneu(); schweben(); zeilenPruefen(); if (U.offen) grossZeichnen(); }, offen: () => U.offen, zeilenPruefen };
+  if (swKlingelt()) schrittKlingeln(); else schritt();   /* Schritt-Wecker nach einem Neuladen: läuft weiter oder klingelt sofort, wenn die Zeit inzwischen um ist */
+  return { knopf, nachZeichnen: () => { Kneu(); schweben(); zeilenPruefen(); schrittFlieg(); if (U.offen) grossZeichnen(); }, offen: () => U.offen, zeilenPruefen, schritt };
 }

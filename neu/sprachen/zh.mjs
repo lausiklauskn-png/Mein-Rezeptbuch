@@ -1374,4 +1374,5 @@ export default {
   "{0} Std {1}": "{0} 小时 {1}",
   "{0} Std": "{0} 小时",
   "Zub.": "准备",
+  "Schritt-Wecker: Die Zeit ist um.": "步骤计时器：时间到了。",
 };

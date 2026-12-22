@@ -1374,4 +1374,5 @@ export default {
   "{0} Std {1}": "{0} ч {1}",
   "{0} Std": "{0} ч",
   "Zub.": "Подг.",
+  "Schritt-Wecker: Die Zeit ist um.": "Таймер шага: время вышло.",
 };

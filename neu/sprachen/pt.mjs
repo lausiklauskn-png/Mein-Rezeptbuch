@@ -1374,4 +1374,5 @@ export default {
   "{0} Std {1}": "{0} h {1}",
   "{0} Std": "{0} h",
   "Zub.": "Prep.",
+  "Schritt-Wecker: Die Zeit ist um.": "Temporizador do passo: o tempo acabou.",
 };
