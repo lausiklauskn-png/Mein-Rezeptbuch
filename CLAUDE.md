@@ -2421,8 +2421,8 @@ die Navi-Leiste, die in der Seitenansicht oder im eingezogenen Modus größer wi
   dann ziehen** legt die Leiste wie bisher an eine andere Seite; ebenso „Leiste verschieben“ im Menü. ⚠ **Ersetzt** den Nachtrag „ein Strich über den Griff
   öffnet“ (0.39.0) – er hatte Klaus' „drüberstreichen“ falsch verstanden.
 - **Größer:** Maus/Stift in **`FL_NAH` = 40 px** Nähe → `data-nah`, Finger darauf → `data-fasst`; der Griff wächst über Breite und Höhe 12 × 64 → **18 × 96**
-  (unten gedreht), `transition .12s`, nach dem Loslassen zurück. Am breiten Schirm **eingeklappt** wächst der Griff ✥ nur über einen Ring (`::after`, −7 px),
-  sein Kasten bleibt (sonst rutschten die Knöpfe darunter).
+  (unten gedreht), `transition .12s`, nach dem Loslassen zurück. Am breiten Schirm **eingeklappt**: ~~Ring nur um ✥~~ – seit 0.39.2 wachsen alle Symbole
+  der schmalen Leiste (Abschnitt unten).
 - **Fangzone** mindestens **`FL_FANG` = 44 px** (wächst mit der Schrift) um den Griff, nur wo darunter **nichts Bedienbares** liegt (Selektor wortgleich aus
   dem Vorbild): dort beginnt ein Zug am Griff, der Finger scrollt die Seite nicht (`touchstart` nicht passiv), ein Tipp ohne Bewegung öffnet. Ein Knopf neben
   dem Griff bleibt tippbar. Der Wisch vom Rand herein bleibt, aber nicht in der Fangzone; der Wisch zwischen den Bildschirmen beginnt dort auch nicht.
@@ -2438,3 +2438,15 @@ die Navi-Leiste, die in der Seitenansicht oder im eingezogenen Modus größer wi
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · ohne Gegenprobe-Fall: die 400-ms-Sperre gegen das Schließen nach einem Fangzonen-Tipp (mit dem Finger
   entsteht dort kein Klick, nur mit der Maus) und „der Bildschirm-Wisch beginnt nicht in der Fangzone“ (die Probe zieht unten am Griff selbst) · im Hochformat
   am Handy liegt neben dem Griff oft eine Rezeptkarte – dort ist die Fangzone aus, und es bleibt der 12-px-Griff (wie im Vorbild: was bedienbar ist, gewinnt).
+
+## 🔍 Eingeklappte Seitenleiste: alle Symbole 1,25× bei Nähe und Berührung (Hauptsitzung 22.12.2026, angeglichen ans Mixarium, PWA 0.39.2)
+
+Klaus meinte *„die Navi-Leiste, die im eingezogenen Modus größer wird, wenn man mit der Maus oder dem Finger drauf geht“* – die ganze eingeklappte Leiste,
+nicht nur ihren Griff. Am breiten Schirm, Leiste links oder rechts eingeklappt: Maus/Stift in 40 px Nähe (`data-nah` an `#kopf`) oder ein Druck in der Leiste
+(`data-fasst`, bis zum Loslassen) → **alle Symbole `transform:scale(1.25)`**, `transition .12s`, bei weniger Bewegung ohne Übergang. Die Spalte bleibt 62 px, kein
+Knopf rückt (transform statt Breite). Ausgeklappt und als Zeile oben/unten nicht. **Ersetzt** den Ring um ✥ aus 0.39.1.
+- Probe `tests/smoke_neu_griff.mjs` Teil 5 (benannt ersetzt) – gesamt **44 grün · 0 ROT**; Teil 5 auf main 6 grün · 3 ROT. Gegenprobe `tests/gegenprobe_griff.mjs`
+  **17 gefangen · 0 · 0 · 0** (vier Fälle neu: Symbole wachsen nicht, Leiste kein Nah-Ziel, Breite statt transform, kein Übergang). Nachbarn grün: leiste_scroll 21,
+  optik 61, navi 59, leiste_vier Teil 1 36; `npm test` 599 · 0. Lighthouse nicht neu gemessen (Startweg +0,15 KB gepackt).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · „weniger Bewegung ohne Übergang“ ist auch ohne die eigene Regel wahr (die allgemeine Regel nimmt jeden
+  Übergang), darum kein Gegenprobe-Fall · eine Maus, die in der Leiste ruht, hält die Symbole groß, bis sie sich wieder bewegt.

@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.39.1';
+const FASSUNG = '0.39.2';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1871,7 +1871,9 @@ const los = (ev) => { if (!zug || (ev && ev.pointerId !== zug.id)) return; const
 };
 document.addEventListener('pointerup', los); document.addEventListener('pointercancel', los);
 /* Nah und gefasst (useNahGross): der Griff der fliegenden Leiste und, am breiten Schirm eingeklappt, der Griff ✥ der Seitenleiste. */
-const nahZiele = () => [flGriff(), breit() && E.railZu ? document.querySelector('#kopf .rail-griff') : null].filter(Boolean);
+/* Eingeklappte Seitenleiste am breiten Schirm (Hauptsitzung 22.12.2026, angeglichen ans Mixarium: „die Navi-Leiste, die im eingezogenen Modus größer wird“):
+   die ganze schmale Leiste trägt data-nah/data-fasst, ihre Symbole wachsen im CSS auf 1,25×. Ersetzt den Ring nur um ✥ aus 0.39.1. */
+const nahZiele = () => [flGriff(), breit() && E.railZu && !railQuer() ? $('kopf') : null].filter(Boolean);
 document.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'touch') return; for (const el of nahZiele()) { const r = el.getBoundingClientRect(), dx = Math.max(r.left - ev.clientX, 0, ev.clientX - r.right), dy = Math.max(r.top - ev.clientY, 0, ev.clientY - r.bottom), nah = Math.hypot(dx, dy) <= FL_NAH;
   if (nah !== (el.dataset.nah === 'ja')) { if (nah) el.dataset.nah = 'ja'; else delete el.dataset.nah; } } }, { passive: true });
 document.addEventListener('pointerdown', (ev) => { for (const el of nahZiele()) if (el.contains(ev.target)) el.dataset.fasst = 'ja'; }, { capture: true, passive: true });

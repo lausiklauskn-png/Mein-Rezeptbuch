@@ -20,9 +20,10 @@ const FAELLE = [
   { teil: '3', name: 'Tipp in der Fangzone öffnet nicht', datei: APP, alt: "else if (z.fang && ev?.type === 'pointerup') {", neu: 'else if (false) {', rot: 'Tipp in der Fangzone' },
   { teil: '4', name: 'unten wandert der Griff nicht waagrecht', datei: APP, alt: "if (u) o.style.left = m + 'px'; else o.style.top = m + 'px';", neu: "o.style.top = m + 'px';", rot: 'sofort waagrecht' },
   { teil: '4', name: 'Langdruck legt nicht mehr an eine andere Seite', datei: APP, alt: 'uhr: setTimeout(zieht, 450) };\n}', neu: 'uhr: 0 };\n}', rot: 'andere Seite' },
-  { teil: '5', name: 'kein Ring um ✥', datei: CSS, alt: '.kopf.zu .rail-griff[data-nah]::after,.kopf.zu .rail-griff[data-fasst]::after{inset:-7px;', neu: '.kopf.zu .rail-griff[data-x]::after{inset:-7px;', rot: 'Ring um ✥' },
-  { teil: '5', name: '✥ nicht unter den Nah-Zielen', datei: APP, alt: "breit() && E.railZu ? document.querySelector('#kopf .rail-griff') : null", neu: 'null', rot: 'Ring um ✥' },
-  { teil: '5', name: '✥ wächst über den Kasten statt den Ring', datei: CSS, alt: '.kopf.zu .rail-griff{position:relative;isolation:isolate}', neu: '.kopf.zu .rail-griff{position:relative;isolation:isolate}.kopf.zu .rail-griff[data-nah]{width:42px;height:42px}', rot: 'Kasten von ✥ bleibt' },
+  { teil: '5', name: 'Symbole wachsen nicht', datei: CSS, alt: 'body:is([data-rail="l"],[data-rail="r"]) .kopf.zu:is([data-nah],[data-fasst]) .ic{transform:scale(1.25)}', neu: '', rot: 'alle Symbole 1,25×' },
+  { teil: '5', name: 'die schmale Leiste ist kein Nah-Ziel', datei: APP, alt: "breit() && E.railZu && !railQuer() ? $('kopf') : null", neu: 'null', rot: 'alle Symbole 1,25×' },
+  { teil: '5', name: 'Symbole wachsen über Breite und Höhe statt transform', datei: CSS, alt: '.kopf.zu:is([data-nah],[data-fasst]) .ic{transform:scale(1.25)}', neu: '.kopf.zu:is([data-nah],[data-fasst]) .ic{width:25px;height:25px}', rot: 'Knöpfe bleiben' },
+  { teil: '5', name: 'kein Übergang', datei: CSS, alt: 'body:is([data-rail="l"],[data-rail="r"]) .kopf.zu .ic{transition:transform .12s ease}', neu: '', rot: 'kurzen Übergang' },
 ];
 const nur = process.env.NUR_FALL || '', faelle = FAELLE.filter((f) => !nur || f.name.includes(nur));
 const stellen = (f) => f.stellen || [{ datei: f.datei, alt: f.alt, neu: f.neu }];

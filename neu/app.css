@@ -1459,14 +1459,13 @@ img.vorschau{filter:blur(6px)}   /* Vorschaubild der Startrezepte, bis das schar
 .rail-wahl-bild.l::after{left:0;top:0;bottom:0;width:8px}.rail-wahl-bild.r::after{right:0;top:0;bottom:0;width:8px}
 .rail-wahl-bild.o::after{left:0;right:0;top:0;height:6px}.rail-wahl-bild.u::after{left:0;right:0;bottom:0;height:6px}
 /* Griff der fliegenden Leiste wie in Meine Familienakte (globals.css „griffe-131“): größer über Breite und Höhe (nicht scale), solange die Maus nah ist
-   (data-nah) oder ein Finger ihn hält (data-fasst), ≈ 1,5×; danach zurück. Am breiten Schirm eingeklappt wächst der Griff ✥ nur optisch über einen
-   Ring (::after), sein Kasten bleibt – sonst schöbe er die Knöpfe darunter. */
+   (data-nah) oder ein Finger ihn hält (data-fasst), ≈ 1,5×; danach zurück. Am breiten Schirm eingeklappt wachsen bei Nähe oder Berührung alle Symbole
+   der schmalen Leiste auf 1,25× (seit 0.39.2, wie im Mixarium; vorher nur ein Ring um ✥). */
 .fl-griff{position:relative;transition:width .12s ease,height .12s ease}
 .fl-griff[data-nah],.fl-griff[data-fasst]{width:18px;height:96px;background:var(--akz)}
 .fl-griff[data-nah]>span,.fl-griff[data-fasst]>span{width:4.5px;height:39px}
 .fl.u .fl-griff[data-nah],.fl.u .fl-griff[data-fasst]{width:96px;height:18px}
 .fl.u .fl-griff[data-nah]>span,.fl.u .fl-griff[data-fasst]>span{width:39px;height:4.5px}
-.kopf.zu .rail-griff{position:relative;isolation:isolate}
-.kopf.zu .rail-griff::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:9px;background:transparent;transition:inset .12s ease,background-color .12s ease;pointer-events:none}
-.kopf.zu .rail-griff[data-nah]::after,.kopf.zu .rail-griff[data-fasst]::after{inset:-7px;background:color-mix(in srgb,var(--akz) 22%,transparent)}
-@media (prefers-reduced-motion:reduce){.fl-griff,.kopf.zu .rail-griff::after{transition:none}}
+body:is([data-rail="l"],[data-rail="r"]) .kopf.zu .ic{transition:transform .12s ease}
+body:is([data-rail="l"],[data-rail="r"]) .kopf.zu:is([data-nah],[data-fasst]) .ic{transform:scale(1.25)}   /* nur die Zeichnung wächst (transform): die Spalte bleibt 62 px, kein Nachbar rückt */
+@media (prefers-reduced-motion:reduce){.fl-griff,.kopf.zu .ic{transition:none}}
