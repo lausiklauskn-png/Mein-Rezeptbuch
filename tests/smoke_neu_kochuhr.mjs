@@ -300,7 +300,8 @@ try {
     await w.click('#uhr-gross .uhr-h[data-k="koch"]'); await warte(200); await w.click('#uhr-gross [data-a="uhr-zu"] >> nth=0'); await warte(300);
     ok(!!(await w.$('#kochort .k-kopf .uhr-pille')) && !(await w.$('#uhr-flieg')), 'Kochansicht: Pille im Kopf, nichts schwebt darüber');
     const srcApp = await readFile(join(WURZEL, 'neu/app.mjs'), 'utf8');
-    ok(/const wecker = min \? `<button class="k-timer" data-a="wecker" data-min="\$\{min\}">/.test(srcApp), 'der Schritt-Wecker der Kochansicht (k-timer) ist unverändert');
+    /* benannt nachgezogen (0.41.1): der Schritt-Wecker zählt jetzt über die Kochuhr und trägt beim Klingeln die Klasse „klingelt“ (smoke_neu_schritt_wecker) */
+    ok(/const wecker = min \? `<button class="k-timer\$\{klingelt \? ' klingelt' : ''\}" data-a="wecker" data-min="\$\{min\}">/.test(srcApp), 'der Schritt-Wecker der Kochansicht (k-timer) bleibt derselbe Knopf');
     await k.close();
   } catch (f) { rot++; console.log('  ✗ ROT: Teil 6 abgebrochen — ' + f.message); }
 } finally { await schluss(); }

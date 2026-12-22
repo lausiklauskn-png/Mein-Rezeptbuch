@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.41.0';
+const FASSUNG = '0.41.1';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -786,15 +786,22 @@ function empfangAnsehen() {
 }
 
 /* ---------- Kochansicht: ein Schritt groß, Wischen oder Pfeiltasten, Bildschirm bleibt an ---------- */
-const K = { i: 0, kopf: true, wach: null, uhr: null, rest: 0 };
+const K = { i: 0, kopf: true, wach: null, warKochen: false };
 const zeitText = (sek) => `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`;
+/* Schritt-Wecker (Klaus 22.12.2026, „Ja, Schritt-Wecker umstellen“): gemerkt wird der Endzeitpunkt in E.schrittUhr = { ende, min, uid, i, klingelt },
+   nicht gezählte Ticks – die Restzeit überlebt Neuladen und Schlaf. Zählen und Klingeln übernimmt die Kochuhr (neu/kochuhr.mjs): dieselben Töne,
+   derselbe Regler, in der APK das Plugin „Kochuhr“. Das Modul lädt beim ersten Tipp auf den Wecker oder beim Start, wenn einer läuft. */
+const schrittLaeuft = () => !!(E.schrittUhr?.ende || E.schrittUhr?.klingelt);
+const schrittRest = () => (E.schrittUhr?.ende ? Math.max(0, Math.ceil((E.schrittUhr.ende - Date.now()) / 1000)) : 0);
+const schrittHier = (r, i) => !!(E.schrittUhr && schrittLaeuft() && E.schrittUhr.uid === r.uid && E.schrittUhr.i === i);
 function kochHtml() {
   const r = zeig(rezept(s.uid)); if (!r || !r.steps.length) return '';
   const i = Math.min(K.i, r.steps.length - 1), x = r.steps[i], f = (s.portion[r.uid] || r.servings) / r.servings;
   const zs = zutatenFuerSchritt(r, i), gs = erkenne(x.txt), min = zeitImSchritt(x.txt);
   const balken = `<div class="k-balken" aria-hidden="true">${r.steps.map((_, n) => `<i class="${n < i ? 'an' : n === i ? 'jetzt' : ''}"></i>`).join('')}</div>`;
   const zut = zs.length ? `<div class="k-zut">${zs.map((z) => `<span><b>${esc([skaliere(z.amt, f), z.unit].filter(Boolean).join(' '))}</b> ${esc(z.name)}</span>`).join('')}</div>` : '';
-  const wecker = min ? `<button class="k-timer" data-a="wecker" data-min="${min}">${ic('uhr')}<span id="k-zeit">${K.uhr ? zeitText(K.rest) : fuelle(L('Wecker {0} Min', 'Timer {0} min'), min)}</span></button>` : '';
+  const hier = schrittHier(r, i), klingelt = hier && E.schrittUhr.klingelt;
+  const wecker = min ? `<button class="k-timer${klingelt ? ' klingelt' : ''}" data-a="wecker" data-min="${min}">${ic('uhr')}<span id="k-zeit" data-schritt-z>${klingelt ? esc(L('Aus', 'Off')) : hier ? zeitText(schrittRest()) : fuelle(L('Wecker {0} Min', 'Timer {0} min'), min)}</span></button>` : '';
   const ger = gs.length ? `<div class="k-geraete">${gs.map((g) => `<span class="gr-k">${geraetSvg(g)}${esc(geraetName(g))}</span>`).join('')}</div>` : '';
   return `<div class="koch" role="dialog" aria-modal="true" aria-label="${L('Kochansicht', 'Cooking view')}">
    ${K.kopf ? `<div class="k-kopf"><button class="rund" data-a="zurueck" aria-label="${L('Kochansicht schließen', 'Close cooking view')}">${ic('x')}</button><span class="k-name">${esc(r.name)}</span>${uhrKnopf('koch')}${K.wach ? `<span class="k-wach"><i></i>${L('bleibt an', 'stays on')}</span>` : ''}<button class="k-klapp" data-a="k-kopf" aria-label="${L('Kopf einklappen', 'Collapse header')}">${ic('hoch')}</button></div>${balken}`
@@ -807,10 +814,9 @@ function kochHtml() {
 }
 async function wachAn() { try { K.wach = await navigator.wakeLock?.request('screen') || null; } catch { K.wach = null; } if (s.ansicht === 'kochen') kochZeichnen(); }
 function wachAus() { try { K.wach?.release(); } catch { /* schon frei */ } K.wach = null; }
-function weckerAus() { clearInterval(K.uhr); K.uhr = null; K.rest = 0; }
+function weckerAus() { if (!E.schrittUhr) return; E.schrittUhr = null; sichern(true); UHR.m?.schritt(); }
 function kochZeichnen() { $('kochort').innerHTML = s.ansicht === 'kochen' ? kochHtml() : ''; }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && s.ansicht === 'kochen' && !K.wach) wachAn(); });
-function piep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); o.stop(c.currentTime + 0.6); } catch { /* ohne Ton */ } navigator.vibrate?.([300, 150, 300]); }
 
 
 /* ---------- Einkaufsliste ---------- */
@@ -2046,7 +2052,8 @@ function zeichne(einzug = false) {
   requestAnimationFrame(spaltenPruefen); requestAnimationFrame(() => document.querySelectorAll('.rezept-held>img, .bildkachel>img').forEach((i) => { if (i.complete) aufloesungPruefen(i); }));
   katInSicht(); m.classList.toggle('einzug', einzug); document.body.dataset.ansicht = s.ansicht; document.body.classList.toggle('nur', breit() && (lesen || s.ansicht === 'baum') && s.nurDies);
   document.body.classList.toggle('nur-schmal', !breit() && s.ansicht === 'rezept' && s.nurDies);   /* Klaus 22.12.2026, Handy: Vollbild nahm nur die Statusleiste weg – jetzt gehen auch Kopfleiste und fliegende Leiste */
-  if (s.ansicht !== 'kochen') { wachAus(); weckerAus(); }
+  if (s.ansicht !== 'kochen') { wachAus(); if (K.warKochen) weckerAus(); }   /* wer die Kochansicht verlässt, hält den Schritt-Wecker an wie bisher; ein Neuladen (Start ohne Kochansicht) nicht */
+  K.warKochen = s.ansicht === 'kochen';
   kochZeichnen();
   document.title = s.ansicht === 'rezept' && rezept(s.uid) ? `${zeig(rezept(s.uid)).name} · ${ausgabe.titel}` : ausgabe.titel;
   vollAbgleich();
@@ -2159,11 +2166,12 @@ const A = {
   'rail-lage': (el) => { fensterZu(); railSeiteSetzen(el.dataset.l); },
   loeschen: () => { const r = rezept(s.uid); if (!r) return; const vorher = standVorher(); Z.rezepte = Z.rezepte.filter((x) => x.uid !== r.uid); verwaisteWeg(); sichern(); geh('start', { uid: null }, true); melde(fuelle(L('„{0}“ gelöscht', '“{0}” deleted'), r.name), L('Rückgängig', 'Undo'), () => { standZurueck(vorher); sichern(); zeichne(true); }); },
   'uhr-gross': (e) => uhrLaden().then(() => A['uhr-gross'](e)).catch(() => melde(L('Die Kochuhr ließ sich nicht laden.', 'The kitchen timer could not be loaded.'))),   /* wird beim Laden durch die Handlung der Kochuhr ersetzt */
-  kochen: () => { K.i = 0; K.kopf = true; geh('kochen', { uid: s.uid }); wachAn(); },
+  kochen: () => { const w = E.schrittUhr, r = rezept(s.uid); K.i = w && schrittLaeuft() && r && w.uid === r.uid ? Math.min(w.i, r.steps.length - 1) : 0; K.kopf = true; geh('kochen', { uid: s.uid }); wachAn(); },   /* läuft nach einem Neuladen noch ein Schritt-Wecker dieses Rezepts, öffnet die Kochansicht bei seinem Schritt */
   'k-schritt': (e) => { const r = rezept(s.uid); K.i = Math.min(r.steps.length - 1, Math.max(0, K.i + +e.dataset.d)); weckerAus(); kochZeichnen(); $('k-inhalt')?.classList.add('k-neu'); },
   'k-kopf': () => { K.kopf = !K.kopf; kochZeichnen(); },
-  wecker: (e) => { if (K.uhr) { weckerAus(); kochZeichnen(); return; } K.rest = +e.dataset.min * 60;
-    K.uhr = setInterval(() => { K.rest--; document.querySelectorAll('#k-zeit').forEach((z) => { z.textContent = zeitText(Math.max(0, K.rest)); }); if (K.rest <= 0) { weckerAus(); piep(); melde(L('Die Zeit ist um.', 'Time is up.')); kochZeichnen(); } }, 1000); kochZeichnen(); },
+  wecker: (e) => { const r = rezept(s.uid); if (!r) return; if (schrittHier(r, K.i)) { weckerAus(); kochZeichnen(); return; }
+    E.schrittUhr = { ende: Date.now() + +e.dataset.min * 60000, min: +e.dataset.min, uid: r.uid, i: K.i, klingelt: false }; sichern(true); kochZeichnen();
+    uhrLaden().then((m) => m.schritt()).catch(() => melde(L('Die Kochuhr ließ sich nicht laden.', 'The kitchen timer could not be loaded.'))); },
   'auf-liste': () => { const r = rezept(s.uid); if (!r) return; const n = s.portion[r.uid] || r.servings, da = Z.einkauf.posten.find((p) => p.uid === r.uid);
     Z.einkauf = { ...Z.einkauf, posten: da ? Z.einkauf.posten.map((p) => (p.uid === r.uid ? { ...p, portionen: n } : p)) : [...Z.einkauf.posten, { uid: r.uid, portionen: n }] }; sichern(); kopfZeichnen(); leisteZeichnen();
     melde(da ? L('Steht schon auf der Liste, Portionen angepasst', 'Already on the list, servings adjusted') : fuelle(L('„{0}“ steht auf der Einkaufsliste', '“{0}” is on the shopping list'), r.name), L('Zur Liste', 'To the list'), () => geh('einkauf')); },
@@ -2533,7 +2541,7 @@ async function start() {
   const geteilteAdresse = teilAdresse ? '' : webAdresse(suche.get('url') || '') || webAdresse(suche.get('text') || '');   /* über „Teilen“ an die installierte App geschickt; ein Teil-Link ist keine Webseite */
   history.replaceState({ ansicht: 'start' }, '', location.pathname);
   zeichne(true);
-  if (uhrAktiv()) uhrLaden().catch(() => {});   /* Kochuhr läuft schon: sie zählt aus dem gemerkten Startzeitpunkt weiter und schwebt */
+  if (uhrAktiv() || schrittLaeuft()) uhrLaden().catch(() => {});   /* Kochuhr oder Schritt-Wecker läuft schon: sie zählt aus dem gemerkten Startzeitpunkt weiter und schwebt */
   if (geteilteAdresse) { s.web = { adresse: geteilteAdresse, text: '', stand: '', seitentext: '' }; neuFenster('web'); }
   if (teilAdresse) await empfangen(teilAdresse, { leer: leerFuerTeil, keineApp: suche.has('keine-app') });
   appLinksHoeren();

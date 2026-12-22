@@ -41,7 +41,8 @@
 //      RECORD_AUDIO kommt aus Schritt 5.
 //  13. Kochuhr (Klaus 22.12.2026): das Plugin „Kochuhr“ aus paket/android/KochuhrPlugin.java.vorlage – Klingel auf dem Wecker-Kanal
 //      (eigene Töne als WAV, „Weckton des Handys“ aus RingtoneManager), Bildschirm an, solange eine Uhr läuft, und zur Endzeit eine Meldung
-//      mit Ton, wenn die App im Hintergrund ist (AlarmManager). Dazu im Manifest POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM und der
+//      mit Ton, wenn die App im Hintergrund ist (AlarmManager, genau mit setAlarmClock). Dazu im Manifest POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM,
+//      USE_FULL_SCREEN_INTENT (Meldung über dem Sperrbildschirm) und der
 //      Empfänger KochuhrPlugin$Wecker (nicht exportiert).
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
@@ -98,6 +99,7 @@ if (!m.includes('android.intent.action.SEND')) m = einmal(m, /^([ \t]*)<\/activi
 if (!m.includes('android:mimeType="application/pdf"')) m = einmal(m, /^([ \t]*)<\/activity>[ \t]*$/m, ['VIEW', 'SEND'].map((a) => `$1    <intent-filter>\n$1        <action android:name="android.intent.action.${a}" />\n$1        <category android:name="android.intent.category.DEFAULT" />\n$1        <data android:mimeType="application/pdf" />\n$1        <data android:mimeType="text/plain" />\n$1    </intent-filter>\n`).join('') + '$&', 'Öffnen mit / Teilen (Bons: application/pdf, text/plain)');
 if (!m.includes('android.speech.RecognitionService')) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, '    <queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService" />\n        </intent>\n    </queries>\n$&', 'Spracheingabe (queries RecognitionService)');
 if (!m.includes('android.permission.POST_NOTIFICATIONS')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n$1<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />', 'Kochuhr-Erlaubnisse');
+if (!m.includes('android.permission.USE_FULL_SCREEN_INTENT')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.SCHEDULE_EXACT_ALARM" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />', 'Kochuhr über dem Sperrbildschirm');
 if (!m.includes('KochuhrPlugin$Wecker')) m = einmal(m, /^([ \t]*)<\/application>[ \t]*$/m, (_, e) => `${e}    <receiver android:name=".KochuhrPlugin$Wecker" android:exported="false" />\n${_}`, 'Kochuhr-Empfänger');
 writeFileSync(gradle, g); writeFileSync(manifest, m);
 writeFileSync(join(javaOrdner, 'AppDateiPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'AppDateiPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));

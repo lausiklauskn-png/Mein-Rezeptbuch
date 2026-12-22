@@ -18,9 +18,11 @@
 //    verschiebe (POST ?von=&nach=) legt einen Bon nach Bons/erledigt – beide Pfade durch tresorPfad, gleiche Endung, Ziel nicht schon da.
 //  - Kochuhr (Klaus 22.12.2026): ist die Zeit um, ruft die Seite app://paket/_vorn; das Fenster kommt nach vorn und blinkt in der Taskleiste.
 //    backgroundThrottling ist aus, damit der Wecker auch im verkleinerten Fenster pünktlich zählt. Den Ton spielt die Seite selbst.
+//    Standby (Klaus 22.12.2026): solange eine Uhr läuft, ruft die Seite app://paket/_wach?art=bildschirm|app|aus – „bildschirm“ hält den Bildschirm
+//    an (Schalter im Zahnrad an), „app“ lässt ihn ausgehen, hält aber den PC wach, damit der Wecker klingelt; „aus“ gibt beides frei.
 // Nicht gemessen: diese Datei ist geschrieben, aber noch nie unter Windows gelaufen (siehe docs/BAU_APK_WINDOWS.md).
 'use strict';
-const { app, BrowserWindow, Menu, dialog, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, powerSaveBlocker, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { aufloesen, kopf, dateiAusArgv, eingangLesen, tresorPfad, tresorListe, tresorSchreiben, tresorVerschieben, tresorEndungen, TRESOR_MAX } = require('./pfad.cjs');
@@ -75,6 +77,13 @@ async function tresorAnfrage(anfrage, u) {
   return nein(405);
 }
 /* Kochuhr (Klaus 22.12.2026): ist die Zeit um, holt die Seite das Fenster nach vorn (app://paket/_vorn). Keine Brücke: nur diese eine Adresse. */
+let wachSperre = null, wachArt = 'aus';
+function wach(art) {
+  art = art === 'bildschirm' || art === 'app' ? art : 'aus'; if (art === wachArt) return wachArt;
+  if (wachSperre !== null && powerSaveBlocker.isStarted(wachSperre)) powerSaveBlocker.stop(wachSperre);
+  wachSperre = art === 'aus' ? null : powerSaveBlocker.start(art === 'bildschirm' ? 'prevent-display-sleep' : 'prevent-app-suspension');
+  return (wachArt = art);
+}
 function vorn() {
   if (!fenster) return;
   if (fenster.isMinimized()) fenster.restore();
@@ -110,8 +119,9 @@ else {
       if (u.host !== HOST) return new Response('', { status: 404 });
       if (u.pathname.startsWith('/_tresor/')) return tresorAnfrage(anfrage, u);
       if (u.pathname === '/_vorn') { vorn(); return json({ vorn: true }); }
+      if (u.pathname === '/_wach') return json({ wach: wach(u.searchParams.get('art')) });
       if (anfrage.method !== 'GET' && anfrage.method !== 'HEAD') return new Response('', { status: 405 });
-      if (u.pathname === '/_huelle') return json({ dateien: 1, tresor: 1, vorn: 1 });
+      if (u.pathname === '/_huelle') return json({ dateien: 1, tresor: 1, vorn: 1, wach: 1 });
       if (u.pathname === '/_eingang') { const e = eingang; eingang = null; return e ? json(e) : new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } }); }
       const z = aufloesen(WWW, u.pathname);
       if (!z.datei) return new Response('Nicht im Paket: ' + u.pathname, { status: z.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });

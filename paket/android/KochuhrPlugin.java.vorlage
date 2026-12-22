@@ -12,7 +12,14 @@ package {appId};
 //                                     erlaubt (SCHEDULE_EXACT_ALARM), sonst ungefähr (Android kann ihn um Minuten verschieben). Ab Android 13
 //                                     fragt es vorher nach der Erlaubnis für Meldungen. Zurück {genau, erlaubt}.
 //  · absagen                          die geplante Meldung (und eine schon gezeigte) weg.
-// Im Manifest: POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM und der Empfänger KochuhrPlugin$Wecker (nicht exportiert).
+//  · rechte                           Standby (Klaus 22.12.2026: „die Uhr soll laufen, auch wenn das Tablet oder Handy in Standby geht“):
+//                                     {genau, meldung, akku, vollbild} – genaue Wecker erlaubt, Meldungen erlaubt, von der Akku-Optimierung
+//                                     ausgenommen, Meldung über dem Sperrbildschirm erlaubt.
+//  · genauErlauben                    öffnet Androids Seite „Wecker und Erinnerungen“ für diese App (ACTION_REQUEST_SCHEDULE_EXACT_ALARM).
+//  · akkuErlauben                     öffnet Androids Liste der Akku-Optimierung (ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS; ohne die Erlaubnis
+//                                     REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, die Google Play nur Ausnahme-Apps zugesteht).
+// Genau geplant wird mit setAlarmClock: so klingelt es auch im Doze (Standby), und Android zeigt das Wecker-Symbol in der Statusleiste.
+// Im Manifest: POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, USE_FULL_SCREEN_INTENT und der Empfänger KochuhrPlugin$Wecker (nicht exportiert).
 
 import android.Manifest;
 import android.app.AlarmManager;
@@ -23,6 +30,8 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.media.RingtoneManager;
@@ -141,12 +150,54 @@ public class KochuhrPlugin extends Plugin {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         boolean genau = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
         PendingIntent pi = ausloeser(c, i);
-        if (genau) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wann.longValue(), pi);
+        /* genau: setAlarmClock – verlässlich auch im Doze, mit Wecker-Symbol in der Statusleiste; Tipp darauf öffnet die App.
+           Ohne Erlaubnis für genaue Wecker: setAndAllowWhileIdle (Android kann ihn um Minuten verschieben) – die Seite sagt es im Zahnrad. */
+        if (genau) am.setAlarmClock(new AlarmManager.AlarmClockInfo(wann.longValue(), oeffnen(c)), pi);
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wann.longValue(), pi);
         JSObject o = new JSObject();
         o.put("genau", genau);
         o.put("erlaubt", Build.VERSION.SDK_INT < 33 || getPermissionState("meldung") == PermissionState.GRANTED);
         call.resolve(o);
+    }
+
+    static PendingIntent oeffnen(Context c) {
+        Intent auf = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        return auf == null ? null : PendingIntent.getActivity(c, NUMMER, auf, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static boolean vollbildErlaubt(Context c) {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        return ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).canUseFullScreenIntent();
+    }
+
+    @PluginMethod
+    public void rechte(PluginCall call) {
+        Context c = getContext();
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        JSObject o = new JSObject();
+        o.put("genau", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms());
+        o.put("meldung", Build.VERSION.SDK_INT < 33 || getPermissionState("meldung") == PermissionState.GRANTED);
+        o.put("akku", pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName()));
+        o.put("vollbild", vollbildErlaubt(c));
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void genauErlauben(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 31) { call.resolve(); return; }
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(i); call.resolve();
+        } catch (Exception e) { call.reject("Kochuhr: " + e.getMessage()); }
+    }
+
+    @PluginMethod
+    public void akkuErlauben(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(i); call.resolve();
+        } catch (Exception e) { call.reject("Kochuhr: " + e.getMessage()); }
     }
 
     @PluginMethod
@@ -172,8 +223,7 @@ public class KochuhrPlugin extends Plugin {
                 k.enableVibration(true);
                 nm.createNotificationChannel(k);
             }
-            Intent auf = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-            PendingIntent tipp = auf == null ? null : PendingIntent.getActivity(c, NUMMER, auf, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent tipp = oeffnen(c);
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, KANAL)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentTitle(i.getStringExtra("titel"))
@@ -184,6 +234,8 @@ public class KochuhrPlugin extends Plugin {
                 .setVibrate(new long[] { 0, 400, 200, 400 })
                 .setAutoCancel(true);
             if (tipp != null) b.setContentIntent(tipp);
+            /* über dem Sperrbildschirm, wenn Android es erlaubt (ab Android 14 eigene Erlaubnis); sonst eine gewöhnliche Meldung mit Ton */
+            if (tipp != null && vollbildErlaubt(c)) b.setFullScreenIntent(tipp, true);
             Notification n = b.build();
             n.flags |= Notification.FLAG_INSISTENT;
             try { NotificationManagerCompat.from(c).notify(NUMMER, n); } catch (SecurityException e) { /* ohne Erlaubnis für Meldungen: nichts zu zeigen */ }

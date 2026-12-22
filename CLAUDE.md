@@ -2592,3 +2592,80 @@ Ausgabe, die denselben Code nutzt), nicht im Mixarium. Dazu von Klaus über die 
   die große Uhr nicht (Esc am Rechner schon) · die Meldung im Hintergrund ist ungenau, wenn Android keine genauen Wecker erlaubt · Schriftgröße nur
   nachgestellt · unter 300 px (mit Schrift ×1,3) bzw. 280 px kann die Knopfgruppe dreizeilig werden · eine Uhr für alle Rezepte (sie gehört dem Rezept,
   an dem sie gestartet wurde) · „Zubereitung“ heißt in Chinesisch 做法 (wie im Rezept), das Kürzel „准备“ · Mixarium nicht nachgezogen (nicht gewünscht).
+
+## ⏲ Schritt-Wecker der Kochansicht über die Kochuhr (Klaus 22.12.2026: „Ja, Schritt-Wecker umstellen.“, PWA 0.41.1, Kern unverändert)
+
+Befund vorher (`neu/app.mjs`, `k-timer`/`wecker`): er zählte Ticks (`setInterval`, `K.rest--`) – in gedrosselten Tabs oder bei dunklem Bildschirm ging er
+nach, ein Neuladen oder das Verlassen der Kochansicht verlor ihn; `piep()` legte je Aufruf einen neuen AudioContext an, schluckte Fehler und piepte einmal 0,6 s.
+- **Endzeitpunkt** in `E.schrittUhr = { ende, min, uid, i, klingelt }` (Einstellungen dieses Geräts). Die Restzeit wird aus `ende − Date.now()` gerechnet;
+  sie überlebt Neuladen und Schlaf, und `visibilitychange` meldet eine abgelaufene Zeit **sofort**. Nach einem Neuladen öffnet „Kochen“ beim Schritt des
+  Weckers. Verlassen der Kochansicht, Schrittwechsel und ein zweiter Tipp halten ihn an wie bisher; ein Neuladen (Start ohne Kochansicht) nicht (`K.warKochen`).
+- **Klingel der Kochuhr** (`neu/kochuhr.mjs`, Teil „Schritt-Wecker“, `schritt()`): dieselben Töne, derselbe Lautstärkeregler, Wiederholung bis „Aus“; in der
+  APK das Plugin „Kochuhr“ (Wecker-Kanal, Bildschirm wach, Meldung im Hintergrund). `piep()` ist weg. „Aus“: der Knopf am Schritt (heißt beim Klingeln
+  „Aus“, blinkt rot), der Toast, und außerhalb der Kochansicht ein bleibendes `#schritt-aus` unten. Die Klingel hört nur auf, wenn sonst nichts klingelt.
+  Das Modul lädt beim ersten Tipp auf den Wecker oder beim Start, wenn einer läuft; der Startweg wächst gepackt um 0,3 KB (`app.mjs`).
+- ⚠ **Android hat EINEN Platz für die Meldung** (Plugin unverändert): laufen Kochuhr-Wecker und Schritt-Wecker zugleich, bekommt Android die **frühere**
+  Endzeit; die spätere meldet sich erst, wenn die App wieder vorn ist.
+- Proben: `tests/smoke_neu_schritt_wecker.mjs` **33 grün · 0 ROT** (gestellte Uhr: `Date.now` um 5 min vor, übersteht das Neuladen; Ton und APK gestellt;
+  auf main **10 grün · 20 ROT**: „9:59“ statt ~5:00, nichts gemerkt, 0 Oszillatoren, keine Plugin-Aufrufe) · Gegenprobe `tests/gegenprobe_schritt_wecker.mjs`
+  (`NUR_ANKER=1`, `NUR_FALL=…`) **18 gefangen · 0 · 0 · 0** – der erste Lauf meldete **17 · 0 · 1**: „eigener Piep statt gemeinsamer Klingel“ deckt im
+  Teil-1-Lauf der Rückkehr-Riegel der Kochuhr (`visibilitychange` → `klingel(true)`) im selben Ereignis; der Fall misst jetzt die Lautstärke des zweiten Laufs
+  (benannte Grenze: die zwei Riegel decken einander). `smoke_neu_kochuhr` 301 grün (eine Zusicherung benannt nachgezogen: der Knopf trägt beim Klingeln
+  `klingelt`), in `gegenprobe_kochuhr` vier Anker nachgezogen, danach **47 gefangen · 0 · 0 · 0** – ⚠ der erste Lauf meldete **46 · 1 durchgerutscht**
+  („Windows: Fenster kommt nicht nach vorn“): meine zweite `/_vorn`-Zeile erfüllte die Quelltext-Zusicherung mit; sie ist jetzt anders geschrieben.
+  `npm test` **613 · 0**. Lighthouse (Handy-Profil, je 5 Läufe abwechselnd, Median, python http.server): main 68 · FCP 3,30 s · LCP 10,07 s · TBT 43 ms →
+  68 · 3,34 s · 10,07 s · 33 ms, gleichauf.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht nötig (Plugin unverändert) · im Browser klingelt es im Hintergrund nicht zuverlässig (wie die
+  Kochuhr) · ein Schritt-Wecker je Gerät (er gehört dem Rezept und Schritt, an dem er gestartet wurde).
+
+## 📐 Kochuhr in jeder Fenstergröße · Rahmen wie die Personen · Doppeltipp (Gerätefunde Klaus 22.12.2026, Tab S6, 0.41.0; PWA 0.41.1)
+
+Drei Fotos: geteilter Bildschirm → die schwebende Uhr als riesiges Oval (~360×470), „In den Hintergrund“ ebenso · Tablet quer nach Minimieren → große Pille
+allein in Zeile 2 · Vollbild → richtig („03:38 Zub.“ neben „2 Pers.“, so hoch wie sie). Dazu: *„Vom Rahmen sieht sie größer aus als die anderen“* und
+*„Doppelklick auf die Uhr, dann kann ich umstellen zwischen Kochen und Zubereitung.“*
+- **Oval, Ursache gemessen:** nach dem Ziehen setzte `platzieren` `top` und ließ `bottom` aus dem CSS stehen (`style.bottom = ''`) – der Kasten wurde
+  zwischen beiden gestreckt, die Grid-Kinder mit (gemessen bis 406 px hoch). Jetzt `bottom:auto`, Pille fest 52 px hoch, „In den Hintergrund“ fest 32 px,
+  Kasten höchstens 300 px breit. Nach jedem Größenwechsel, nach der Rückkehr und wenn der Kopf/die Seitenleiste die Größe ändert (ResizeObserver auf `#kopf`)
+  wird neu ins Fenster geklemmt. Ohne vorheriges Ziehen war die schwebende Uhr in der ganzen Matrix schon auf main heil.
+- **Pille im Rezept:** immer kompakt (`eng`, „Zub.“); `enger` (nur Ziffern), wenn sie sonst nicht in der Zeile der Personen steht oder es eine dritte Zeile
+  würde. ⚠ **Ersetzt:** bis 0.41.0 griff `eng` erst ab drei Zeilen – eine Pille allein in Zeile 2 blieb groß. Passt sie wirklich nicht daneben (gemessen bei
+  1000 px mit Seitenleiste und 412 px: 6 bzw. 16 px frei, die Pille braucht 90), bricht sie um, dann so hoch wie der Personen-Knopf. Eingepasst wird bei
+  jedem Zeichnen, per ResizeObserver auf die Gruppe, nach `document.fonts.ready` und nach `visibilitychange`.
+- **Rahmen und Ecken wie `.portion`** (1px `var(--line)`, 12px), laufend und ruhend; ob sie läuft, zeigen die Ziffernfarbe und ein Punkt am Symbol, nicht der
+  Rahmen (vorher 2px grün, `999px`). Klingeln bleibt rot gerahmt.
+- **Doppeltipp** aufs Uhr-Symbol der Pille (`.uhr-p-sym`, auch schwebend): Zubereitung ↔ Kochen; läuft eine Phase, hält sie an und die andere läuft; ruhend
+  wird nur umgestellt. Ein Einzeltipp öffnet die große Uhr nach `DOPPEL` = 280 ms. Eigene Zeitmessung statt `dblclick`, `touch-action:manipulation` am
+  Symbol. Kein sichtbarer Erklärtext (Handbuch), nur `title`/`aria-label` „Tipp: groß · Doppeltipp: Zubereitung/Kochen wechseln“.
+- Probe `tests/smoke_neu_kochuhr_groessen.mjs` (Teil 1: 2000/1280/1000/510/412 px laufend und ruhend, Wechsel 2000 → 1000 → 2000, hidden/visible; Teil 2:
+  Matrix 360…2000 × 600/900/1200 in Einkauf, Planer, Einstellungen, Ziehen und Klemmen, Leiste oben/unten, Hintergrund, Symbol und Ziffern; Teil 3: Doppeltipp
+  mit Maus und CDP-Touch, im Rezept und schwebend; Teil 4 Standby) **409 grün · 0 ROT**, auf main **331 grün · 48 ROT** (Teil 2 dort abgebrochen: nach
+  dem Ziehen lag der Knopf außerhalb des Fensters). Gegenprobe `tests/gegenprobe_kochuhr_groessen.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`, Fälle dürfen `weitere`
+  Anker tragen) **21 gefangen · 0 · 0 · 0**. ⚠ Die Läufe davor meldeten **10 · 4 durchgerutscht**, dann **18 · 3** – alle im Prüfwerkzeug: die Probe fragte
+  nicht, ob die Pille kompakt ist; „höher als die Nachbarn“ maß gegen Nachbarn, die per `stretch` mitwachsen (jetzt gegen die Personen ohne Pille), und
+  die Sabotage wurde von `.uhr-pille.eng` überstimmt; die Gruppe war mit 340 px noch breit genug (gemessen: erst 230 px bricht um); resize-Hörer und
+  ResizeObserver auf `#kopf` decken einander beim Klemmen (beide zusammen sabotiert, benannte Grenze).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · ein Einzeltipp aufs Symbol öffnet die große Uhr 280 ms später als bisher · unter Last (parallele Gegenprobe) kam ein Playwright-`dblclick` einmal mit über 280 ms Abstand an und zählte als zwei Einzeltipps; allein grün · die Matrix misst das Ablageziel
+  ohne den Rand des Android-Fensters selbst.
+
+## 🌙 Kochuhr im Standby (Klaus 22.12.2026: „die Uhr soll laufen, auch wenn das Tablet oder Handy in Standby geht … Irgendwie muss es da eine Einstellung geben“, PWA 0.41.1)
+
+- **Die Zeit lief schon in #602 im Standby weiter** (Rechnung aus dem Startzeitpunkt); eine eigene Probe dafür fehlte – jetzt: gestellte Uhr +10 min bei
+  verborgener Seite → 10 min weniger Restzeit (auf main schon grün, wie erwartet).
+- **APK** (`paket/android/KochuhrPlugin.java.vorlage`): genau geplant wird jetzt mit **`setAlarmClock`** (klingelt auch im Doze, Wecker-Symbol in der
+  Statusleiste; ersetzt `setExactAndAllowWhileIdle`, `test/paket-android-kochuhr.test.js` benannt nachgezogen). Ohne Erlaubnis für genaue Wecker weiter
+  `setAndAllowWhileIdle`. Neu: `rechte` → `{ genau, meldung, akku, vollbild }`, `genauErlauben` (`ACTION_REQUEST_SCHEDULE_EXACT_ALARM` für diese App),
+  `akkuErlauben` (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` – die Liste, **ohne** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, die Google Play nur Ausnahme-Apps
+  gibt). Die Meldung kommt über dem Sperrbildschirm (`setFullScreenIntent`), wenn Android es erlaubt (ab 14 eigene Erlaubnis, `canUseFullScreenIntent`); sonst
+  eine gewöhnliche Meldung mit Ton. Manifest: `USE_FULL_SCREEN_INTENT` (nachbessern.mjs Schritt 13). `USE_EXACT_ALARM` bewusst **nicht** (Play erlaubt es nur
+  Wecker- und Kalender-Apps).
+- **Zahnrad → „Standby“**: Schalter „Bildschirm anlassen, solange die Uhr läuft“ (`E.kochuhr.wachAn`, Vorgabe an; aus = das Gerät darf in den Standby, die Uhr
+  läuft und weckt); in der APK der Zustand der Rechte (✓ / ✗ mit Knopf „Genaue Wecker erlauben“ bzw. „Im Hintergrund weiterlaufen lassen“, Meldungen), neu
+  gefragt beim Öffnen und nach der Rückkehr aus den Systemeinstellungen; im Browser ehrlich: „Im Browser kann das Gerät im Standby den Ton verhindern; dafür
+  die App installieren.“
+- **Windows** (`paket/windows/haupt.cjs`): `app://paket/_wach?art=bildschirm|app|aus` mit `powerSaveBlocker` – solange eine Uhr läuft, kein Standby des PCs;
+  mit dem Schalter bleibt auch der Bildschirm an (`prevent-display-sleep`), ohne nur der PC (`prevent-app-suspension`). Weiter keine Brücke.
+- Proben: `test/paket-android-kochuhr.test.js` (+1, auf main 2 rot), `test/paket-windows-dateien.test.js` (+`/_wach`), `smoke_neu_kochuhr_groessen` Teil 4
+  (11 grün; auf main 1 grün · 3 ROT).
+- ⚠ **Benannte Grenzen:** am Gerät und unter Windows nicht gemessen, **Gradle nicht gelaufen** (Plugin geändert: `setAlarmClock`, `canUseFullScreenIntent`
+  ab API 34) · ob Samsungs Akku-Verwaltung („Apps in den Ruhezustand“) die App trotz Ausnahme beendet, entscheidet das Gerät · ohne Erlaubnis für genaue
+  Wecker kann Android den Wecker im Standby um Minuten verschieben (steht im Zahnrad) · im Browser kein verlässlicher Ton im Standby.
