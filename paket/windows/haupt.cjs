@@ -16,6 +16,8 @@
 //    spricht nur mit ihrer eigenen Adresse, und nur sie kann das (fremde Seiten öffnet der Browser des Rechners).
 //    Bons (Klaus 07.12.2026, „Quanto costa?“): liste mit ?endungen=pdf,txt, datei liest auch .pdf/.txt (schreiben und löschen bleiben .json),
 //    verschiebe (POST ?von=&nach=) legt einen Bon nach Bons/erledigt – beide Pfade durch tresorPfad, gleiche Endung, Ziel nicht schon da.
+//  - Kochuhr (Klaus 22.12.2026): ist die Zeit um, ruft die Seite app://paket/_vorn; das Fenster kommt nach vorn und blinkt in der Taskleiste.
+//    backgroundThrottling ist aus, damit der Wecker auch im verkleinerten Fenster pünktlich zählt. Den Ton spielt die Seite selbst.
 // Nicht gemessen: diese Datei ist geschrieben, aber noch nie unter Windows gelaufen (siehe docs/BAU_APK_WINDOWS.md).
 'use strict';
 const { app, BrowserWindow, Menu, dialog, protocol, session, shell } = require('electron');
@@ -72,11 +74,19 @@ async function tresorAnfrage(anfrage, u) {
   if (m === 'DELETE') { try { fs.unlinkSync(ziel); return json({ geloescht: true }); } catch { return nein(404); } }
   return nein(405);
 }
+/* Kochuhr (Klaus 22.12.2026): ist die Zeit um, holt die Seite das Fenster nach vorn (app://paket/_vorn). Keine Brücke: nur diese eine Adresse. */
+function vorn() {
+  if (!fenster) return;
+  if (fenster.isMinimized()) fenster.restore();
+  fenster.show(); fenster.setAlwaysOnTop(true); fenster.focus(); fenster.flashFrame(true);
+  fenster.once('focus', () => fenster && fenster.flashFrame(false));
+  setTimeout(() => { if (fenster) fenster.setAlwaysOnTop(false); }, 1500);
+}
 function oeffnen() {
   fenster = new BrowserWindow({
     width: 1200, height: 820, minWidth: 360, minHeight: 520, title: EIN.titel, backgroundColor: EIN.grund || '#2a1a10', autoHideMenuBar: true,
     icon: fs.existsSync(path.join(__dirname, 'zeichen', 'icon.png')) ? path.join(__dirname, 'zeichen', 'icon.png') : undefined,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false, devTools: process.argv.includes('--werkzeuge') },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false, devTools: process.argv.includes('--werkzeuge'), backgroundThrottling: false /* Kochuhr: der Wecker zählt auch im verkleinerten Fenster */ },
   });
   const wc = fenster.webContents;
   fenster.on('page-title-updated', (ev) => ev.preventDefault());                       // der Fenstertitel ist der Name der Ausgabe, nicht der Seitentitel
@@ -99,8 +109,9 @@ else {
       let u; try { u = new URL(anfrage.url); } catch { return new Response('', { status: 400 }); }
       if (u.host !== HOST) return new Response('', { status: 404 });
       if (u.pathname.startsWith('/_tresor/')) return tresorAnfrage(anfrage, u);
+      if (u.pathname === '/_vorn') { vorn(); return json({ vorn: true }); }
       if (anfrage.method !== 'GET' && anfrage.method !== 'HEAD') return new Response('', { status: 405 });
-      if (u.pathname === '/_huelle') return json({ dateien: 1, tresor: 1 });
+      if (u.pathname === '/_huelle') return json({ dateien: 1, tresor: 1, vorn: 1 });
       if (u.pathname === '/_eingang') { const e = eingang; eingang = null; return e ? json(e) : new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } }); }
       const z = aufloesen(WWW, u.pathname);
       if (!z.datei) return new Response('Nicht im Paket: ' + u.pathname, { status: z.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });

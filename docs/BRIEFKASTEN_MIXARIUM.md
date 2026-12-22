@@ -14,6 +14,12 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AS · 22.12.2026 · Kern 0.53.0 → 0.54.0, PWA 0.41.0 (Kochuhr – betrifft das Mixarium nicht)
+
+- **Betrifft das Mixarium nicht.** Klaus' Kochuhr (Stoppuhr/Wecker für Zubereitung und Kochen) ist nur fürs Rezeptbuch freigegeben (`neu/kochuhr.mjs`).
+- Im Kern kamen nur zwei Symbole dazu (`kochuhr`, `verkleinern` in `kern/oberflaeche/symbole.mjs`); nichts zu tun, wer den Pin nachzieht, bekommt sie mit.
+- Nicht gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (kein Zugriff aus dieser Sitzung; die Hauptsitzung sagt, er wird hierfür nicht gebraucht).
+
 ## Runde AR · 22.12.2026 · Kern 0.52.0 → 0.53.0, PWA 0.40.0 (Bedeutungssuche mit Schwelle, Sinn-Suche nach Unterbrechung, Vollbild am Handy)
 
 - **Klaus (22.12.2026):** Mixarium „Irgendwas mit Kaffee“ 12 von 13 Treffern · Rezeptbuch „passendes Getränk zu Gulasch“ 12 bunt gemischt · Sinn-Suche
@@ -29,9 +35,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **App (für euch zu bauen):** Wächter und Rückkehr-Abbruch mit „Erneut versuchen“; ⛶ am Handy nimmt Kopf und fliegende Leiste weg (`body.nur-schmal`,
   Verlaufsschritt, Esc). Bauart der Mixarium-Sitzung per Nachricht geschickt.
 - Proben: `test/kern-bedeutung-schwelle.test.js`, `tests/smoke_neu_sinn_vollbild.mjs`, `tests/gegenprobe_sinn_vollbild.mjs`. ⚠ Am Gerät nicht gemessen.
-
-## Runde AQ · 22.12.2026 · PWA 0.39.2, Kern unverändert (eingeklappte Seitenleiste: alle Symbole 1,25×, angeglichen ans Mixarium)
-
-- **Angeglichen an euer vor83:** am breiten Schirm, Leiste eingeklappt, wachsen bei Maus-Nähe (40 px) oder Berührung alle Symbole auf 1,25× (`transform` an `.ic`,
-  `data-nah`/`data-fasst` an `#kopf`), die Spalte bleibt gleich breit. Der Ring nur um ✥ aus Runde AP ist ersetzt. Sonst wie AP.
-- Proben: `tests/smoke_neu_griff.mjs` Teil 5, `tests/gegenprobe_griff.mjs`. ⚠ Am Gerät nicht gemessen.

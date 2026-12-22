@@ -1,0 +1,192 @@
+package {appId};
+
+// Kochuhr in der APK (Klaus 22.12.2026). Baustein für jede Pro-App: wortgleich übernehmen, nur {appId} wird ersetzt
+// (paket/android/nachbessern.mjs, Schritt 13). Die Seite ruft es über neu/kochuhr.mjs.
+//  · klingel {art, b64, lautstaerke}  spielt in Schleife auf dem Wecker-Kanal (USAGE_ALARM): art "eigen" = ein Takt als WAV (b64,
+//                                     von der Seite gerechnet), art "geraet" = der Weckton des Handys (RingtoneManager TYPE_ALARM).
+//  · lautstaerke {wert}               0–1, wirkt sofort, auch während es klingelt. Dazu kommt die Lautstärke für Wecker am Handy.
+//  · stopp                            Klingel aus.
+//  · wach {an}                        Bildschirm an, solange eine Uhr läuft (FLAG_KEEP_SCREEN_ON).
+//  · planen {wann, titel, text, art}  Endzeit des Weckers an Android (AlarmManager); ist die App dann im Hintergrund, kommt eine Meldung
+//                                     mit Ton, der wiederholt, bis sie angetippt wird (FLAG_INSISTENT). Genau, wenn Android genaue Wecker
+//                                     erlaubt (SCHEDULE_EXACT_ALARM), sonst ungefähr (Android kann ihn um Minuten verschieben). Ab Android 13
+//                                     fragt es vorher nach der Erlaubnis für Meldungen. Zurück {genau, erlaubt}.
+//  · absagen                          die geplante Meldung (und eine schon gezeigte) weg.
+// Im Manifest: POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM und der Empfänger KochuhrPlugin$Wecker (nicht exportiert).
+
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+import android.util.Base64;
+import android.view.WindowManager;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@CapacitorPlugin(name = "Kochuhr", permissions = { @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "meldung") })
+public class KochuhrPlugin extends Plugin {
+    static final String KANAL = "kochuhr-wecker";
+    static final int NUMMER = 4711;
+    private final ExecutorService arbeit = Executors.newSingleThreadExecutor();
+    private MediaPlayer spieler;
+
+    static float klemmen(Float v) { if (v == null || v.isNaN()) return 0.5f; return Math.max(0f, Math.min(1f, v)); }
+
+    static Uri weckton(Context c) {
+        Uri u = RingtoneManager.getActualDefaultRingtoneUri(c, RingtoneManager.TYPE_ALARM);
+        if (u == null) u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        if (u == null) u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        return u;
+    }
+
+    static AudioAttributes weckerKanal() {
+        return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+    }
+
+    private synchronized void stoppIntern() {
+        if (spieler != null) { try { spieler.stop(); } catch (Exception e) { /* schon aus */ } spieler.release(); spieler = null; }
+    }
+
+    @PluginMethod
+    public void klingel(PluginCall call) {
+        final String art = call.getString("art", "eigen"), b64 = call.getString("b64", "");
+        final float laut = klemmen(call.getFloat("lautstaerke", 0.5f));
+        arbeit.execute(() -> {
+            try {
+                Uri quelle;
+                if ("geraet".equals(art)) quelle = weckton(getContext());
+                else {
+                    if (b64 == null || b64.isEmpty()) { call.reject("Kochuhr: kein Ton"); return; }
+                    File f = new File(getContext().getCacheDir(), "kochuhr-ton.wav");
+                    try (FileOutputStream aus = new FileOutputStream(f)) { aus.write(Base64.decode(b64, Base64.DEFAULT)); }
+                    quelle = Uri.fromFile(f);
+                }
+                if (quelle == null) { call.reject("Kochuhr: kein Weckton am Gerät"); return; }
+                stoppIntern();
+                MediaPlayer m = new MediaPlayer();
+                m.setAudioAttributes(weckerKanal());
+                m.setDataSource(getContext(), quelle);
+                m.setLooping(true);
+                m.prepare();
+                m.setVolume(laut, laut);
+                m.start();
+                synchronized (this) { spieler = m; }
+                call.resolve();
+            } catch (Exception e) { stoppIntern(); call.reject("Kochuhr: " + e.getMessage()); }
+        });
+    }
+
+    @PluginMethod
+    public void lautstaerke(PluginCall call) {
+        final float v = klemmen(call.getFloat("wert", 0.5f));
+        synchronized (this) { if (spieler != null) { try { spieler.setVolume(v, v); } catch (Exception e) { /* gerade aus */ } } }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopp(PluginCall call) { stoppIntern(); call.resolve(); }
+
+    @PluginMethod
+    public void wach(PluginCall call) {
+        final boolean an = Boolean.TRUE.equals(call.getBoolean("an", false));
+        getActivity().runOnUiThread(() -> {
+            if (an) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            call.resolve();
+        });
+    }
+
+    private PendingIntent ausloeser(Context c, Intent i) {
+        return PendingIntent.getBroadcast(c, NUMMER, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    @PluginMethod
+    public void planen(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("meldung") != PermissionState.GRANTED) { requestPermissionForAlias("meldung", call, "nachErlaubnis"); return; }
+        planenIntern(call);
+    }
+
+    @PermissionCallback
+    private void nachErlaubnis(PluginCall call) { planenIntern(call); }
+
+    private void planenIntern(PluginCall call) {
+        Double wann = call.getDouble("wann");
+        if (wann == null || wann <= System.currentTimeMillis()) { call.reject("Kochuhr: Zeitpunkt liegt nicht in der Zukunft"); return; }
+        Context c = getContext();
+        Intent i = new Intent(c, Wecker.class);
+        i.putExtra("titel", call.getString("titel", "Kochuhr"));
+        i.putExtra("text", call.getString("text", ""));
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        boolean genau = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+        PendingIntent pi = ausloeser(c, i);
+        if (genau) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wann.longValue(), pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wann.longValue(), pi);
+        JSObject o = new JSObject();
+        o.put("genau", genau);
+        o.put("erlaubt", Build.VERSION.SDK_INT < 33 || getPermissionState("meldung") == PermissionState.GRANTED);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void absagen(PluginCall call) {
+        Context c = getContext();
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        am.cancel(ausloeser(c, new Intent(c, Wecker.class)));
+        NotificationManagerCompat.from(c).cancel(NUMMER);
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnDestroy() { stoppIntern(); arbeit.shutdown(); super.handleOnDestroy(); }
+
+    /** Endzeit erreicht, App im Hintergrund: Meldung mit Weckton, der wiederholt, bis sie angetippt wird. */
+    public static class Wecker extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(KANAL) == null) {
+                NotificationChannel k = new NotificationChannel(KANAL, "Kochuhr", NotificationManager.IMPORTANCE_HIGH);
+                k.setSound(weckton(c), weckerKanal());
+                k.enableVibration(true);
+                nm.createNotificationChannel(k);
+            }
+            Intent auf = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+            PendingIntent tipp = auf == null ? null : PendingIntent.getActivity(c, NUMMER, auf, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, KANAL)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle(i.getStringExtra("titel"))
+                .setContentText(i.getStringExtra("text"))
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setSound(weckton(c), android.media.AudioManager.STREAM_ALARM)
+                .setVibrate(new long[] { 0, 400, 200, 400 })
+                .setAutoCancel(true);
+            if (tipp != null) b.setContentIntent(tipp);
+            Notification n = b.build();
+            n.flags |= Notification.FLAG_INSISTENT;
+            try { NotificationManagerCompat.from(c).notify(NUMMER, n); } catch (SecurityException e) { /* ohne Erlaubnis für Meldungen: nichts zu zeigen */ }
+        }
+    }
+}

@@ -1477,3 +1477,9 @@ body:is([data-rail="l"],[data-rail="r"]) .kopf.zu:is([data-nah],[data-fasst]) .i
  body.nur-schmal .kopf,body.nur-schmal .fl{display:none!important}
  body.nur-schmal main{padding-top:env(safe-area-inset-top,0px)}
 }
+/* Kochuhr (Klaus 22.12.2026): neben den Personen nur das Strich-Uhr-Symbol, solange die Uhr bei 0 steht. Alles Weitere in kochuhr.css. */
+.uhr-sym{display:grid;place-items:center;min-width:48px;min-height:44px;padding:6px 8px;border-radius:12px;border:1px solid var(--line);background:var(--fl);color:var(--ink);cursor:pointer;flex:none}
+.uhr-sym .ic{width:26px;height:26px}
+.koch .uhr-sym{min-width:40px;min-height:40px;border-radius:50%;padding:0;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#f7efe6}
+.koch .uhr-sym .ic{width:22px;height:22px}
+.rz-zeit small{font-size:inherit;opacity:.85}
