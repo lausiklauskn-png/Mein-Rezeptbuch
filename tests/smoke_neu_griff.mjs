@@ -4,7 +4,7 @@
 //  2 · Maus nah / Finger darauf → ≈ 1,5×, danach zurück; Maus zieht ebenso
 //  3 · Fangzone ≥ 44 px nur über Unbedienbarem; ein Knopf daneben bleibt tippbar; daneben scrollt die Seite, in der Zone nicht
 //  4 · Leiste unten: waagrecht ziehen, kein Bildschirmwechsel; Langdruck legt sie an eine andere Seite
-//  5 · breit, Seitenleiste eingeklappt: ✥ wächst über einen Ring, ohne zu verschieben
+//  5 · breit, Seitenleiste eingeklappt: bei Nähe und Berührung wachsen alle Symbole auf 1,25×, ohne zu verschieben (0.39.2; vorher Ring um ✥)
 //  6 · kein Querlaufen
 // Aufruf: node tests/smoke_neu_griff.mjs   (NUR=1,…; am Gerät NICHT gemessen)
 import { createRequire } from 'node:module';
@@ -138,17 +138,31 @@ try {
     await p.context().close();
   } catch (e) { rot++; console.log('  ✗ ROT: Teil bricht ab — ' + (e?.message || e)   .split(String.fromCharCode(10))[0]); for (const c of browser.contexts()) await c.close().catch(() => {}); }
   if (NUR.includes('5')) try {
-    console.log('5 · Breit, Seitenleiste eingeklappt: der Griff ✥ wird bei Nähe und Berührung sichtbar größer, ohne zu verschieben');
+    console.log('5 · Breit, Seitenleiste eingeklappt: bei Nähe und Berührung wachsen alle Symbole auf 1,25×, ohne zu verschieben (seit 0.39.2, wie im Mixarium)');
     const p = await seite({ breite: 1280, hoehe: 800, einst: { railZu: true } });
-    const mass = () => p.evaluate(() => { const e = document.querySelector('#kopf .rail-griff'), r = e.getBoundingClientRect(), a = getComputedStyle(e, '::after'); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, top: r.top, ring: parseFloat(a.top), nah: e.dataset.nah || '', fasst: e.dataset.fasst || '' }; });
-    const v = await mass(); await p.mouse.move(v.x + 30, v.y + 25); await warte(300); const n = await mass();
-    ok(n.nah === 'ja' && n.ring <= -6, 'Maus nah: der Ring um ✥ wird größer', JSON.stringify({ ring: n.ring, nah: n.nah }));
-    ok(n.w === v.w && n.top === v.top, 'der Kasten von ✥ bleibt (nichts darunter verschiebt sich)', JSON.stringify({ v, n }));
-    await p.mouse.move(700, 400); await warte(300); const w = await mass();
-    ok(!w.nah && w.ring === 0, 'Maus weit weg: Ring wieder klein', String(w.ring));
-    await p.mouse.move(v.x, v.y); await p.mouse.down(); await warte(200); const f = await mass(); await p.mouse.up(); await warte(300);
-    ok(f.fasst === 'ja' && f.ring <= -6, 'gedrückt: der Ring ist groß', JSON.stringify({ ring: f.ring }));
-    ok(!(await mass()).fasst, 'losgelassen: nicht mehr gefasst');
+    /* Maß je Symbol: gezeichnete Breite (mit transform) und Kasten des Knopfs (ohne transform) */
+    const mass = () => p.evaluate(() => { const k = document.getElementById('kopf'), ics = [...k.querySelectorAll('.rail-n .ic, .rail-griff .ic, .rail-klapp .ic')].filter((e) => e.getBoundingClientRect().width > 0);
+      return { n: ics.length, faktor: ics.map((e) => e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).width) || 0), knoepfe: [...k.querySelectorAll('.rail-n, .rail-griff')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; }), kopfB: Math.round(k.getBoundingClientRect().width), nah: k.dataset.nah || '', fasst: k.dataset.fasst || '', quer: document.documentElement.scrollWidth - innerWidth }; });
+    const v = await mass(); ok(v.n >= 6 && v.faktor.every((f) => Math.abs(f - 1) < 0.02), 'Selbst-Riegel: eingeklappt, alle Symbole in Grundgröße', JSON.stringify({ n: v.n, f: v.faktor.slice(0, 3) }));
+    const kb = await p.evaluate(() => { const r = document.getElementById('kopf').getBoundingClientRect(); return { r: r.right, m: r.top + r.height / 2 }; });
+    await p.mouse.move(kb.r + 30, 300); await warte(350); const n = await mass();
+    ok(n.nah === 'ja' && n.faktor.every((f) => Math.abs(f - 1.25) < 0.03), 'Maus 30 px neben der schmalen Leiste: alle Symbole 1,25×', JSON.stringify({ nah: n.nah, f: n.faktor.map((x) => +x.toFixed(2)) }));
+    ok(JSON.stringify(n.knoepfe) === JSON.stringify(v.knoepfe) && n.kopfB === v.kopfB && n.quer <= 0, 'die Knöpfe bleiben, wo sie sind, die Leiste bleibt 62 px, nichts läuft quer', JSON.stringify({ kopf: [v.kopfB, n.kopfB], quer: n.quer }));
+    await p.mouse.move(700, 400); await warte(350); const w = await mass();
+    ok(!w.nah && w.faktor.every((f) => Math.abs(f - 1) < 0.02), 'Maus weit weg: wieder Grundgröße', JSON.stringify(w.faktor.slice(0, 3)));
+    const ziel = await p.evaluate(() => { const r = document.querySelector('#kopf .rail-n[data-zu="plan"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 3 }; });
+    await p.mouse.move(ziel.x, ziel.y); await p.mouse.down(); await warte(200); await p.mouse.move(700, 400); await warte(250); const f = await mass(); await p.mouse.up(); await warte(350);
+    ok(f.fasst === 'ja' && f.faktor.every((x) => Math.abs(x - 1.25) < 0.03), 'gedrückt (auch wenn die Maus dabei weggeht): alle Symbole 1,25×', JSON.stringify({ fasst: f.fasst, f: f.faktor.slice(0, 3) }));
+    const l = await mass(); ok(!l.fasst && l.faktor.every((x) => Math.abs(x - 1) < 0.02), 'losgelassen: nicht mehr gefasst, wieder Grundgröße', JSON.stringify(l.faktor.slice(0, 3)));
+    const t0 = await p.evaluate(() => getComputedStyle(document.querySelector('#kopf .rail-n .ic')).transitionDuration);
+    ok(t0 === '0.12s', 'die Symbole wachsen mit einem kurzen Übergang (.12s)', t0);
+    const r = await p.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+    await p.emulateMedia({ reducedMotion: 'reduce' }); const tr = await p.evaluate(() => getComputedStyle(document.querySelector('#kopf .rail-n .ic')).transitionDuration);
+    ok(!r && /^0s/.test(tr), 'weniger Bewegung gewünscht: ohne Übergang', tr);
+    /* ausgeklappt und Zeile oben: keine Vergrößerung */
+    await p.evaluate(`${DB}((z) => ({ ...z, einstellungen: { ...z.einstellungen, railZu: false } }))`); await neuLaden(p); await p.mouse.move(100, 300); await warte(350);
+    const a = await p.evaluate(() => [...document.querySelectorAll('#kopf .rail-n .ic')].map((e) => e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).width)));
+    ok(a.length && a.every((x) => Math.abs(x - 1) < 0.02), 'ausgeklappt: die Symbole bleiben in Grundgröße', JSON.stringify(a.slice(0, 3)));
     await p.context().close();
   } catch (e) { rot++; console.log('  ✗ ROT: Teil bricht ab — ' + (e?.message || e)   .split(String.fromCharCode(10))[0]); for (const c of browser.contexts()) await c.close().catch(() => {}); }
   if (NUR.includes('6')) try {

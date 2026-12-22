@@ -14,6 +14,12 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AQ · 22.12.2026 · PWA 0.39.2, Kern unverändert (eingeklappte Seitenleiste: alle Symbole 1,25×, angeglichen ans Mixarium)
+
+- **Angeglichen an euer vor83:** am breiten Schirm, Leiste eingeklappt, wachsen bei Maus-Nähe (40 px) oder Berührung alle Symbole auf 1,25× (`transform` an `.ic`,
+  `data-nah`/`data-fasst` an `#kopf`), die Spalte bleibt gleich breit. Der Ring nur um ✥ aus Runde AP ist ersetzt. Sonst wie AP.
+- Proben: `tests/smoke_neu_griff.mjs` Teil 5, `tests/gegenprobe_griff.mjs`. ⚠ Am Gerät nicht gemessen.
+
 ## Runde AP · 22.12.2026 · PWA 0.39.1, Kern unverändert (Griff der fliegenden Leiste nach Meine Familienakte)
 
 - **Klaus (22.12.2026, Handy, Foto 0.39.0):** *„Die Leiste lässt sich nicht nach oben ziehen … Vorbild Familienakte … größer wird, wenn man mit der Maus oder
@@ -22,16 +28,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   Nähe (40 px) / Berührung → 18 × 96 statt 12 × 64; Fangzone 44 px nur über Unbedienbarem; eingeklappte Seitenleiste breit: Ring um ✥. Werte und Fallen in
   CLAUDE.md, die Bauart ist der Mixarium-Sitzung per Nachricht geschickt.
 - Proben: `tests/smoke_neu_griff.mjs`, `tests/gegenprobe_griff.mjs`. ⚠ Am Gerät nicht gemessen.
-
-## Runde AO · 22.12.2026 · PWA 0.39.0, Kern unverändert (Zahlen mittig, Rezeptkopf bei schmaler Spalte, Leiste auf vier Seiten)
-
-- **Gelesen:** euer `docs/ABGLEICH_REZEPTBUCH.md` (Runde 30/29) – nichts Neues für dieses Paket.
-- **Klaus (22.12.2026, Tab S6 quer):** *„die Stückzahlen sollen in der Mitte sein“* · Foto: Leiste bis zur Mitte gezogen, der Rezeptname Wort für Wort über
-  dem Bild · *„Navi-Leiste löst sich und ich kann sie nach unten, nach rechts oder nach oben hinlegen“* (Mixarium: links/rechts/unten).
-- **Hier:** Zahl-Pille `inline-block` + `text-box:trim-both cap alphabetic` (⚠ in inline-flex greift text-box nicht), Detail-Spalte ≥ 420 px, Leiste höchstens
-  `min(50vw, 100vw − 680 px × Schriftzoom)`, `@container detail (max-width:559px)` ohne Hineinragen ins Bild; `E.railSeite` 'l'|'r'|'o'|'u' mit vier
-  Ablagezielen, Tipp auf ✥ = Auswahl, oben/unten eine Zeile mit Menüs am Knopf. Einzelheiten in CLAUDE.md.
-- **Nachtrag „Drüberstreichen öffnet“ (Handy, Tablet-Teilansicht):** Finger-Strich über den Griff öffnet (verschoben wird erst nach dem Langdruck), Wisch vom
-  Rand herein (16 px, nahe dem Griff) öffnet; der Wisch zwischen den Bildschirmen beginnt dort nicht.
-- **Mixarium:** baut dasselbe parallel (Sitzung session_01PwFFS4SvuQSFQ1zuZjrHBe); die Bauart ist ihr per Nachricht geschickt (Zielwahl, Maße, Fallen).
-- Proben: `tests/smoke_neu_leiste_vier.mjs`, `tests/gegenprobe_leiste_vier.mjs`. ⚠ Am Gerät nicht gemessen.
