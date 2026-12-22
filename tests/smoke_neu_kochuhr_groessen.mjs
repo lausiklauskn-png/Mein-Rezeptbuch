@@ -83,7 +83,7 @@ try {
       ok(r && r.rand === r.randP && Math.abs(r.ecke - r.eckeP) <= 1, `${fall}: gleicher Rahmen und gleiche Ecken wie der Personen-Knopf`, r && `${r.rand}/${r.ecke} gegen ${r.randP}/${r.eckeP}`);
       if (bw === 2000 && lauf) {
         /* Nur die Gruppe wird schmaler (wie beim Ziehen der Seitenleiste), das Fenster nicht: der ResizeObserver muss neu einpassen */
-        await p.evaluate(() => { document.querySelector('#main .rz-aktion').style.maxWidth = '340px'; }); await warte(300);
+        await p.evaluate(() => { document.querySelector('#main .rz-aktion').style.maxWidth = '230px';   /* gemessen: bei 230 px muss sie umbrechen */ }); await warte(300);
         let q = await reihe(p); ok(q && q.gleicheZeile && Math.abs(q.h - q.hP) <= 1, `${fall}: nur die Gruppe schmaler → neu eingepasst, so hoch wie die Personen`, JSON.stringify(q));
         await p.evaluate(() => { document.querySelector('#main .rz-aktion').style.maxWidth = ''; }); await warte(300);
         q = await reihe(p); ok(q && q.wirklichDaneben, `${fall}: Gruppe wieder breit → wieder neben den Personen`, JSON.stringify(q));
