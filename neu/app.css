@@ -718,20 +718,7 @@ a.knopf{text-decoration:none}
 .themen .zeile[data-a="alle-uebersetzen"] span small{display:block;margin-left:0}
 /* drei Kacheln im Foto-Weg (Kamera, Datei, Vom Teller) */
 .zwei-gross:has(> :nth-child(3)){grid-template-columns:repeat(3,1fr)}
-/* Handbuch: Themen zum Aufklappen */
-.handbuch{max-height:62vh;overflow:auto;margin:0 -4px 10px;padding:0 4px}
-.handbuch details{border-bottom:1px solid var(--line)}
-.handbuch summary{display:flex;align-items:center;gap:10px;padding:11px 2px;cursor:pointer;font-weight:600;list-style:none}
-.handbuch summary::-webkit-details-marker{display:none}
-.handbuch summary .ic{width:20px;height:20px;flex:none;color:var(--akz)}
-.handbuch details[open] summary{color:var(--akz)}
-.handbuch ul{margin:0 2px 10px 32px;padding:0 0 0 16px;font-size:14px;line-height:1.4;color:var(--ink)}
-.handbuch li{margin:0 0 4px}
-.hb-einl{border-bottom:1px solid var(--line);padding:4px 0 2px}
-.hb-einl h3{margin:6px 2px 6px;font-size:15px;color:var(--akz)}
-.hb-einl ul{margin-left:2px}
-.hb-suche{width:100%;margin:0 0 8px}
-.hb-leer{margin:12px 2px;color:var(--mut)}
+/* Handbuch: die Regeln stehen im Kern (kern/oberflaeche/handbuch.mjs, HANDBUCH_CSS) */
 /* hoher Kontrast: Wasserfarben-Felder bekommen einen deutlichen Rand, Nebentext wird nicht blasser gemischt */
 :root[data-kontrast] .kfeld{border:1.5px solid currentColor}
 :root[data-kontrast] :is(.zeile small,.karte small,.quelle,small){opacity:1}

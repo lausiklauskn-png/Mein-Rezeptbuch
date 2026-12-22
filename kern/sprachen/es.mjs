@@ -261,4 +261,11 @@ export default {
   "knapp": "justo",
   "zu wenig": "insuficiente",
   "Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.": "Crea una carpeta «Tresor» y elígela. Todas las apps eligen la misma.",
+  // oberflaeche/handbuch.mjs (Handbuch für beide Apps, 22.12.2026)
+  "Vorschau": "Vista previa",
+  "In der App zeigen": "Mostrar en la app",
+  "Zeigen": "Mostrar",
+  "Im Handbuch suchen …": "Buscar en el manual …",
+  "Im Handbuch suchen": "Buscar en el manual",
+  "Nichts gefunden.": "Nada encontrado.",
 };

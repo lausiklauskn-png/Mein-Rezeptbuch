@@ -191,25 +191,47 @@ export function zusatz(app) {
 
   /* ── Handbuch: kurze Themen zum Aufklappen (neu/handbuch.mjs). Auf den Blättern steht kein Erklärtext; nachlesen kann man hier. ── */
   const hilfeThema = (zeile, farbe) => ['hilfe', 'hilfe', farbe, L('Hilfe', 'Help'), '', zeile('handbuch', 'buch', L('Handbuch', 'Manual'))];
-  /* Klaus 22.12.2026: Stichpunkte statt Absätze, vorne „Was das Rezeptbuch kann“, oben ein Suchfeld. Lädt erst beim Öffnen (nicht auf dem Startweg). */
-  const hbFalte = (t) => String(t).toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  /* Klaus 22.12.2026: Stichpunkte statt Absätze, vorne „Was das Rezeptbuch kann“, oben ein Suchfeld, je Punkt eine Vorschau mit rot eingekreister
+     Stelle und „Zeigen“ (öffnet die Seite, roter Ring). Bauart im Kern (kern/oberflaeche/handbuch.mjs, mit dem Mixarium abgestimmt); Inhalt und Wege
+     hier. Lädt erst beim Öffnen (nicht auf dem Startweg); die Bilder (neu/handbuch-bilder/, tools/handbuch-bilder.mjs) erst, wenn eine Vorschau aufgeht. */
+  const hbKern = () => import('../kern/oberflaeche/handbuch.mjs');
   A.handbuch = async () => {
-    const h = (await import('./handbuch.mjs')).handbuch(L), punkte = (ps) => `<ul>${ps.map((x) => `<li>${esc(typeof x === 'string' ? x : x.t)}</li>`).join('')}</ul>`;
-    fenster(`<h2>${L('Handbuch', 'Manual')}</h2><input class="feld hb-suche" id="hb-suche" type="search" autocomplete="off" placeholder="${esc(L('Im Handbuch suchen …', 'Search the manual …'))}" aria-label="${esc(L('Im Handbuch suchen', 'Search the manual'))}">
-    <div class="handbuch" id="handbuch"><section class="hb-einl"><h3>${esc(h.titel)}</h3>${punkte(h.einleitung)}</section>${h.themen.map(([i, titel, abs]) => `<details><summary>${ic(i)}<span>${esc(titel)}</span></summary>${punkte(abs)}</details>`).join('')}<p class="hb-leer" id="hb-leer" hidden>${esc(L('Nichts gefunden.', 'Nothing found.'))}</p></div>
+    const [{ handbuch }, K] = await Promise.all([import('./handbuch.mjs'), hbKern()]), h = handbuch(L);
+    K.handbuchStil();
+    fenster(`<h2>${L('Handbuch', 'Manual')}</h2>${K.handbuchHtml(h, { sprache: spr(), ic, esc })}
     <div class="reihe"><button class="knopf" data-a="fenster-zu">${L('Schließen', 'Close')}</button></div>`);
-    /* Suche: zeigt nur die Punkte, in denen alle Wörter stehen (auch im Thema), und klappt ihre Themen auf; leer = alles wie vorher, eingeklappt. */
-    const feld = document.getElementById('hb-suche'); if (!feld) return;
-    feld.addEventListener('input', () => {
-      const w = hbFalte(feld.value).split(/\s+/).filter(Boolean); let n = 0;
-      for (const block of document.querySelectorAll('#handbuch details, #handbuch .hb-einl')) {
-        const kopf = hbFalte(block.querySelector('summary, h3')?.textContent || ''); let da = 0;
-        for (const li of block.querySelectorAll('li')) { const ok = w.every((x) => (kopf + ' ' + hbFalte(li.textContent)).includes(x)); li.hidden = !ok; da += ok; }
-        block.hidden = !!w.length && !da; if (block.tagName === 'DETAILS') block.open = !!w.length && !!da; n += da;
-      }
-      document.getElementById('hb-leer').hidden = !w.length || n > 0;
-    });
+    const wurzel = document.getElementById('handbuch')?.parentElement; if (!wurzel) return;
+    K.handbuchBinden(wurzel, { h, bildPfad: (b) => new URL(`./handbuch-bilder/${b}.webp`, import.meta.url).href, zeigen: (x) => hbZeigen(x, K) });
   };
+  /* Wege: wie die Seite zu einem Punkt aufgeht. ort[:teil] – start, rezept, werkzeuge, kochen, uhr, uhr-einst, neu, einkauf, plan, baum, kreativ, werkstatt:<gruppe>. */
+  const hbUid = () => (app.s.uid && app.rezept(app.s.uid) ? app.s.uid : app.Z().rezepte.find(app.istInhalt)?.uid);
+  const hbSicht = (sel) => { const e = document.querySelector(sel); return !!e && e.getClientRects().length > 0; };
+  async function hbWeg(weg) {
+    const [ort, teil] = String(weg || 'start').split(':'), rz = () => { const uid = hbUid(); if (uid) A.rezept({ dataset: { uid } }); return !!uid; };
+    if (['start', 'einkauf', 'plan', 'baum', 'kreativ', 'werkstatt'].includes(ort)) {
+      A.geh({ dataset: { zu: ort } });
+      if (ort === 'werkstatt' && teil && !app.s.werkAuf.has(teil)) A['werk-auf']({ dataset: { g: teil } });
+    } else if (ort === 'neu') A.neu();
+    else if (rz()) {
+      if (ort === 'werkzeuge' && !app.s.rleiste) A.rleiste();
+      if (ort === 'kochen') A.kochen();
+      if (ort === 'uhr' || ort === 'uhr-einst') {
+        if (!hbSicht('#uhr-gross')) await A['uhr-gross']({ dataset: {} });
+        if (ort === 'uhr-einst' && !hbSicht('#uhr-gross [data-a=uhr-modus]')) await new Promise((ok) => setTimeout(ok, 50)).then(() => A['uhr-einst']({ dataset: {} }));
+      }
+    }
+    await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 30)));
+  }
+  async function hbZeigen(x, K) {
+    if (!x?.wahl) return; fensterZu();
+    try { await hbWeg(x.weg); } catch { /* der Weg ging nicht ganz: gesucht wird trotzdem */ }
+    let el = await K.warteAuf(x.wahl, { frist: 1800 });
+    /* Kochansicht: die Stelle hängt an einem Schritt (z. B. der Schritt-Wecker) – Schritt für Schritt weiter, bis sie da ist. */
+    for (let i = 0; !el && String(x.weg).startsWith('kochen') && document.querySelector('[data-a="k-schritt"][data-d="1"]') && i < 25; i++) { A['k-schritt']({ dataset: { d: '1' } }); el = await K.warteAuf(x.wahl, { frist: 150 }); }
+    /* Handy und Teilansicht: die Navigation liegt in der fliegenden Leiste. */
+    if (!el && document.querySelector('#leiste .fl-griff')) { A['leiste-auf'](); el = await K.warteAuf(x.wahl, { frist: 1200 }); }
+    if (el) K.zeigeRing(el); else melde(L('Diese Stelle ist hier gerade nicht zu sehen.', 'This spot cannot be seen here right now.'));
+  }
 
   /* ── Einkaufsliste und Wochenplan drucken (kern/ausgabe/druck.mjs, druckListe): ein kleiner Knopf, kein neues Fenster. ── */
   const druckKnopf = (a) => `<button class="chip nur-symbol" data-a="${a}" aria-label="${esc(L('Drucken', 'Print'))}" title="${esc(L('Drucken', 'Print'))}">${ic('drucken')}</button>`;

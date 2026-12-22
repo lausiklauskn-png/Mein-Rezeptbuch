@@ -2686,7 +2686,7 @@ wenn man da draufklickt, passiert das. Und vorher eine Zusammenfassung in der Ei
   nicht (Phase = Tipp auf eine Hälfte der großen Uhr); kommt es mit der Kochuhr-PR 0.41.1, gehört eine Zeile mit ihrem Aktionsnamen dazu.
 - Sprachen: Deutsch und Englisch im Code; es, fr, it, pt, ru, zh **maschinell übersetzt** (148 neue Schlüssel, die 53 alten Handbuch-Absätze raus;
   pt formell, ru „вы“, zh „您“, wie die Tabellen es verlangen).
-- Proben: `test/neu-handbuch.test.js` (7: Einleitung 8–12, nur Stichpunkte, ≤ 140 Zeichen und ein Satz, Muster „→“, **jede genannte Aktion gibt es als
+- Proben (Stand vor Vorschau/Zeigen, die neuen Zahlen stehen darunter): `test/neu-handbuch.test.js` (7: Einleitung 8–12, nur Stichpunkte, ≤ 140 Zeichen und ein Satz, Muster „→“, **jede genannte Aktion gibt es als
   Handler im Code**, Klaus' Pflichtliste, DE/EN gleich gebaut, lädt erst beim Öffnen; auf main 0 · 7) · `tests/smoke_neu_handbuch.mjs` **17 grün · 0 ROT**
   (auf main 2 grün · 6 ROT, dann Absturz am fehlenden Suchfeld) · Gegenprobe `tests/gegenprobe_handbuch.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`)
   **18 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**, Rückgabewert direkt gelesen.
@@ -2700,3 +2700,39 @@ wenn man da draufklickt, passiert das. Und vorher eine Zusammenfassung in der Ei
   beschreibt (das ist Lesearbeit, gegen den Code auf main gemacht) · Punkte ohne eigenen Knopf (Ziehen, Zahlen, „Öffnen mit“) tragen keinen Aktionsnamen ·
   die Fassung 0.42.0 ist nicht gesetzt (sie steht auch in `neu/app.mjs`, das diese Sitzung nicht anfassen sollte; macht die Hauptsitzung beim Mergen) ·
   Briefkasten nicht ergänzt (betrifft das Mixarium nicht).
+
+### 🖼 Vorschau je Punkt mit rot eingekreister Stelle, „Zeigen“ auf der echten Seite (Klaus 22.12.2026, Kern 0.55.0)
+
+Klaus: *„Was kann man wo einstellen? Wenn es geht, die entsprechende Seite mit aufrufen. Wenn ich mit der Maus auf den Punkt gehe, sehe ich als Vorschau
+ein Bild davon, und die Stelle ist rot eingekreist … kleine Vorschaubilder, sodass ich nur mit der Maus raufgehen muss.“*
+- **50 Punkte** tragen `.zeig(weg, wahl, bild)`: daneben 🖼 und „Zeigen“. **Vorschau** (320 px breit, 480 × 300 Bild) bei Maus-Hover, bei Fokus mit der
+  Tastatur (nur `:focus-visible`: ein Fingertipp setzt auch den Fokus, der Klick danach hätte sie sofort wieder zugemacht – gemessen) und am Touch über
+  einen Tipp aufs 🖼 (noch einer schließt). Sie hängt am `body` (ein `transform` im Fenster würde `position:fixed` verschieben) und wandert beim Rollen mit.
+- **Zeigen**: Fenster zu, Weg gehen (`hbWeg` in `neu/zusatz.mjs`: start, rezept, werkzeuge, kochen, uhr, uhr-einst, neu, einkauf, plan, baum, kreativ,
+  `werkstatt:<gruppe>`), auf **genau ein sichtbares, obenauf liegendes** Element warten (`warteAuf`), roter Ring (`zeigeRing`, pulsierend, ohne Puls bei
+  weniger Bewegung, nach 4 s oder beim nächsten Tipp weg). Kochansicht: notfalls Schritt für Schritt weiter (der Schritt-Wecker hängt an einem Schritt).
+  Handy/Teilansicht: nichts gefunden → fliegende Leiste auf, noch einmal suchen. Sonst „Diese Stelle ist hier gerade nicht zu sehen.“ (z. B. ohne Rezepte).
+- **Bauart im Kern** `kern/oberflaeche/handbuch.mjs` (mit der Mixarium-Handbuch-Sitzung abgestimmt): `punkt`, `handbuchHtml(h, { sprache, ic, esc })`,
+  `handbuchBinden`, `punktVon`, `sichtbar`, `warteAuf`, `zeigeRing`, `HANDBUCH_CSS`, `handbuchStil`. ⚠ `sprache` statt `L`: der Kern übersetzt über
+  `text()` und seine Tabellen (6 Schlüssel in `kern/sprachen/*.mjs`). Die Handbuch-Regeln aus `app.css` sind in `HANDBUCH_CSS` umgezogen.
+  ⚠ `.handbuch [hidden]{display:none}` ist jetzt nötig (gegengeprüft): `li[data-hb]` hat `display:flex`, und das schlägt das `hidden` des Browsers.
+- **Bilder werden erzeugt, nicht gemalt:** `node tools/handbuch-bilder.mjs` startet die App mit den Startrezepten (1280 × 800), öffnet das echte Handbuch,
+  klickt je Punkt „Zeigen“ und nimmt die Seite mit dem Ring auf; Ausschnitt mindestens 480 × 300 um den Ring (große Ziele größer, dann verkleinert), webp
+  über Canvas, höchstens 25 KB → `neu/handbuch-bilder/<bild>.webp`. **50 Bilder, 553 KB zusammen.** Ändert sich die App: neu erzeugen.
+  `--pruefen` ist die **Wache gegen veraltete Punkte** (Seite geht auf, Selektor trifft genau ein sichtbares Element, Ring liegt darum) und läuft in
+  `smoke_neu_handbuch` Teil 7 mit.
+- **Gewicht:** Handbuch, Kern-Modul und Bilder laden erst beim Öffnen bzw. erst, wenn eine Vorschau aufgeht (gemessen: beim Öffnen kein Bild, beim Überfahren
+  genau eins). Die Bilder stehen **nicht** im Vorrat des Service Workers – er legt nur Dateien seines Vorrats ab, also auch nach dem Ansehen nicht: ohne Netz
+  bleibt die Vorschau leer, „Zeigen“ geht trotzdem.
+- Proben: `test/neu-handbuch.test.js` **9** (neu: ≥ 25 Punkte mit Stelle, Weg bekannt, Bild da und ≤ 25 KB, kein Bild ohne Punkt, nicht im SW-Vorrat) ·
+  `tests/smoke_neu_handbuch.mjs` **28 grün · 0 ROT** (Teile 5–7: Maus, Tastatur, Zeigen am Rechner, Finger und Zeigen am Handy, alle 50 Stellen) ·
+  Gegenprobe `tests/gegenprobe_handbuch.mjs` (jetzt `PARALLEL=…`) **31 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**, Rückgabewert direkt gelesen · `npm test` **621 · 0** · Kern-Sprachtabellen vollständig.
+- Lighthouse (wie oben, je 5 Läufe abwechselnd, Median): main 68 · FCP 3,37 s · LCP 9,70 s (9,60–9,85) · TBT 50 ms → 68 · 3,36 s · 9,58 s (9,57–9,64) · 50 ms.
+- ⚠ **Der Lauf davor meldete 31 gefangen · 1 durchgerutscht** („verborgenes bleibt sichtbar“): die Probe las `li.hidden` statt der Sichtbarkeit – und
+  `getClientRects` meldet auch Punkte in zugeklappten `details`; gemessen wird jetzt mit `checkVisibility()`. Der Fall selbst ist danach **trotzdem** grün
+  geblieben: `app.css` Zeile 16 (`[hidden]{display:none!important}`) deckt die Kern-Regel. Fall gestrichen, **benannte Grenze**; die Regel bleibt für das Mixarium.
+- ⚠ Eine erste volle Gegenprobe ist **verworfen**: ich habe während des Laufs den Kern umgestellt (`sprache` statt `L`), und sie kopiert den Baum je Fall.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · die Bilder zeigen die Breitansicht (1280 px); am Handy sieht die Stelle anders aus, „Zeigen“ findet sie
+  dort trotzdem · 74 Punkte ohne Stelle (Ziehen, Zahlen, Meldungen, Knöpfe, die erst in einem Zustand erscheinen wie die Ziffern der Uhr oder „Aus“) ·
+  Punkte in Fenstern hinter einem Knopf (Mehr, Kochuhr-Zahnrad) zeigen den Knopf davor bzw. öffnen das Blatt · „Zeigen“ hängt von Startrezepten bzw. einem
+  vorhandenen Rezept ab · die Wache prüft bei 1280 px, nicht am Handy.

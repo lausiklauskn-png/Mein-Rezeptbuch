@@ -261,4 +261,11 @@ export default {
   "knapp": "juste",
   "zu wenig": "insuffisant",
   "Lege einen Ordner „Tresor“ an und wähle ihn. Alle Apps wählen denselben.": "Créez un dossier « Tresor » et choisissez-le. Toutes les apps choisissent le même.",
+  // oberflaeche/handbuch.mjs (Handbuch für beide Apps, 22.12.2026)
+  "Vorschau": "Aperçu",
+  "In der App zeigen": "Montrer dans l’appli",
+  "Zeigen": "Montrer",
+  "Im Handbuch suchen …": "Chercher dans le manuel …",
+  "Im Handbuch suchen": "Chercher dans le manuel",
+  "Nichts gefunden.": "Rien trouvé.",
 };

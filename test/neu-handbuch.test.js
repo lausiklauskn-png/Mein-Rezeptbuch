@@ -77,3 +77,24 @@ test('das Handbuch lädt erst beim Öffnen (nicht auf dem Startweg)', () => {
   assert.ok(/import\(\s*['"]\.\/handbuch\.mjs['"]\s*\)/.test(zu), 'kein import() beim Öffnen');
   assert.ok(!/['"]\.\/handbuch\.mjs['"]/.test(readFileSync(join(WURZEL, 'neu/app.mjs'), 'utf8')), 'app.mjs bindet handbuch.mjs ein');
 });
+
+/* Vorschau und „Zeigen“ (Klaus 22.12.2026): „Wenn ich mit der Maus auf den Punkt gehe, sehe ich als Vorschau ein Bild davon, und die Stelle ist rot
+   eingekreist.“ Ob der Selektor auf der echten Seite genau ein Element trifft, misst tools/handbuch-bilder.mjs --pruefen (in smoke_neu_handbuch). */
+const WEGE = /^(start|rezept|werkzeuge|kochen|uhr|uhr-einst|neu|einkauf|plan|baum|kreativ|werkstatt:[a-z]+)$/;
+const MIT = punkte(DE).filter((x) => x.wahl);
+test('Vorschau und Zeigen: mindestens 25 Punkte mit Stelle, jeder mit Weg und Bild (≤ 25 KB), Kennungen eindeutig, kein Bild ohne Punkt', () => {
+  assert.ok(MIT.length >= 25, `nur ${MIT.length} Punkte mit Stelle`);
+  assert.deepEqual(MIT.filter((x) => !WEGE.test(x.weg || '')).map((x) => `${x.bild}: ${x.weg}`), [], 'unbekannter Weg');
+  assert.equal(new Set(MIT.map((x) => x.bild)).size, MIT.length, 'zwei Punkte teilen sich eine Bildkennung');
+  const ordner = join(WURZEL, 'neu/handbuch-bilder'), da = new Set(readdirSync(ordner));
+  const fehlt = MIT.filter((x) => !da.has(x.bild + '.webp')).map((x) => x.bild);
+  assert.deepEqual(fehlt, [], 'Bild-Datei fehlt (node tools/handbuch-bilder.mjs)');
+  const gross = [...da].filter((f) => readFileSync(join(ordner, f)).length > 25 * 1024);
+  assert.deepEqual(gross, [], 'Bild über 25 KB');
+  const waise = [...da].filter((f) => !MIT.some((x) => x.bild + '.webp' === f));
+  assert.deepEqual(waise, [], 'Bild ohne Punkt');
+  assert.ok([...da].every((f) => readFileSync(join(ordner, f)).subarray(8, 12).toString() === 'WEBP'), 'nicht alle Bilder sind webp');
+});
+test('die Bilder liegen nicht im Start-Vorrat des Service Workers', () => {
+  assert.ok(!/handbuch-bilder/.test(readFileSync(join(WURZEL, 'neu/sw.js'), 'utf8')));
+});

@@ -3,7 +3,7 @@
 // Aufruf: node tests/smoke_neu_handbuch.mjs   (WURZEL=<Ordner> prüft eine Kopie)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
+import http from 'node:http'; import { spawn } from 'node:child_process'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
 const WURZEL = process.env.WURZEL || process.cwd();
 const TYP = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer(async (q, a) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; try { const d = await readFile(join(WURZEL, p)); a.writeHead(200, { 'content-type': TYP[extname(p)] || 'application/octet-stream' }); a.end(d); } catch { a.writeHead(404); a.end(); } });
@@ -15,24 +15,25 @@ const browser = await chromium.launch(); const fehler = [];
 const schluss = async (f) => { if (f) { rot++; console.log('  ✗ ROT: Absturz — ' + String(f?.message || f).split('\n')[0]); } await browser.close().catch(() => {}); srv.close(); console.log(`\n${gruen} grün · ${rot} ROT`); process.exitCode = rot ? 1 : 0; };
 process.on('unhandledRejection', schluss); process.on('uncaughtException', schluss);
 
-async function seite(locale = 'de-DE') {
-  const k = await browser.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block', locale }), p = await k.newPage(), geladen = [];
+async function seite(locale = 'de-DE', { breit = 390, finger = false, mitRezepten = false } = {}) {
+  const k = await browser.newContext({ viewport: { width: breit, height: 800 }, serviceWorkers: 'block', locale, hasTouch: finger, isMobile: finger }), p = await k.newPage(), geladen = [];
   p.on('pageerror', (e) => fehler.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && fehler.push(m.text()));
   p.on('request', (r) => geladen.push(r.url()));
   await p.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
-  await p.goto(ORT); await p.waitForSelector('.gruss'); return { p, k, geladen };
+  await p.goto(mitRezepten ? ORT.replace('?leer', '') : ORT); await p.waitForSelector('.gruss'); return { p, k, geladen };
 }
 const handbuchOeffnen = async (p) => {
-  await p.keyboard.press('Escape'); if (await p.locator('#leiste .fl-griff').count()) await p.click('#leiste .fl-griff');
-  await p.click('#leiste [data-zu=werkstatt]');
+  await p.keyboard.press('Escape'); if (await p.locator('#leiste .fl-griff').isVisible()) await p.click('#leiste .fl-griff');
+  await p.click('[data-a=geh][data-zu=werkstatt]');
   const kopf = p.locator('.gruppe[data-g=hilfe] [data-a=werk-auf]'); if (await kopf.getAttribute('aria-expanded') !== 'true') await kopf.click();
   await p.locator('.gruppe[data-g=hilfe] [data-a=handbuch]').click(); await p.waitForSelector('#handbuch');
 };
 const lage = (p) => p.evaluate(() => {
-  const sicht = (e) => !!e && e.getClientRects().length > 0;
+  const sicht = (e) => !!e && e.checkVisibility({ visibilityProperty: true });   /* getClientRects meldet auch Punkte in zugeklappten details */
   const th = [...document.querySelectorAll('#handbuch details')];
   return { themen: th.length, sichtbar: th.filter(sicht).length, offen: th.filter((d) => d.open).length, offenSichtbar: th.filter((d) => d.open && sicht(d)).map((d) => d.querySelector('summary').textContent),
-    li: [...document.querySelectorAll('#handbuch li')].filter((l) => !l.hidden && sicht(l.closest('details,section'))).map((l) => l.textContent),
+    /* gemessen wird, was man SIEHT (getClientRects), nicht das Attribut hidden: eine CSS-Regel kann ein verborgenes li sichtbar lassen. */
+    li: [...document.querySelectorAll('#handbuch li')].filter((l) => sicht(l)).map((l) => l.textContent),
     leer: sicht(document.getElementById('hb-leer')), einl: sicht(document.querySelector('.hb-einl')) };
 });
 const suche = async (p, t) => { await p.fill('#hb-suche', t); await p.waitForTimeout(60); return lage(p); };
@@ -69,7 +70,7 @@ try {
   const s4 = await suche(p, 'xyzqq');
   ok(s4.sichtbar === 0 && s4.leer && !s4.einl, 'nichts passt → „Nichts gefunden.“, keine Themen', JSON.stringify(s4));
   const s5 = await suche(p, '');
-  ok(s5.sichtbar === s5.themen && s5.offen === 0 && !s5.leer && s5.einl && s5.li.length === (await p.locator('#handbuch li').count()), 'leeres Feld → alles wie vorher, eingeklappt');
+  ok(s5.sichtbar === s5.themen && s5.offen === 0 && !s5.leer && s5.einl && s5.li.length === (await p.evaluate(() => [...document.querySelectorAll('#handbuch .hb-einl li')].length)), 'leeres Feld → alles wie vorher, eingeklappt', JSON.stringify({ ...s5, li: s5.li.length }));
   const s6 = await suche(p, 'BIBLIOTHEK');
   ok(s6.offenSichtbar.some((t) => /Bibliothek/.test(t)), 'Groß- und Kleinschreibung egal', JSON.stringify(s6.offenSichtbar));
   await k.close();
@@ -82,6 +83,50 @@ try {
   const fr = await p.locator('.hb-einl h3').innerText();
   ok(fr === 'Ce que le livre de recettes sait faire', 'auf Französisch kommt die Einleitung aus der Tabelle', fr);
   await k.close();
+
+
+  console.log('5 · Vorschau mit der Maus und mit der Tastatur, Zeigen (1280 px)');
+  ({ p, k, geladen } = await seite('de-DE', { breit: 1280, mitRezepten: true })); await handbuchOeffnen(p);
+  ok(!geladen.some((u) => /handbuch-bilder/.test(u)), 'beim Öffnen des Handbuchs lädt noch kein Vorschaubild');
+  await p.locator('#handbuch summary', { hasText: 'Kochuhr' }).click();
+  const zahnrad = p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad' });
+  await zahnrad.locator('.hb-t').hover(); await p.waitForFunction(() => document.querySelector('#hb-vorschau img')?.complete && document.querySelector('#hb-vorschau img').naturalWidth > 0, null, { timeout: 4000 }).catch(() => {});
+  const v1 = await p.evaluate(() => { const v = document.getElementById('hb-vorschau'), i = v?.querySelector('img'), r = v?.getBoundingClientRect(); return v && { offen: !v.hidden && r.width > 100, src: i.getAttribute('src'), b: i.naturalWidth, h: i.naturalHeight, drin: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; });
+  ok(v1?.offen && /handbuch-bilder\/uhr-einst\.webp$/.test(v1.src) && v1.b === 480 && v1.h === 300 && v1.drin, 'Vorschau erscheint beim Überfahren: das Bild dieses Punkts (480 × 300), ganz im Fenster', JSON.stringify(v1));
+  ok(geladen.filter((u) => /handbuch-bilder/.test(u)).length === 1, 'geladen wird nur das eine Bild, das gezeigt wird', String(geladen.filter((u) => /handbuch-bilder/.test(u)).length));
+  await p.mouse.move(5, 790); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => document.getElementById('hb-vorschau').hidden), 'Maus weg → Vorschau weg');
+  await p.fill('#hb-suche', 'verkleinern'); let fokus = '';
+  for (let i = 0; i < 6 && !fokus; i++) { await p.keyboard.press('Tab'); fokus = await p.evaluate(() => document.activeElement?.closest('li[data-hb]') ? document.getElementById('hb-vorschau')?.querySelector('img')?.getAttribute('src') || 'ohne' : ''); }
+  ok(/uhr-zu\.webp$/.test(fokus) && !(await p.evaluate(() => document.getElementById('hb-vorschau').hidden)), 'Tastatur: Fokus auf dem Punkt zeigt seine Vorschau', fokus);
+  await p.fill('#hb-suche', 'Zahnrad');
+  await zahnrad.locator('.hb-zeig').click();
+  await p.waitForSelector('.hb-ring', { timeout: 6000 }).catch(() => {});
+  const z1 = await p.evaluate(() => { const r = document.querySelector('.hb-ring')?.getBoundingClientRect(), e = document.querySelector('#uhr-gross [data-a=uhr-einst]')?.getBoundingClientRect(); return { toast: document.querySelector('#toast')?.textContent, uhr: !!document.querySelector('#uhr-gross'), fenster: !!document.getElementById('handbuch'), ring: !!r, drum: !!(r && e && r.left <= e.left && r.right >= e.right && r.top <= e.top && r.bottom >= e.bottom) }; });
+  ok(!z1.fenster && z1.ring && z1.drum, 'Zeigen: das Handbuch geht zu, die große Uhr auf, ein roter Ring liegt um das Zahnrad', JSON.stringify(z1));
+  await p.waitForTimeout(4400);
+  ok(!(await p.locator('.hb-ring').count()), 'der Ring verschwindet nach etwa 4 s');
+  await k.close();
+
+  console.log('6 · Handy mit dem Finger: Tipp aufs Bild-Symbol, Zeigen öffnet die Leiste');
+  ({ p, k } = await seite('de-DE', { finger: true, mitRezepten: true })); await handbuchOeffnen(p);
+  await p.locator('#handbuch summary', { hasText: 'Kochuhr' }).tap();
+  await p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad' }).locator('.hb-bild').tap(); await p.waitForTimeout(200);
+  const v2 = await p.evaluate(() => { const v = document.getElementById('hb-vorschau'), r = v.getBoundingClientRect(); return { offen: !v.hidden, drin: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; });
+  ok(v2.offen && v2.drin, 'ein Tipp aufs 🖼 zeigt die Vorschau, ganz auf dem Schirm', JSON.stringify(v2));
+  await p.locator('#handbuch li[data-hb]', { hasText: 'Zahnrad' }).locator('.hb-bild').tap(); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => document.getElementById('hb-vorschau').hidden), 'noch ein Tipp aufs 🖼 schließt sie');
+  await p.fill('#hb-suche', 'Kreativbuch');
+  await p.locator('#handbuch li[data-hb]', { hasText: 'Rezepte anhaken' }).locator('.hb-zeig').tap();
+  await p.waitForSelector('.hb-ring', { timeout: 6000 }).catch(() => {});
+  const z2 = await p.evaluate(() => { const r = document.querySelector('.hb-ring')?.getBoundingClientRect(), e = [...document.querySelectorAll('[data-a=geh][data-zu=kreativ]')].find((x) => x.getClientRects().length)?.getBoundingClientRect(); return { ring: !!r, drum: !!(r && e && r.left <= e.left + 1 && r.right >= e.right - 1 && r.top <= e.top && r.bottom >= e.bottom), leiste: !!document.querySelector('#leiste.auf, #leiste[data-auf], #leiste .fl-menue') }; });
+  ok(z2.ring && z2.drum, 'Zeigen am Handy: der Knopf in der fliegenden Leiste bekommt den Ring (die Leiste geht dafür auf)', JSON.stringify(z2));
+  await k.close();
+
+  console.log('7 · jeder Punkt mit Stelle: Seite geht auf, der Selektor trifft genau ein sichtbares Element, der Ring liegt darum');
+  const lauf = await new Promise((fertig) => { let aus = ''; const c = spawn('node', ['tools/handbuch-bilder.mjs', '--pruefen'], { cwd: WURZEL, env: { ...process.env, WURZEL } }); c.stdout.on('data', (d) => { aus += d; }); c.stderr.on('data', (d) => { aus += d; }); c.on('close', (code) => fertig({ aus, code })); });
+  const schl = (lauf.aus.trim().split('\n').pop() || ''), m = /(\d+) gut · (\d+) ROT/.exec(schl);
+  ok(lauf.code === 0 && m && +m[1] >= 25 && m[2] === '0', 'jeder Punkt mit Stelle wird gefunden (Wache gegen veraltete Punkte)', schl + ' ' + lauf.aus.split('\n').filter((z) => /ROT:/.test(z)).slice(0, 3).join(' | '));
 
   ok(!fehler.length, 'keine Fehler auf der Seite', fehler.slice(0, 3).join(' | '));
 } catch (f) { await schluss(f); }
