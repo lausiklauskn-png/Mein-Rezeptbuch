@@ -2611,7 +2611,10 @@ nach, ein Neuladen oder das Verlassen der Kochansicht verlor ihn; `piep()` legte
   (`NUR_ANKER=1`, `NUR_FALL=…`) **18 gefangen · 0 · 0 · 0** – der erste Lauf meldete **17 · 0 · 1**: „eigener Piep statt gemeinsamer Klingel“ deckt im
   Teil-1-Lauf der Rückkehr-Riegel der Kochuhr (`visibilitychange` → `klingel(true)`) im selben Ereignis; der Fall misst jetzt die Lautstärke des zweiten Laufs
   (benannte Grenze: die zwei Riegel decken einander). `smoke_neu_kochuhr` 301 grün (eine Zusicherung benannt nachgezogen: der Knopf trägt beim Klingeln
-  `klingelt`), in `gegenprobe_kochuhr` vier Anker nachgezogen. `npm test` 612 · 0.
+  `klingelt`), in `gegenprobe_kochuhr` vier Anker nachgezogen, danach **47 gefangen · 0 · 0 · 0** – ⚠ der erste Lauf meldete **46 · 1 durchgerutscht**
+  („Windows: Fenster kommt nicht nach vorn“): meine zweite `/_vorn`-Zeile erfüllte die Quelltext-Zusicherung mit; sie ist jetzt anders geschrieben.
+  `npm test` **613 · 0**. Lighthouse (Handy-Profil, je 5 Läufe abwechselnd, Median, python http.server): main 68 · FCP 3,30 s · LCP 10,07 s · TBT 43 ms →
+  68 · 3,34 s · 10,07 s · 33 ms, gleichauf.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen, Gradle nicht nötig (Plugin unverändert) · im Browser klingelt es im Hintergrund nicht zuverlässig (wie die
   Kochuhr) · ein Schritt-Wecker je Gerät (er gehört dem Rezept und Schritt, an dem er gestartet wurde).
 
@@ -2635,9 +2638,13 @@ allein in Zeile 2 · Vollbild → richtig („03:38 Zub.“ neben „2 Pers.“,
   Symbol. Kein sichtbarer Erklärtext (Handbuch), nur `title`/`aria-label` „Tipp: groß · Doppeltipp: Zubereitung/Kochen wechseln“.
 - Probe `tests/smoke_neu_kochuhr_groessen.mjs` (Teil 1: 2000/1280/1000/510/412 px laufend und ruhend, Wechsel 2000 → 1000 → 2000, hidden/visible; Teil 2:
   Matrix 360…2000 × 600/900/1200 in Einkauf, Planer, Einstellungen, Ziehen und Klemmen, Leiste oben/unten, Hintergrund, Symbol und Ziffern; Teil 3: Doppeltipp
-  mit Maus und CDP-Touch, im Rezept und schwebend) **385 grün · 0 ROT**, auf main **331 grün · 48 ROT** (Teil 2 dort abgebrochen: nach dem Ziehen lag der
-  Knopf außerhalb des Fensters).
-- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · ein Einzeltipp aufs Symbol öffnet die große Uhr 280 ms später als bisher · die Matrix misst das Ablageziel
+  mit Maus und CDP-Touch, im Rezept und schwebend; Teil 4 Standby) **409 grün · 0 ROT**, auf main **331 grün · 48 ROT** (Teil 2 dort abgebrochen: nach
+  dem Ziehen lag der Knopf außerhalb des Fensters). Gegenprobe `tests/gegenprobe_kochuhr_groessen.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`, Fälle dürfen `weitere`
+  Anker tragen) **21 gefangen · 0 · 0 · 0**. ⚠ Die Läufe davor meldeten **10 · 4 durchgerutscht**, dann **18 · 3** – alle im Prüfwerkzeug: die Probe fragte
+  nicht, ob die Pille kompakt ist; „höher als die Nachbarn“ maß gegen Nachbarn, die per `stretch` mitwachsen (jetzt gegen die Personen ohne Pille), und
+  die Sabotage wurde von `.uhr-pille.eng` überstimmt; die Gruppe war mit 340 px noch breit genug (gemessen: erst 230 px bricht um); resize-Hörer und
+  ResizeObserver auf `#kopf` decken einander beim Klemmen (beide zusammen sabotiert, benannte Grenze).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · ein Einzeltipp aufs Symbol öffnet die große Uhr 280 ms später als bisher · unter Last (parallele Gegenprobe) kam ein Playwright-`dblclick` einmal mit über 280 ms Abstand an und zählte als zwei Einzeltipps; allein grün · die Matrix misst das Ablageziel
   ohne den Rand des Android-Fensters selbst.
 
 ## 🌙 Kochuhr im Standby (Klaus 22.12.2026: „die Uhr soll laufen, auch wenn das Tablet oder Handy in Standby geht … Irgendwie muss es da eine Einstellung geben“, PWA 0.41.1)
