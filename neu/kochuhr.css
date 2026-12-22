@@ -1,0 +1,87 @@
+/* Kochuhr (Klaus 22.12.2026) – lädt mit neu/kochuhr.mjs, erst beim ersten Tipp oder wenn beim Start schon eine Uhr läuft.
+   Das Symbol neben den Personen (.uhr-sym) steht in app.css, weil es schon vor dem Laden zu sehen ist. */
+:root{--uhr-lauf:#17703c}
+:root[data-hell="dunkel"]{--uhr-lauf:#73d79c}
+
+/* ---------- Pille neben den Personen und schwebend ---------- */
+.uhr-pille{display:inline-flex;align-items:stretch;min-height:48px;border-radius:999px;border:2px solid var(--line);background:var(--fl);color:var(--ink);overflow:hidden;flex:none;max-width:100%}
+.uhr-pille.lauft{border-color:var(--uhr-lauf)}
+.uhr-pille.klingelt{border-color:#c81e17}
+.uhr-p-sym{width:46px;flex:none;display:grid;place-items:center;background:var(--fl2);border-right:1px solid var(--line);color:var(--ink);cursor:pointer}
+.uhr-p-sym .ic{width:24px;height:24px}
+.uhr-p-zeit{display:grid;justify-items:start;align-content:center;padding:3px 14px 3px 10px;line-height:1.05;cursor:pointer;color:var(--ink);text-align:left;min-width:0}
+.uhr-p-zeit .uhr-zif{font:700 22px/1.05 ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono","Droid Sans Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.uhr-p-zeit small{font-size:11.5px;color:var(--mut);white-space:nowrap}
+.uhr-pille.lauft .uhr-p-zeit{color:var(--uhr-lauf)}
+.uhr-p-kurz{display:none}
+/* enger, wenn die Knopfgruppe sonst eine dritte Zeile bräuchte (zeilenPruefen) */
+.uhr-pille.eng{min-height:44px}.uhr-pille.eng .uhr-p-sym{width:36px}.uhr-pille.eng .uhr-p-sym .ic{width:21px;height:21px}
+.uhr-pille.eng .uhr-p-zeit{padding:2px 9px 2px 7px}.uhr-pille.eng .uhr-zif{font-size:17px}
+.uhr-pille.eng .uhr-p-lang{display:none}.uhr-pille.eng .uhr-p-kurz{display:block}
+.uhr-pille.enger .uhr-p-sym{width:32px}.uhr-pille.enger .uhr-p-zeit{padding:2px 7px 2px 6px}.uhr-pille.enger .uhr-zif{font-size:15px;letter-spacing:-.03em}
+.uhr-pille.enger .uhr-p-kurz{display:none}
+.koch .uhr-pille{min-height:40px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#f7efe6}
+.koch .uhr-pille .uhr-p-sym{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#f7efe6;width:40px}
+.koch .uhr-pille .uhr-p-zeit{color:#f7efe6;padding:2px 12px 2px 8px}.koch .uhr-pille .uhr-p-zeit small{color:#c2b3a2}
+.koch .uhr-pille.lauft{border-color:#73d79c}.koch .uhr-pille.lauft .uhr-p-zeit{color:#8fe0ad}
+.koch .uhr-pille .uhr-zif{font-size:19px}
+
+.uhr-flieg{position:fixed;z-index:44;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));display:grid;justify-items:start;gap:5px;touch-action:none;transition:opacity .2s,transform .2s;transform-origin:left top;user-select:none;-webkit-user-select:none}
+body[data-rail="u"] .uhr-flieg{bottom:calc(var(--rail-h,0px) + 74px)}
+.uhr-flieg .uhr-pille{box-shadow:0 10px 26px rgba(0,0,0,.25)}
+.uhr-flieg.zieht{transition:none;cursor:grabbing}
+.uhr-flieg.hinten{opacity:.55;transform:scale(.85)}
+.uhr-hinten{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--fl);color:var(--ink);font-size:12.5px;box-shadow:0 4px 12px rgba(0,0,0,.15);cursor:pointer}
+
+/* ---------- Große Uhr ---------- */
+.uhr-gross{position:fixed;inset:0;z-index:55;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;overflow:hidden;
+ padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+ --g-bg:var(--bg);--g-ink:var(--ink);--g-mut:color-mix(in srgb,var(--ink) 80%,var(--bg));--g-fl:var(--fl);--g-linie:color-mix(in srgb,var(--ink) 24%,transparent);--g-akz:var(--akz);--g-akz-ink:var(--akz-ink);--g-lauf:var(--uhr-lauf);
+ background:var(--g-bg);color:var(--g-ink);animation:blende .2s ease}
+.uhr-gross[data-look="klar"]{--g-bg:#fff;--g-ink:#151515;--g-mut:#4a4a4a;--g-fl:#f2f2f2;--g-linie:#b9b9b9;--g-akz:#151515;--g-akz-ink:#fff;--g-lauf:#0a6e37}
+.uhr-gross[data-look="nacht"]{--g-bg:#0c0f14;--g-ink:#ffbf5e;--g-mut:#d9a65a;--g-fl:#171c24;--g-linie:#3a4452;--g-akz:#ffbf5e;--g-akz-ink:#0c0f14;--g-lauf:#7ee0a2}
+.uhr-gross[data-look="kueche"]{--g-bg:#8f3a12;--g-ink:#fff7ee;--g-mut:#ffe3cc;--g-fl:#a8471a;--g-linie:#e08a5a;--g-akz:#fff7ee;--g-akz-ink:#6e2909;--g-lauf:#ffe08a}
+.uhr-kopf{display:flex;align-items:center;gap:8px;min-width:0}
+.uhr-kopf h2{flex:1;min-width:0;margin:0;font-size:clamp(17px,2.6vw,24px);line-height:1.15;display:grid}
+.uhr-kopf h2 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uhr-kopf h2 small{font-size:13px;font-weight:500;color:var(--g-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uhr-rund{width:48px;height:48px;flex:none;border-radius:50%;border:2px solid var(--g-linie);background:var(--g-fl);color:var(--g-ink);display:grid;place-items:center;cursor:pointer}
+.uhr-rund .ic{width:24px;height:24px}.uhr-rund .ic [opacity]{opacity:0}
+.uhr-kopf .uhr-rund:first-child .ic{width:20px;height:20px}
+.uhr-haelften{display:grid;grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr);gap:12px;min-height:0}
+@media (min-width:600px),(orientation:landscape){.uhr-haelften{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr)}}
+.uhr-h{min-height:0;min-width:0;border:3px solid var(--g-linie);background:var(--g-fl);color:var(--g-ink);border-radius:24px;padding:10px 12px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;row-gap:4px;overflow:hidden;cursor:pointer}
+.uhr-h .uhr-n{font-size:clamp(17px,2.6vw,26px);font-weight:700}
+.uhr-h .uhr-zif{font:700 min(30vw,30vh,240px)/1 ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono","Droid Sans Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}
+.uhr-h .uhr-z{font-size:14.5px;color:var(--g-mut);text-align:center}
+.uhr-h[aria-pressed="true"]{border-color:var(--g-lauf);color:var(--g-lauf)}
+.uhr-h[aria-pressed="true"] .uhr-z{color:var(--g-lauf)}
+.uhr-fuss{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+.uhr-summe{font-size:18px;font-weight:650;white-space:nowrap}
+.uhr-zif-k{font-family:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono","Droid Sans Mono",monospace;font-variant-numeric:tabular-nums}
+.uhr-knopf{min-height:48px;padding:6px 16px;border-radius:14px;border:2px solid var(--g-linie);background:var(--g-fl);color:var(--g-ink);font-weight:700;font-size:15px;cursor:pointer}
+.uhr-knopf.voll{background:var(--g-akz);color:var(--g-akz-ink);border-color:var(--g-akz)}
+.uhr-aus{min-height:88px;min-width:min(240px,90vw);border-radius:26px;border:3px solid #fff;background:#fff;color:#a3140e;font-size:38px;font-weight:800;cursor:pointer}
+/* Wecker um: alles rot und blinkend, Schrift weiß (lesbar in beiden Phasen des Blinkens) */
+.uhr-gross.klingelt{--g-bg:#b3150f;--g-ink:#fff;--g-mut:#ffe1df;--g-fl:#8f0f0a;--g-linie:#ff8a84;--g-lauf:#fff;animation:uhr-blink 1.1s steps(2,jump-none) infinite}
+@keyframes uhr-blink{50%{background:#6e0905}}
+@media (prefers-reduced-motion:reduce){.uhr-gross,.uhr-gross.klingelt{animation:none}.uhr-flieg{transition:none}}
+
+/* ---------- Blatt von unten: Einstellungen und Zeit übernehmen ---------- */
+.uhr-blatt{position:absolute;left:0;right:0;bottom:0;z-index:2;max-height:min(88%,720px);overflow:auto;overscroll-behavior:contain;background:var(--g-fl);color:var(--g-ink);border-radius:22px 22px 0 0;border:2px solid var(--g-linie);border-bottom:0;
+ padding:14px max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -10px 40px rgba(0,0,0,.3);animation:auf .18s ease-out}
+@media (min-width:700px){.uhr-blatt{left:50%;right:auto;width:min(620px,calc(100% - 32px));transform:translateX(-50%)}}
+.uhr-b-kopf{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.uhr-b-kopf h3{flex:1;min-width:0;margin:0;font-size:19px}
+.uhr-blatt section{display:grid;gap:8px;margin:12px 0 4px}
+.uhr-blatt h4{margin:4px 0 0;font-size:15px}
+.uhr-chips{display:flex;gap:8px;flex-wrap:wrap}
+.uhr-chip{min-height:44px;padding:6px 14px;border-radius:999px;border:2px solid var(--g-linie);background:var(--g-bg);color:var(--g-ink);font-size:15px;cursor:pointer;text-align:left}
+.uhr-chip[aria-pressed="true"],.uhr-chip.voll{background:var(--g-akz);color:var(--g-akz-ink);border-color:var(--g-akz);font-weight:650}
+.uhr-chip:disabled{opacity:.5;cursor:default}
+.uhr-laut{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;margin-top:6px}
+.uhr-regler{width:100%;height:44px;margin:0;accent-color:var(--g-akz);cursor:pointer}
+.uhr-hin{margin:0;font-size:14px;color:var(--g-mut);line-height:1.4}
+.uhr-felder{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
+.uhr-felder label{display:grid;gap:4px;font-weight:700;font-size:15px}
+.uhr-felder input{width:120px;min-height:48px;font-size:19px;padding:0 10px;border-radius:12px;border:2px solid var(--g-linie);background:var(--g-bg);color:var(--g-ink)}

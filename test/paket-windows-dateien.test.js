@@ -82,3 +82,12 @@ test('Tresor-Bons: Liste nach Endungen, Verschieben nur innerhalb, gleiche Endun
     assert.match(h, /m !== 'GET' && !\/\\\.json\$\/i\.test\(ziel\)/, 'schreiben und löschen weiter nur .json');
   } finally { fs.rmSync(w, { recursive: true, force: true }); }
 });
+
+test('haupt.cjs: Kochuhr – /_vorn holt das Fenster nach vorn, der Wecker zählt auch verkleinert (Klaus 22.12.2026)', () => {
+  const h = lies('haupt.cjs');
+  assert.match(h, /u\.pathname === '\/_vorn'\) \{ vorn\(\);/);
+  assert.match(h, /function vorn\(\) \{[\s\S]{0,200}restore\(\)[\s\S]{0,120}focus\(\)[\s\S]{0,40}flashFrame\(true\)/);
+  assert.match(h, /backgroundThrottling: false/);
+  assert.match(h, /vorn: 1/);
+  assert.doesNotMatch(h, /preload/); assert.doesNotMatch(h, /contextBridge|ipcMain/);
+});

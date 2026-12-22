@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.40.0';
+const FASSUNG = '0.41.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +114,20 @@ function kostenUi() {
   }));
 }
 const euro = (v) => new Intl.NumberFormat(geb(), { style: 'currency', currency: 'EUR' }).format(v);
+/* ---------- Kochuhr (Klaus 22.12.2026): Stoppuhr oder Wecker für Zubereitung und Kochen, neben den Personen. Steht die Uhr bei 0, steht
+   dort nur das Symbol; alles Weitere (Pille, große Uhr, Einstellungen, Klingel, schwebende Pille) lädt erst beim ersten Tipp oder wenn beim
+   Start schon eine Uhr läuft (neu/kochuhr.mjs, neu/kochuhr.css). Zustand in E.kochuhr; gemerkt wird der Startzeitpunkt. ---------- */
+const UHR = { m: null, laedt: null };
+const uhrAktiv = () => { const k = E.kochuhr; return !!(k && (k.lauf || k.klingelt || +k.t?.vor > 0 || +k.t?.koch > 0)); };
+const uhrLaden = () => (UHR.laedt ||= import('./kochuhr.mjs').then((m) => m.stilLaden(FASSUNG).then(() => { UHR.m = m.kochuhr({ L, esc, ic, A, E: () => E, s, sichern, melde, zeichne, kochZeichnen, rezept, zeig, fuelle, minText, dauerText, rezeptZeitSetzen }); zeichne(); return UHR.m; })).catch((f) => { UHR.laedt = null; throw f; }));
+const uhrKnopf = (wo) => { if (UHR.m) return UHR.m.knopf(wo); if (uhrAktiv()) uhrLaden().catch(() => {}); return `<button class="uhr-sym" data-a="uhr-gross" data-wo="${wo}" aria-label="${esc(L('Kochuhr öffnen', 'Open the kitchen timer'))}" title="${esc(L('Kochuhr', 'Kitchen timer'))}">${ic('kochuhr')}</button>`; };
+/** Zeit aus der Kochuhr ins Rezept: Zubereitung und Kochen getrennt (r.zeiten, Minuten), prepTime = Summe (Karte, Druck, QR). Gibt das Rückgängig zurück. */
+function rezeptZeitSetzen(uid, z) { const vorher = Z.rezepte, summe = z.zubereitung + z.kochen;
+  Z.rezepte = Z.rezepte.map((r) => { if (r.uid !== uid) return r; const { zeiten, prepTime, ...rest } = r; return { ...rest, ...(summe > 0 ? { zeiten: { zubereitung: z.zubereitung, kochen: z.kochen }, prepTime: summe } : {}), modified: new Date().toISOString() }; });
+  sichern(); zeichne(); return () => { Z.rezepte = vorher; sichern(); zeichne(); }; }
+/** Minuten → „25 Min“, „1 Std 40“, „2 Std“ (Hauptsitzung 22.12.2026: so steht die Aufteilung im Rezept). */
+const dauerText = (m) => { m = Math.max(0, Math.round(+m || 0)); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? fuelle(L('{0} Std {1}', '{0} h {1}'), h, r) : fuelle(L('{0} Std', '{0} h'), h)) : minText(m); };
+const zeitenText = (r) => (r.zeiten ? fuelle(L('{0} Zubereitung · {1} Kochen', '{0} preparation · {1} cooking'), dauerText(r.zeiten.zubereitung), dauerText(r.zeiten.kochen)) : '');
 /* ---------- Bibliothek (Klaus 08.12.2026): die Rezeptbücher als JSON im Tresor-Ordner, <Tresor>/<App>/Bibliothek/<Buch>.json, aufklappbar in
    der Navi. Fenster und Ziehen in neu/bibliothek.mjs, Dateiarbeit im Kern (oberflaeche/tresorordner.mjs). Beides lädt erst, wenn die
    Bibliothek aufgeklappt wird oder ein Buch offen ist (E.buch): der Start bleibt, wie er war. E.buch = { name, kopie, pruef } ist der
@@ -423,10 +437,10 @@ function rezeptHtml() {
   const wk = (akt, i, t, kl = '') => `<button class="chip ${kl}" data-a="${akt}" aria-label="${esc(t)}" title="${esc(t)}">${ic(i)}<span class="wk-t">${esc(t)}</span></button>`;   /* am Handy nur das Symbol (Klaus 23.11.: „kein Button-Kino“), am Monitor neben dem Bild mit Wort */
   const winkel = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   return `<div class="rezept-held" data-a="held" role="button" tabindex="0" aria-label="${r.img ? L('Bild groß ansehen', 'View picture large') : L('Bild einfügen', 'Add picture')}">${r.img ? `<img src="${esc(r.img)}" alt="${esc(r.name)}" ${ausschnitt(r)}>` : ic('karte')}${blaetterPfeile()}
-    ${vollKnopf()}<div class="verlauf"><div class="tzeile">${s.rleiste ? `<div class="rwerk" role="toolbar">${wk('einordnen', 'ordner', L('Einordnen: Kategorie und Event-Ordner', 'Organise: category and event folder'))}${wk('bild-blatt', 'bild', L('Bild', 'Picture'))}${wk('uebersetzen', 'welt', L('Übersetzen', 'Translate'))}${wk('rmenue', 'mehr', L('Mehr: Drucken, Teilen, Nährwerte …', 'More: print, share, nutrition …'))}${wk('bearbeiten', 'stift', L('Bearbeiten', 'Edit'))}${wk('loeschen', 'muell', L('Rezept löschen', 'Delete recipe'), 'rot')}</div>` : ''}<button class="wk-pf zur" data-a="zurueck" aria-label="${L('Zurück', 'Back')}">${winkel('M15 5l-7 7 7 7')}</button><h1>${esc(r.name)}</h1><button class="wk-pf" data-a="rleiste" aria-expanded="${s.rleiste}" aria-label="${L('Werkzeuge für Rezept und Bild', 'Tools for recipe and picture')}">${winkel(s.rleiste ? 'M5 9l7 7 7-7' : 'M5 15l7-7 7 7')}</button></div><div class="meta">${r.prepTime ? `<span>${ic('uhr')}${esc(minText(r.prepTime))}</span>` : ''}<span>${ic('karte')}${esc(c ? katName(c) : '')}</span>${ordnerVonRezept(r, Z.ordner) ? `<span class="im-ordner">${ic('ordner')}${esc(ordTitel(findeOrdner(Z.ordner, r.folder)))}</span>` : ''}${sterneHtml(roh)}${uebUm}</div></div></div>
+    ${vollKnopf()}<div class="verlauf"><div class="tzeile">${s.rleiste ? `<div class="rwerk" role="toolbar">${wk('einordnen', 'ordner', L('Einordnen: Kategorie und Event-Ordner', 'Organise: category and event folder'))}${wk('bild-blatt', 'bild', L('Bild', 'Picture'))}${wk('uebersetzen', 'welt', L('Übersetzen', 'Translate'))}${wk('rmenue', 'mehr', L('Mehr: Drucken, Teilen, Nährwerte …', 'More: print, share, nutrition …'))}${wk('bearbeiten', 'stift', L('Bearbeiten', 'Edit'))}${wk('loeschen', 'muell', L('Rezept löschen', 'Delete recipe'), 'rot')}</div>` : ''}<button class="wk-pf zur" data-a="zurueck" aria-label="${L('Zurück', 'Back')}">${winkel('M15 5l-7 7 7 7')}</button><h1>${esc(r.name)}</h1><button class="wk-pf" data-a="rleiste" aria-expanded="${s.rleiste}" aria-label="${L('Werkzeuge für Rezept und Bild', 'Tools for recipe and picture')}">${winkel(s.rleiste ? 'M5 9l7 7 7-7' : 'M5 15l7-7 7 7')}</button></div><div class="meta">${r.prepTime ? `<span class="rz-zeit">${ic('uhr')}${esc(r.zeiten ? zeitenText(r) : minText(r.prepTime))}</span>` : ''}<span>${ic('karte')}${esc(c ? katName(c) : '')}</span>${ordnerVonRezept(r, Z.ordner) ? `<span class="im-ordner">${ic('ordner')}${esc(ordTitel(findeOrdner(Z.ordner, r.folder)))}</span>` : ''}${sterneHtml(roh)}${uebUm}</div></div></div>
    <div class="bogen"><div class="zweispalt"><div>
     <div class="rz-aktion">${r.steps.length ? `<button class="sym akz" data-a="kochen">${ic('koch')}<small>${L('Kochen', 'Cook')}</small></button>` : ''}<button class="sym" data-a="auf-liste">${ic('einkauf')}<small>${L('Einkaufen', 'Shop')}</small></button><button class="sym" data-a="planen" aria-label="${L('In den Wochenplan', 'Into the week plan')}">${ic('plan')}<small>${L('Planen', 'Plan')}</small></button><button class="sym rechner" data-a="kosten" aria-label="Quanto costa?" title="Quanto costa?">${ic('rechner')}</button>
-    <div class="portion kompakt" role="group" aria-label="${L('Portionen', 'Servings')}"><span class="st"><button data-a="portion" data-d="-1" aria-label="${L('Weniger', 'Fewer')}">${ic('minus')}</button><span class="pz" aria-hidden="true">${ic('leute')}</span><button data-a="portion" data-d="1" aria-label="${L('Mehr', 'More')}">${ic('plus')}</button></span><small><b id="portionen">${n}</b> ${L('Pers.', 'ppl')}</small></div></div>${merkLeiste(roh)}${(() => { const t = kostenText(roh, n); return t ? `<p class="kosten-zeile" id="kosten-zeile">${esc(t)}</p>` : ''; })()}
+    <div class="portion kompakt" role="group" aria-label="${L('Portionen', 'Servings')}"><span class="st"><button data-a="portion" data-d="-1" aria-label="${L('Weniger', 'Fewer')}">${ic('minus')}</button><span class="pz" aria-hidden="true">${ic('leute')}</span><button data-a="portion" data-d="1" aria-label="${L('Mehr', 'More')}">${ic('plus')}</button></span><small><b id="portionen">${n}</b> ${L('Pers.', 'ppl')}</small></div>${uhrKnopf('rezept')}</div>${merkLeiste(roh)}${(() => { const t = kostenText(roh, n); return t ? `<p class="kosten-zeile" id="kosten-zeile">${esc(t)}</p>` : ''; })()}
     ${abschnittKopf('ings', L('Zutaten', 'Ingredients'))}${s.abschnitt?.uid === roh.uid && s.abschnitt.teil === 'ings' ? abschnittForm(roh, 'ings') : `<ul class="zut">${r.ings.map((z) => `<li><b>${esc([skaliere(z.amt, f), z.unit].filter(Boolean).join(' '))}</b><span>${esc(z.name)}${z.note ? `<small>${esc(z.note)}</small>` : ''}</span></li>`).join('')}</ul>`}${naehrHtml(r, n)}${geraeteVon(r).length ? `<h2 class="h">${L('Geräte', 'Equipment')}</h2><div class="gr-liste">${geraeteVon(r).map((g) => `<span class="gr-chip">${geraetSvg(g)}${esc(geraetName(g))}</span>`).join('')}</div>` : ''}</div>
     <div>${abschnittKopf('steps', L('Zubereitung', 'Method'))}${s.abschnitt?.uid === roh.uid && s.abschnitt.teil === 'steps' ? abschnittForm(roh, 'steps') : `<ol class="schritte">${r.steps.map((x) => `<li><span>${esc(x.txt)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span></li>`).join('')}</ol>`}
     ${r.source ? `<p class="quelle">${fuelle(L('Quelle: {0}', 'Source: {0}'), esc(r.source))}${/^https?:/.test(r.source) ? ` · <span class="weitergeben">${L('vor dem Weitergeben: eigene Worte, eigenes Bild', 'before sharing: your own words, your own picture')}</span>` : ''}</p>` : ''}${vermerkHtml(r, spr())}</div></div></div>`;
@@ -783,8 +797,8 @@ function kochHtml() {
   const wecker = min ? `<button class="k-timer" data-a="wecker" data-min="${min}">${ic('uhr')}<span id="k-zeit">${K.uhr ? zeitText(K.rest) : fuelle(L('Wecker {0} Min', 'Timer {0} min'), min)}</span></button>` : '';
   const ger = gs.length ? `<div class="k-geraete">${gs.map((g) => `<span class="gr-k">${geraetSvg(g)}${esc(geraetName(g))}</span>`).join('')}</div>` : '';
   return `<div class="koch" role="dialog" aria-modal="true" aria-label="${L('Kochansicht', 'Cooking view')}">
-   ${K.kopf ? `<div class="k-kopf"><button class="rund" data-a="zurueck" aria-label="${L('Kochansicht schließen', 'Close cooking view')}">${ic('x')}</button><span class="k-name">${esc(r.name)}</span>${K.wach ? `<span class="k-wach"><i></i>${L('bleibt an', 'stays on')}</span>` : ''}<button class="k-klapp" data-a="k-kopf" aria-label="${L('Kopf einklappen', 'Collapse header')}">${ic('hoch')}</button></div>${balken}`
-     : `<div class="k-kopf-zu">${balken}<button class="k-klapp" data-a="k-kopf" aria-label="${L('Kopf ausklappen', 'Expand header')}">${ic('x')}</button></div>`}
+   ${K.kopf ? `<div class="k-kopf"><button class="rund" data-a="zurueck" aria-label="${L('Kochansicht schließen', 'Close cooking view')}">${ic('x')}</button><span class="k-name">${esc(r.name)}</span>${uhrKnopf('koch')}${K.wach ? `<span class="k-wach"><i></i>${L('bleibt an', 'stays on')}</span>` : ''}<button class="k-klapp" data-a="k-kopf" aria-label="${L('Kopf einklappen', 'Collapse header')}">${ic('hoch')}</button></div>${balken}`
+     : `<div class="k-kopf-zu">${balken}${uhrKnopf('koch')}<button class="k-klapp" data-a="k-kopf" aria-label="${L('Kopf ausklappen', 'Expand header')}">${ic('x')}</button></div>`}
    <div class="k-rumpf"><div class="k-inhalt" id="k-inhalt">${r.img ? `<div class="k-bild"><img src="${esc(r.img)}" alt=""></div>` : ''}
      <span class="k-nr">${fuelle(L('Schritt {0} von {1}', 'Step {0} of {1}'), i + 1, r.steps.length)}</span><p class="k-text">${esc(x.txt)}</p>${x.note ? `<p class="k-notiz">${esc(x.note)}</p>` : ''}
      <div class="k-nurschmal">${zut}${wecker}${ger}</div></div>
@@ -1375,7 +1389,7 @@ async function formSpeichern(form, wahl = '') {
   }
   const alt = f.uid ? rezept(f.uid) : null, basis = alt && f.ueb ? sicht(alt, f.ueb) : alt, vor = basis ? formAus(basis) : null, zeilen = (t) => String(t ?? '').replace(/\r\n?/g, '\n');
   const textBlieb = !!vor && ['name', 'ings', 'steps'].every((k) => zeilen(vor[k]) === zeilen(f[k]));   /* nur Kategorie, Portionen, Zeit oder Foto geändert: eine Übersetzung bleibt */
-  const roh = normalisiere({ ...(alt || { id: Z.rezepte.reduce((m, r) => Math.max(m, +r.id || 0), 0) + 1, uid: neueUid(), created: new Date().toISOString() }), name: f.name, cat, ...(findeOrdner(Z.ordner, f.folder) || f.folder === '' ? { folder: f.folder || '' } : {}), servings: f.servings, prepTime: f.prepTime === '' ? undefined : +f.prepTime, img: f.img,
+  const roh = normalisiere({ ...(alt || { id: Z.rezepte.reduce((m, r) => Math.max(m, +r.id || 0), 0) + 1, uid: neueUid(), created: new Date().toISOString() }), name: f.name, cat, ...(findeOrdner(Z.ordner, f.folder) || f.folder === '' ? { folder: f.folder || '' } : {}), servings: f.servings, prepTime: f.prepTime === '' ? undefined : +f.prepTime, zeiten: alt?.zeiten && f.prepTime !== '' && +f.prepTime === alt.zeiten.zubereitung + alt.zeiten.kochen ? alt.zeiten : undefined /* Kochuhr: von Hand geänderte Zeit → die Aufteilung gilt nicht mehr */, img: f.img,
     ings: String(f.ings).split('\n').filter((t) => t.trim()).map(zutatAusZeile), steps: schritteMitNotiz(String(f.steps).split(/\n\s*\n|\n/).filter((t) => t.trim()), alt ? alt.steps : []), modified: new Date().toISOString() });
   if (!alt && !f.doppelOk && wahl !== 'eigen') {   /* R6: ein neues Rezept, das es ähnlich schon gibt – Hinweis im Formular, kein Zwischenfenster */
     if (wahl && f.doppel && rezept(f.doppel.alt)) { const ziel = rezept(f.doppel.alt), zus = wendeAn(ziel, { ...roh, translations: undefined }, wahl); delete zus.beispiel; s.form = null; rezeptSetzen(zus); if (!(f.notiz && NB.uebernommen(f.notiz, ziel.uid))) melde(fuelle(L('In „{0}“ übernommen', 'Merged into “{0}”'), ziel.name));   /* aus einer Notiz: „Notiz abhaken“ wie beim Speichern */ geh(s.formVon === 'baum' && breit() ? 'baum' : 'rezept', { uid: ziel.uid }, true); return; }
@@ -2036,6 +2050,7 @@ function zeichne(einzug = false) {
   kochZeichnen();
   document.title = s.ansicht === 'rezept' && rezept(s.uid) ? `${zeig(rezept(s.uid)).name} · ${ausgabe.titel}` : ausgabe.titel;
   vollAbgleich();
+  UHR.m?.nachZeichnen();   /* Kochuhr: die schwebende Pille folgt der Ansicht */
 }
 
 /* ---------- Handlungen ---------- */
@@ -2143,6 +2158,7 @@ const A = {
     fenster(`<h2>${L('Leiste hinlegen', 'Place the bar')}</h2><p class="mut" style="margin:4px 0 12px">${L('Oder lange auf die Leiste drücken und dorthin ziehen.', 'Or long-press the bar and drag it there.')}</p><div class="rail-wahl" role="group" aria-label="${L('Lage der Leiste', 'Position of the bar')}">${['o', 'l', 'r', 'u'].map((k) => `<button class="knopf${k === sz ? ' akz' : ''}" data-a="rail-lage" data-l="${k}" aria-pressed="${k === sz}"><span class="rail-wahl-bild ${k}" aria-hidden="true"></span>${t[k]}</button>`).join('')}</div><div class="reihe" style="margin-top:14px"><button class="knopf" data-a="fenster-zu">${L('Fertig', 'Done')}</button></div>`); },
   'rail-lage': (el) => { fensterZu(); railSeiteSetzen(el.dataset.l); },
   loeschen: () => { const r = rezept(s.uid); if (!r) return; const vorher = standVorher(); Z.rezepte = Z.rezepte.filter((x) => x.uid !== r.uid); verwaisteWeg(); sichern(); geh('start', { uid: null }, true); melde(fuelle(L('„{0}“ gelöscht', '“{0}” deleted'), r.name), L('Rückgängig', 'Undo'), () => { standZurueck(vorher); sichern(); zeichne(true); }); },
+  'uhr-gross': (e) => uhrLaden().then(() => A['uhr-gross'](e)).catch(() => melde(L('Die Kochuhr ließ sich nicht laden.', 'The kitchen timer could not be loaded.'))),   /* wird beim Laden durch die Handlung der Kochuhr ersetzt */
   kochen: () => { K.i = 0; K.kopf = true; geh('kochen', { uid: s.uid }); wachAn(); },
   'k-schritt': (e) => { const r = rezept(s.uid); K.i = Math.min(r.steps.length - 1, Math.max(0, K.i + +e.dataset.d)); weckerAus(); kochZeichnen(); $('k-inhalt')?.classList.add('k-neu'); },
   'k-kopf': () => { K.kopf = !K.kopf; kochZeichnen(); },
@@ -2517,6 +2533,7 @@ async function start() {
   const geteilteAdresse = teilAdresse ? '' : webAdresse(suche.get('url') || '') || webAdresse(suche.get('text') || '');   /* über „Teilen“ an die installierte App geschickt; ein Teil-Link ist keine Webseite */
   history.replaceState({ ansicht: 'start' }, '', location.pathname);
   zeichne(true);
+  if (uhrAktiv()) uhrLaden().catch(() => {});   /* Kochuhr läuft schon: sie zählt aus dem gemerkten Startzeitpunkt weiter und schwebt */
   if (geteilteAdresse) { s.web = { adresse: geteilteAdresse, text: '', stand: '', seitentext: '' }; neuFenster('web'); }
   if (teilAdresse) await empfangen(teilAdresse, { leer: leerFuerTeil, keineApp: suche.has('keine-app') });
   appLinksHoeren();

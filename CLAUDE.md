@@ -2533,3 +2533,62 @@ Verlauf, der Knopf nimmt ihn mit weg). Am breiten Schirm wie bisher (`body.nur`)
   von Modul 03 mit derselben Datei; gleiche Werte erwartet, nicht belegt) · die Schwelle ist an 55 Rezepten und 14 Fragen gemessen – andere Sammlungen
   können anders liegen · eine verworfene Ladung von Modul 03 (Worker) läuft im Hintergrund weiter, bis die Seite neu lädt · der Wächter kennt nur das
   Fortschritts-Ereignis von Modul 03; rechnet das Modell nach dem Laden länger als 90 s ohne Ereignis (sehr langsames Gerät), gilt es als hängend.
+
+## ⏱ Kochuhr: Stoppuhr oder Wecker für Zubereitung und Kochen (Klaus 22.12.2026, Entwurf v4 „Perfekt, genau so“, PWA 0.41.0, Kern 0.54.0)
+
+Vorbild ist Klaus' freigegebener Entwurf (Artefakt „Kochuhr Entwurf“), umgesetzt in der Bauart der App. Nur im Rezeptbuch (und damit in Muttis
+Ausgabe, die denselben Code nutzt), nicht im Mixarium. Dazu von Klaus über die Hauptsitzung: *„auf die Größe des Handys angepasst“* und
+*„nicht mehr als 2 Zeilen“* in der Knopfgruppe.
+- **Neben den Personen** (Rezept und Kochansicht): steht die Uhr bei 0, nur das Strich-Uhr-Symbol (`ic('kochuhr')`, neu im Kern). Läuft sie oder ist Zeit
+  gemessen, wird daraus **eine** Pille: links das Symbol (große Uhr auf/zu), rechts die Ziffern mit „Zubereitung“/„Kochen“ darunter (Tipp = Start/Stopp
+  der aktiven Phase). Wird die Knopfgruppe sonst dreizeilig, wird die Pille **gemessen** enger (`zeilenPruefen`): erst `eng` (kleinere Ziffern, Kürzel
+  „Zub.“), dann `enger` (nur Ziffern).
+- **Große Uhr** (`#uhr-gross`, über allem, auch über der Kochansicht): Kopf mit Uhr-Symbol, „Kochuhr · Stoppuhr/Wecker“ und Rezeptname, Verkleinern
+  (`ic('verkleinern')`, zwei Pfeile, die sich begegnen) links neben dem Zahnrad. Zwei Hälften (hoch untereinander, quer und ab 600 px nebeneinander);
+  ein Tipp startet die eine und hält die andere an. Die Ziffern werden per JS so groß wie möglich eingepasst (`passen`, auch „12:34:56“ und mit Androids
+  vergrößerter Schrift). Fuß: „Zusammen …“, ↺ (beide auf null, „Rückgängig“ in der Meldung), „Fertig · Zeit übernehmen“.
+- **Zeit übernehmen** (Blatt von unten): Minutenfelder Zubereitung/Kochen, „Übernehmen“ / „Neu messen“ / „Nicht übernehmen“, „Bisher im Rezept: …“.
+  Übernehmen schreibt **`r.zeiten = { zubereitung, kochen }`** (Minuten) und **`prepTime` = Summe**; danach steht die Uhr auf null und die große Uhr ist zu,
+  „Rückgängig“ holt Rezeptzeit **und** Uhr zurück (Hauptsitzung bestätigt). Karte, Druck, Zine und QR lesen weiter nur `prepTime` (die Summe); im Rezept
+  steht die Aufteilung als „25 Min Zubereitung · 1 Std 40 Kochen“ (`dauerText`). ⚠ **Wird die Zeit im Formular von Hand geändert, fällt `zeiten` weg**
+  (bleibt sie gleich, bleibt die Aufteilung). Der QR-Code trägt nur die Summe. Sicherung und Tresor tragen `zeiten` mit (unbekannte Felder bleiben).
+- **Zahnrad**: Stoppuhr oder Wecker · Weckzeiten (Zubereitung 5–30, Kochen 10–120 Min) · Aussehen „Anzeige (Farben der App)“, Klar, Nacht, Küche ·
+  Klingelton Alarm (sehr laut), Glocke, Gong, Kuckuck, Sanftes Piepen, in der APK dazu „Weckton des Handys“ · **Lautstärke-Regler** (Vorgabe 50 %,
+  Verstärkung (vol/100)² · 0,9 wie im Entwurf, wirkt sofort, auch während es klingelt) · „Klingel testen“ / „Stopp“ · ein ehrlicher Satz, was im
+  Hintergrund geht (Browser: nicht zuverlässig). Alles in `E.kochuhr` gemerkt.
+- **Wecker**: ist die Zeit um, geht die große Uhr auf, blinkt rot (Schrift weiß, beide Phasen ≥ 4,5:1), klingelt jede Sekunde, bis „Aus“.
+- **Unterwegs** (`#uhr-flieg`): läuft eine Uhr und steht sie nicht in der Zeile, schwebt die Pille über jeder Ansicht – unten links über Toast und
+  unterer Leiste, am breiten Schirm neben der Seitenleiste –, ziehbar (Platz in `E.kochuhr.pos` als Anteil des Fensters), „In den Hintergrund“ /
+  „Nach vorn“ (halb durchsichtig, 85 %). Bei 0 schwebt nichts.
+- **Zeit**: gemerkt wird der Startzeitpunkt (`ab`), nicht gezählte Ticks – sie läuft über Ansichtswechsel, Neuladen und eine zugeklappte App weiter. Der
+  Takt (250 ms) läuft nur, solange eine Uhr läuft, klingelt oder groß offen ist. Beim Start lädt das Modul nur, wenn schon eine Uhr läuft.
+- **Laden bei Bedarf:** `neu/kochuhr.mjs` und `neu/kochuhr.css` laden erst beim ersten Tipp aufs Symbol. Auf dem Startweg liegen nur das Symbol und
+  ein paar Zeilen (`app.mjs` +1,1 KB, `app.css` +0,2 KB, `symbole.mjs` +0,2 KB gepackt).
+- **APK** (`paket/android/KochuhrPlugin.java.vorlage`, `nachbessern.mjs` Schritt 13): `klingel` spielt in Schleife auf dem **Wecker-Kanal** (USAGE_ALARM):
+  die eigenen Töne als WAV, die die Seite mit `OfflineAudioContext` rechnet (`tonWav`), „Weckton des Handys“ aus `RingtoneManager.TYPE_ALARM`;
+  `lautstaerke` sofort; `wach` = FLAG_KEEP_SCREEN_ON, solange eine Uhr läuft; `planen`/`absagen`: geht die App in den Hintergrund, bekommt Android die
+  Endzeit (AlarmManager, genau nur mit erlaubten genauen Weckern, sonst ungefähr), dann eine Meldung mit Weckton, der wiederholt, bis sie angetippt wird
+  (FLAG_INSISTENT). Im Hintergrund klingelt nur die Meldung, vorn wieder die App. Manifest: POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, Empfänger
+  `KochuhrPlugin$Wecker` (nicht exportiert). Ab Android 13 fragt es beim ersten Planen nach der Erlaubnis für Meldungen.
+- **Windows**: beim Klingeln `app://paket/_vorn` → Fenster nach vorn, blinkt in der Taskleiste; `backgroundThrottling: false`, damit der Wecker auch
+  verkleinert zählt. Weiter keine Brücke. **Browser**: Wake Lock, im Hintergrund unzuverlässig (steht im Zahnrad).
+- Der Schritt-Wecker der Kochansicht (`k-timer`, `wecker`) ist unverändert.
+- Proben: `tests/smoke_neu_kochuhr.mjs` (6 Teile, `NUR=…`, `GROESSEN=360x740,…`; Ton, APK-Brücke gestellt; Handy hoch und quer, 300/568 px, Tablet,
+  breit; Schrift ×1,3 nachgestellt) · `tests/gegenprobe_kochuhr.mjs` (Wegwerf-Kopie je Fall, `NUR_ANKER=1`, `NUR_FALL=…`, `PARALLEL=…`) ·
+  `test/paket-android-kochuhr.test.js` (ohne Schritt 13 rot) · `test/paket-windows-dateien.test.js` (+1, `/_vorn`).
+- Gemessen 22.12.2026: `smoke_neu_kochuhr` **301 grün · 0 ROT** (auf main 2 grün · 18 ROT, jeder Teil bricht ab: es gibt keine Uhr) · Gegenprobe
+  **47 gefangen · 0 durchgerutscht · 0 aus falschem Grund · 0 tote Anker**, Rückgabewerte direkt gelesen · `npm test` 612 · 0 (zwei neu, auf main rot).
+  ⚠ Der erste volle Gegenprobe-Lauf meldete **41 gefangen · 5 durchgerutscht · 1 aus falschem Grund** – alle im Prüfwerkzeug: „bei 0 schon die Pille“
+  prüfte Teil 1 nur vor dem Laden des Moduls (jetzt Teil 2) · „quer nebeneinander“ war bei 740 px auch ohne die Regel wahr (jetzt 568×320) · die
+  Kürzel-Stufe deckte die engste Stufe zu (jetzt: bei 300 px steht das Kürzel) · „im Hintergrund klingelt nur Android“ machte die Seite vor dem
+  Klingeln wieder sichtbar · der Klingel-Kontrast lief nach der letzten (dunklen) Farbe der App · die Neuladen-Sabotage traf auch das laufende Messen.
+  Nachbarn: optik 61, navi 59, leiste_scroll 21, menue 27, erste 20 grün; `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main), `smoke_neu_bedienung`
+  134 · 3 (dieselben 3 wie auf main). Gemessen am Handy (360 px): Ziffern der großen Uhr ≥ 90 px hoch (Probe); die Knopfgruppe bleibt ohne Schrift-Zoom ab 280 px, mit ×1,3 ab 300 px zweizeilig.
+- Lighthouse (lokal, python http.server, Handy-Profil, je 5 Läufe abwechselnd, Median): main 68 · FCP 3,30 s · LCP 10,06 s (9,91–10,06) · TBT 50 ms →
+  68 · 3,30 s · 10,07 s (9,99–10,14) · 53 ms. Gleichauf innerhalb der Streuung.
+- ⚠ **Benannte Grenzen:** am Gerät, unter Windows und mit echtem Ton nicht gemessen, **Gradle nicht gelaufen** (Plugin nicht kompiliert) · die eigenen
+  Töne in der APK sind ein Takt WAV in Schleife, gerechnet in der WebView · im Browser klingelt es im Hintergrund nicht zuverlässig (steht im Zahnrad),
+  nach einem Neuladen klingelt der Browser erst nach der ersten Berührung (Autoplay-Sperre; Blinken und Vibration kommen) · Androids Zurück-Taste schließt
+  die große Uhr nicht (Esc am Rechner schon) · die Meldung im Hintergrund ist ungenau, wenn Android keine genauen Wecker erlaubt · Schriftgröße nur
+  nachgestellt · unter 300 px (mit Schrift ×1,3) bzw. 280 px kann die Knopfgruppe dreizeilig werden · eine Uhr für alle Rezepte (sie gehört dem Rezept,
+  an dem sie gestartet wurde) · „Zubereitung“ heißt in Chinesisch 做法 (wie im Rezept), das Kürzel „准备“ · Mixarium nicht nachgezogen (nicht gewünscht).
