@@ -94,7 +94,7 @@ try {
   console.log('3b · Leiste eingeklappt: die Zahlen bleiben, nichts läuft quer');
   await p.fill('#nz-text', '').catch(() => {}); await p.click('.rail-n.nz-kopf'); await warte(300); await p.fill('#nz-text', 'Noch eine'); await p.click('[data-a="nz-speichern"]'); await warte(300); await p.mouse.click(5, 400); await warte(300);
   for (const seite of ['links', 'rechts']) {
-    if (seite === 'rechts') { await p.click('[data-a="rail-seite"]'); await warte(400); }
+    if (seite === 'rechts') { await p.click('[data-a="rail-seite"]'); await warte(250); await p.click('.rail-wahl [data-l="r"]'); await warte(400); }   /* seit 22.12.2026 öffnet ein Tipp auf ✥ die Auswahl der vier Lagen */
     await p.click('[data-a="rail"]'); await warte(400);
     const e = await p.evaluate(() => { const k = document.querySelector('.kopf'), kr = k.getBoundingClientRect(); return { zu: k.classList.contains('zu'), quer: k.scrollWidth - k.clientWidth, seite: document.documentElement.scrollWidth - innerWidth,
       pillen: [...k.querySelectorAll('.rail-n .zahl')].map((z) => { const r = z.getBoundingClientRect(); return r.width > 0 && r.left >= kr.left && r.right <= kr.right + 0.5; }) }; });

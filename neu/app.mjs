@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.38.1';
+const FASSUNG = '0.39.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -211,14 +211,21 @@ const kopfInstall = () => (INST.zeigen() ? `<button class="rund" data-a="install
 const kopfFassung = () => `<button class="ver" data-a="aktualisieren" title="${L('Tippen: App aktualisieren', 'Tap: update the app')}" aria-label="${fuelle(L('Fassung {0} – tippen zum Aktualisieren', 'Version {0} – tap to update'), FASSUNG)}">${FASSUNG}</button>${UPD.text() ? `<button class="ver-fahne" data-a="update-laden" aria-label="${esc(L('Update laden und installieren', 'Download and install the update'))}">${esc(UPD.text())}</button>` : ''}`;
 /* Update-Fähnchen nur in der Android-App (Kern update-fahne, Plugin DoUpdates, Klaus 01.12.2026). */
 const UPD = updateFahne({ beiAenderung: () => kopfZeichnen(), melde: (t) => melde(t), L: L, fassung: FASSUNG });
+/* Seite der Leiste am breiten Schirm: 'l' | 'r' | 'o' | 'u' (Klaus 22.12.2026: „nach unten, nach rechts oder nach oben hinlegen“). */
+const RAIL_SEITEN = ['l', 'r', 'o', 'u'];
+const railSeite = () => (RAIL_SEITEN.includes(E.railSeite) ? E.railSeite : 'l');
+const railQuer = () => breit() && ['o', 'u'].includes(railSeite());   /* oben/unten: waagrechte Gestalt */
+/* Der Klapp-Pfeil zeigt, wohin die Leiste geht: einklappen zum Rand hin, ausklappen vom Rand weg. Oben/unten klappt sie in der Höhe nicht, nur die Namen fallen weg. */
+const railKlappZeichen = () => { const sz = railSeite(); if (sz === 'o' || sz === 'u') return ic(E.railZu ? 'rechts' : 'links'); const zumRand = sz === 'r' ? 'rechts' : 'links', weg = sz === 'r' ? 'links' : 'rechts'; return ic(E.railZu ? weg : zumRand); };
 function kopfZeichnen() {
   const k = $('kopf');
   k.classList.toggle('zu', !!E.railZu);
   if (breit()) {
     const n = (zu, i, t) => `<button class="rail-n" data-a="geh" data-zu="${zu}" ${(zu === 'start' ? ['start', 'rezept', 'kochen'].includes(s.ansicht) : zu === 'kreativ' ? ['kreativ', 'zine'].includes(s.ansicht) : s.ansicht === zu) ? 'aria-current="page"' : ''} title="${t}">${ic(i)}<span class="t">${t}</span></button>`;
-    k.innerHTML = `<div class="rail-oben"><img class="logo" src="${esc(seitenZeichen())}" alt="" width="42" height="42"><span class="name t">${esc(ausgabe.titel)}${kopfFassung()}</span>${kopfInstall()}<button class="rail-klapp" data-a="rail" aria-label="${E.railZu ? L('Leiste ausklappen', 'Expand bar') : L('Leiste einklappen', 'Collapse bar')}">${ic((E.railZu ? 'rechts' : 'links') === 'links' ? (E.railSeite === 'r' ? 'rechts' : 'links') : (E.railSeite === 'r' ? 'links' : 'rechts'))}</button><button class="rail-griff" data-a="rail-seite" aria-label="${L('Leiste verschieben: lange drücken und zur anderen Seite ziehen; ein Tipp wechselt die Seite', 'Move the bar: long-press and drag to the other side; a tap switches sides')}" title="${L('Leiste verschieben', 'Move the bar')}">${ic('pfeile')}</button></div>
+    k.innerHTML = `<div class="rail-oben"><img class="logo" src="${esc(seitenZeichen())}" alt="" width="42" height="42"><span class="name t">${esc(ausgabe.titel)}${kopfFassung()}</span>${kopfInstall()}<button class="rail-klapp" data-a="rail" aria-label="${E.railZu ? L('Leiste ausklappen', 'Expand bar') : L('Leiste einklappen', 'Collapse bar')}">${railKlappZeichen()}</button><button class="rail-griff" data-a="rail-seite" aria-haspopup="dialog" aria-label="${L('Leiste verschieben: ein Tipp wählt links, rechts, oben oder unten; lange drücken und ziehen legt sie dorthin', 'Move the bar: a tap chooses left, right, top or bottom; long-press and drag puts it there')}" title="${L('Leiste verschieben', 'Move the bar')}">${ic('pfeile')}</button></div>
      <div class="rail-mitte"><button class="knopf akz rail-neu" data-a="neu" aria-label="${L('Neues Rezept', 'New recipe')}">${ic('plus')}<span class="t">${L('Rezept', 'Recipe')}</span></button>${NB.kopfKnopf(true)}${mitZahl(n('start', 'buch', L('Rezepte', 'Recipes')), rezeptZahl())}${mitZahl(n('baum', 'ordner', L('Ordner', 'Folders')), ordnerZahl())}${n('plan', 'plan', L('Planer', 'Planner'))}${mitZahl(n('einkauf', 'einkauf', L('Einkauf', 'Shopping')), ekOffen())}${n('kreativ', 'zine', L('Kreativbuch', 'Creative book'))}${n('werkstatt', 'einst', L('Einstellungen', 'Settings'))}${druckNavi('rail')}${bibNavi('rail')}
-     <button class="rail-n" data-a="farbe" title="${L('Farbe', 'Colour')}"><span class="farbknopf"></span><span class="t">${L('Farbe', 'Colour')}</span></button></div>${E.railZu ? '' : `<div class="rail-breite" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="${RAIL_MIN}" aria-valuemax="${railMax()}" aria-valuenow="${railBreite()}" aria-label="${L('Breite der Leiste: ziehen; Doppeltipp setzt sie zurück', 'Width of the bar: drag; double-tap resets it')}" title="${L('Breite ziehen · Doppeltipp: Standard', 'Drag the width · double-tap: default')}"></div>`}`;
+     <button class="rail-n" data-a="farbe" title="${L('Farbe', 'Colour')}"><span class="farbknopf"></span><span class="t">${L('Farbe', 'Colour')}</span></button></div>${E.railZu || railQuer() ? '' : `<div class="rail-breite" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="${RAIL_MIN}" aria-valuemax="${railMax()}" aria-valuenow="${railBreite()}" aria-label="${L('Breite der Leiste: ziehen; Doppeltipp setzt sie zurück', 'Width of the bar: drag; double-tap resets it')}" title="${L('Breite ziehen · Doppeltipp: Standard', 'Drag the width · double-tap: default')}"></div>`}`;
+    railQuerLage();
     return;
   }
   /* Klaus 23.11.: am schmalen Schirm bleiben oben Suche, Farbpalette und das Plus; Schrift, Hell/Dunkel, Sichern und die Einstellungen
@@ -1814,32 +1821,72 @@ const los = () => { if (!zug) return; const weit = zug.weit; clearTimeout(zug.uh
 document.addEventListener('pointerup', los); document.addEventListener('pointercancel', los);
 document.addEventListener('contextmenu', (ev) => { if (ev.target.closest?.('.fl-griff')) ev.preventDefault(); });
 
-/* ---------- Seitenleiste am breiten Schirm verschieben (Klaus 25.11., R11): lange drücken (oder mit der Maus am Griff ziehen), zur anderen Seite
-   ziehen, loslassen: sie rastet links oder rechts ein. Oben und unten gibt es nicht: die Leiste ist eine hohe Spalte mit Namen; quer gelegt
-   bräuchte sie eine zweite Gestalt, und der Platz über dem Rezept gehört dem Inhalt. Die Seite steht in den Einstellungen (E.railSeite). ---------- */
+/* ---------- Seitenleiste am breiten Schirm verschieben (Klaus 25.11., R11; erweitert 22.12.2026): lange drücken (oder mit der Maus am Griff ✥
+   ziehen) – die Leiste löst sich, vier Ablageziele erscheinen (links, rechts, oben, unten), loslassen rastet ein. Ersetzt die Fassung vom 25.11.
+   („Oben und unten gibt es nicht: die Leiste ist eine hohe Spalte mit Namen; quer gelegt bräuchte sie eine zweite Gestalt“): Klaus will sie
+   „nach unten, nach rechts oder nach oben hinlegen“ – oben und unten ist sie jetzt eine Zeile (railQuer). Das Ziel wechselt erst, wenn der
+   Finger das Gebiet der Seite verlässt, von der sie kommt: wer vom Griff oben links zieht, landet nicht aus Versehen oben; sonst gilt der nächste Rand. Gemerkt in E.railSeite. ---------- */
 let rz = null, railGezogen = 0;
-const railZiel = (x) => { let z = $('rail-ziel'); if (!z) { z = document.createElement('div'); z.id = 'rail-ziel'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); } z.className = 'rail-ziel ' + (x > innerWidth / 2 ? 'r' : 'l') + (E.railZu ? ' zu' : ''); };
-const railZiehtAn = () => { if (!rz || rz.weit) return; rz.weit = true; document.body.classList.add('rail-zieht'); railZiel(rz.lx ?? rz.x); };
+const railZone = (x, y, jetzt) => {
+  const W = innerWidth, H = innerHeight, in_ = { l: x < W * 0.3, r: x > W * 0.7, o: y < H * 0.2, u: y > H * 0.8 };
+  if (in_[jetzt]) return jetzt;
+  const kand = Object.keys(in_).filter((k) => in_[k]); if (!kand.length) return jetzt;
+  const rand = { l: x / (W * 0.3), r: (W - x) / (W * 0.3), o: y / (H * 0.2), u: (H - y) / (H * 0.2) };
+  return kand.sort((a, b) => rand[a] - rand[b])[0];
+};
+const railZiel = (seite) => {
+  if (!document.querySelector('.rail-ort')) document.body.insertAdjacentHTML('beforeend', RAIL_SEITEN.map((k) => `<div class="rail-ort ${k}${E.railZu ? ' zu' : ''}" aria-hidden="true"></div>`).join(''));
+  let z = $('rail-ziel'); if (!z) { z = document.createElement('div'); z.id = 'rail-ziel'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); }
+  z.className = 'rail-ziel ' + seite + (E.railZu ? ' zu' : ''); document.querySelectorAll('.rail-ort').forEach((o) => o.classList.toggle('an', o.classList.contains(seite)));
+};
+const railZiehtAn = () => { if (!rz || rz.weit) return; rz.weit = true; document.body.classList.add('rail-zieht'); rz.ziel = railZone(rz.lx ?? rz.x, rz.ly ?? rz.y, railSeite()); railZiel(rz.ziel); navigator.vibrate?.(12); };
 document.addEventListener('pointerdown', (ev) => { if (!breit()) return; const k = ev.target.closest?.('#kopf'); if (!k || ev.button > 0 || ev.target.closest('.bib-inhalt, .dr-inhalt')) return;   /* in der Bibliothek zieht man Bücher, nicht die Leiste */ rz = { x: ev.clientX, y: ev.clientY, griff: !!ev.target.closest('.rail-griff'), maus: ev.pointerType === 'mouse', weit: false, uhr: setTimeout(railZiehtAn, 450) }; });
 document.addEventListener('pointermove', (ev) => {
-  if (!rz) return; rz.lx = ev.clientX;
+  if (!rz) return; rz.lx = ev.clientX; rz.ly = ev.clientY;
   if (!rz.weit) { if (Math.hypot(ev.clientX - rz.x, ev.clientY - rz.y) < 8) return; if (rz.griff && rz.maus) railZiehtAn(); else { clearTimeout(rz.uhr); rz = null; return; } }
-  railZiel(ev.clientX);
-});
-const railLos = () => { if (!rz) return; const z = rz; rz = null; clearTimeout(z.uhr); if (!z.weit) return; railGezogen = Date.now(); document.body.classList.remove('rail-zieht'); $('rail-ziel')?.remove();
-  const seite = (z.lx ?? z.x) > innerWidth / 2 ? 'r' : 'l'; if (seite !== (E.railSeite === 'r' ? 'r' : 'l')) { E.railSeite = seite; sichern(); zeichne(); } };
+  rz.ziel = railZone(ev.clientX, ev.clientY, railSeite()); railZiel(rz.ziel);   /* beharrt wird nur auf der Seite, von der sie kommt: wer oben entlang nach links zieht, landet links, nicht oben */
+  ev.preventDefault?.();
+}, { passive: false });
+/* Am Finger rollt sonst die Seite (oder die Leiste) unter dem Zug weg: nach dem Langdruck gehört die Bewegung der Leiste. */
+document.addEventListener('touchmove', (ev) => { if (rz?.weit) ev.preventDefault(); }, { passive: false });
+const railSeiteSetzen = (seite) => { if (!RAIL_SEITEN.includes(seite) || seite === railSeite()) return false; E.railSeite = seite; s.bibAuf = s.druckAuf = false; sichern(); zeichne(); return true; };
+const railLos = () => { if (!rz) return; const z = rz; rz = null; clearTimeout(z.uhr); if (!z.weit) return; railGezogen = Date.now(); document.body.classList.remove('rail-zieht'); $('rail-ziel')?.remove(); document.querySelectorAll('.rail-ort').forEach((o) => o.remove());
+  railSeiteSetzen(z.ziel || railSeite()); };
 document.addEventListener('pointerup', railLos); document.addEventListener('pointercancel', railLos);
+/* Oben/unten: Drucken und Bibliothek öffnen als Aufklapp-Menü unter (oben) bzw. über (unten) ihrem Knopf. Die Zeile scrollt waagrecht und
+   schnitte ein Menü in ihr ab – darum steht es fest im Fenster, an den Knopf gelegt. Die Höhe der Zeile geht als --rail-h an den Inhalt,
+   damit Liste und Rezept genau den Platz darunter (darüber) bekommen und nichts verdeckt wird. */
+function railQuerLage() {
+  const k = $('kopf'); if (!k) return;
+  document.documentElement.style.setProperty('--rail-h', railQuer() ? Math.ceil(k.getBoundingClientRect().height) + 'px' : '0px');
+  if (!railQuer()) return;
+  const kr = k.getBoundingClientRect(), unten = railSeite() === 'u';
+  k.querySelectorAll('.druck.auf, .bib.auf').forEach((d) => { const m = d.querySelector('.dr-inhalt, .bib-inhalt'), b = d.querySelector('.dr-kopf, .bib-kopf'); if (!m || !b) return;
+    const mi = k.querySelector('.rail-mitte'), mr = mi?.getBoundingClientRect(), b0 = b.getBoundingClientRect();   /* der Knopf zuerst ganz in die Zeile, sonst hinge das Menü an einem unsichtbaren Knopf */
+    if (mi && mr && (b0.right > mr.right || b0.left < mr.left)) mi.scrollLeft += b0.right > mr.right ? b0.right - mr.right + 8 : b0.left - mr.left - 8;
+    const br = b.getBoundingClientRect(), w = Math.min(m.offsetWidth || 260, innerWidth - 16);
+    m.style.left = Math.round(Math.min(Math.max(8, br.left), innerWidth - w - 8)) + 'px';
+    if (unten) { m.style.top = 'auto'; m.style.bottom = Math.round(innerHeight - kr.top + 4) + 'px'; m.style.maxHeight = Math.max(120, Math.round(kr.top - 12)) + 'px'; }
+    else { m.style.bottom = 'auto'; m.style.top = Math.round(kr.bottom + 4) + 'px'; m.style.maxHeight = Math.max(120, Math.round(innerHeight - kr.bottom - 12)) + 'px'; } });
+}
+addEventListener('resize', () => { if (breit()) railQuerLage(); });
+document.addEventListener('scroll', (ev) => { if (ev.target?.classList?.contains('rail-mitte') && railQuer()) railQuerLage(); }, true);
+/* Ein Tipp außerhalb schließt das Menü (in der Zeile; in der Spalte bleibt es aufgeklappt wie bisher), ebenso ein gewählter Druckweg. */
+document.addEventListener('pointerdown', (ev) => { if (!railQuer() || !(s.bibAuf || s.druckAuf)) return; if (ev.target.closest?.('.bib, .druck, #fensterort, #toast')) return; s.bibAuf = s.druckAuf = false; kopfZeichnen(); }, true);
+document.addEventListener('click', (ev) => { if (railQuer() && s.druckAuf && ev.target.closest?.('.dr-k')) setTimeout(() => { s.druckAuf = false; kopfZeichnen(); }, 0); });
 /* Breite der Seitenleiste (Paket G, Klaus 08.12.2026: „rechts und links ziehen, ziemlich weit, so weit wie man möchte“, wie in E-Mail und
    Private Brain). Griff am inneren Rand; Maus und Finger; gemerkt in E.railBreite (in den Einstellungen dieser App). Grenzen: RAIL_MIN bis die
    Hälfte des Fensters; wer unter RAIL_ZU zieht, klappt die Leiste ein. Doppeltipp oder Doppelklick: zurück auf die Vorgabe. */
 const RAIL_VORGABE = 204, RAIL_MIN = 150, RAIL_ZU = 120;
-const railMax = () => Math.max(RAIL_MIN, Math.round(innerWidth / 2));
+/* Klaus 22.12.2026: rechts muss Platz für Liste (240) und Rezept (420) bleiben, gerechnet mit der Schriftgröße der App (zoom auf main). Wie im CSS. */
+const RAIL_RAUM = 680, appZoom = () => +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1;
+const railMax = () => Math.max(RAIL_MIN, Math.round(Math.min(innerWidth / 2, innerWidth - RAIL_RAUM * appZoom())));
 const railBreite = () => Math.min(railMax(), Math.max(RAIL_MIN, Math.round(+E.railBreite || RAIL_VORGABE)));
 const railBreiteSetzen = (w) => document.documentElement.style.setProperty('--rail-b', w + 'px');
 let rb = null, rbTipp = 0;
 document.addEventListener('pointerdown', (ev) => { const g = ev.target.closest?.('.rail-breite'); if (!g || !breit() || ev.button > 0) return; ev.stopPropagation();   /* sonst startete ein ruhiges Halten am Griff den Langdruck, der die Leiste auf die andere Seite schiebt */
   try { g.setPointerCapture(ev.pointerId); } catch { /* ohne Fang geht es über das Dokument */ } rb = { x: ev.clientX, w: $('kopf').getBoundingClientRect().width, id: ev.pointerId, jetzt: null }; document.body.classList.add('rail-breit-zieht'); }, true);
-document.addEventListener('pointermove', (ev) => { if (!rb || ev.pointerId !== rb.id) return; const dx = (ev.clientX - rb.x) * (E.railSeite === 'r' ? -1 : 1);
+document.addEventListener('pointermove', (ev) => { if (!rb || ev.pointerId !== rb.id) return; const dx = (ev.clientX - rb.x) * (railSeite() === 'r' ? -1 : 1);
   if (rb.jetzt == null && Math.abs(dx) < 3) return; rb.jetzt = Math.min(railMax(), Math.max(RAIL_ZU - 30, Math.round(rb.w + dx))); railBreiteSetzen(Math.max(RAIL_MIN, rb.jetzt)); $('kopf')?.classList.toggle('fast-zu', rb.jetzt < RAIL_ZU); });
 const rbLos = (ev) => { if (!rb || ev.pointerId !== rb.id) return; const z = rb; rb = null; document.body.classList.remove('rail-breit-zieht'); $('kopf')?.classList.remove('fast-zu');
   if (z.jetzt == null) { if (Date.now() - rbTipp < 400) { rbTipp = 0; delete E.railBreite; railBreiteSetzen(railBreite()); sichern(true); kopfZeichnen(); } else rbTipp = Date.now(); return; }
@@ -1848,7 +1895,7 @@ const rbLos = (ev) => { if (!rb || ev.pointerId !== rb.id) return; const z = rb;
   sichern(true); kopfZeichnen(); };
 document.addEventListener('pointerup', rbLos, true); document.addEventListener('pointercancel', rbLos, true);
 document.addEventListener('keydown', (ev) => { if (!ev.target.closest?.('.rail-breite') || !['ArrowLeft', 'ArrowRight', 'Home'].includes(ev.key)) return; ev.preventDefault();
-  if (ev.key === 'Home') delete E.railBreite; else E.railBreite = Math.min(railMax(), Math.max(RAIL_MIN, railBreite() + ((ev.key === 'ArrowRight') === (E.railSeite !== 'r') ? 16 : -16)));
+  if (ev.key === 'Home') delete E.railBreite; else E.railBreite = Math.min(railMax(), Math.max(RAIL_MIN, railBreite() + ((ev.key === 'ArrowRight') === (railSeite() !== 'r') ? 16 : -16)));
   railBreiteSetzen(railBreite()); sichern(true); kopfZeichnen(); $('kopf')?.querySelector('.rail-breite')?.focus(); });
 document.addEventListener('contextmenu', (ev) => { if (breit() && ev.target.closest?.('#kopf')) ev.preventDefault(); });
 
@@ -1882,7 +1929,7 @@ document.addEventListener('load', (ev) => { if (ev.target?.tagName === 'IMG') au
 function zeichne(einzug = false) {
   kopfZeichnen(); leisteZeichnen();
   const m = $('main'), lesen = ['start', 'rezept', 'kochen'].includes(s.ansicht), formRechts = breit() && s.ansicht === 'form';
-  document.body.dataset.rail = E.railSeite === 'r' ? 'r' : 'l'; railBreiteSetzen(railBreite());
+  document.body.dataset.rail = railSeite(); railBreiteSetzen(railBreite());
   if (formRechts) {   /* Klaus 25.11.: am breiten Schirm steht das Formular im Rezeptbereich rechts; die Liste (oder der Baum) bleibt links stehen */
     const alt = m.querySelector('.md-liste')?.scrollTop || 0, ausBaum = s.formVon === 'baum';
     m.innerHTML = `<div class="md ${ausBaum ? 'bz-md' : ''}"><div class="md-liste">${ausBaum ? baumHtml() : startHtml()}</div><div class="md-detail"><div class="md-form">${formHtml()}</div></div></div>`;
@@ -2004,7 +2051,10 @@ const A = {
   'bv-zu': () => { zs = null; if (history.state?.voll) history.back(); else fensterZu(); },
   'bv-werk': (e) => { const w = e.dataset.w, uid = s.uid; zs = null; if (w === 'bild-dazu') { s.bildZiel = uid; $('datei-bild').click(); } const tun = () => { if (w !== 'bild-dazu' && A[w]) A[w]({ dataset: { uid } }); };
     if (history.state?.voll) { nachZurueck = tun; history.back(); } else { fensterZu(); tun(); } },
-  'rail-seite': () => { E.railSeite = E.railSeite === 'r' ? 'l' : 'r'; sichern(); zeichne(); },
+  /* Ein Tipp auf ✥: die vier Lagen als Auswahl (für den Vorleser und für alle, die nicht lange drücken wollen). */
+  'rail-seite': () => { const t = { l: L('Links', 'Left'), r: L('Rechts', 'Right'), o: L('Oben', 'Top'), u: L('Unten', 'Bottom') }, sz = railSeite();
+    fenster(`<h2>${L('Leiste hinlegen', 'Place the bar')}</h2><p class="mut" style="margin:4px 0 12px">${L('Oder lange auf die Leiste drücken und dorthin ziehen.', 'Or long-press the bar and drag it there.')}</p><div class="rail-wahl" role="group" aria-label="${L('Lage der Leiste', 'Position of the bar')}">${['o', 'l', 'r', 'u'].map((k) => `<button class="knopf${k === sz ? ' akz' : ''}" data-a="rail-lage" data-l="${k}" aria-pressed="${k === sz}"><span class="rail-wahl-bild ${k}" aria-hidden="true"></span>${t[k]}</button>`).join('')}</div><div class="reihe" style="margin-top:14px"><button class="knopf" data-a="fenster-zu">${L('Fertig', 'Done')}</button></div>`); },
+  'rail-lage': (el) => { fensterZu(); railSeiteSetzen(el.dataset.l); },
   loeschen: () => { const r = rezept(s.uid); if (!r) return; const vorher = standVorher(); Z.rezepte = Z.rezepte.filter((x) => x.uid !== r.uid); verwaisteWeg(); sichern(); geh('start', { uid: null }, true); melde(fuelle(L('„{0}“ gelöscht', '“{0}” deleted'), r.name), L('Rückgängig', 'Undo'), () => { standZurueck(vorher); sichern(); zeichne(true); }); },
   kochen: () => { K.i = 0; K.kopf = true; geh('kochen', { uid: s.uid }); wachAn(); },
   'k-schritt': (e) => { const r = rezept(s.uid); K.i = Math.min(r.steps.length - 1, Math.max(0, K.i + +e.dataset.d)); weckerAus(); kochZeichnen(); $('k-inhalt')?.classList.add('k-neu'); },
@@ -2161,8 +2211,8 @@ const A = {
   'to-keine': () => { document.querySelectorAll('.to-wahl').forEach((x) => { x.checked = false; }); TR.wahl.clear(); $('to-anzahl').textContent = toAnzahl(); },
   'to-lesen': (e) => toLesen(e.dataset.art, e.dataset.name),
   'erste-tresor': () => toWiederherstellen(),
-  'druck-auf': () => { s.druckAuf = !s.druckAuf; if (s.druckAuf && E.railZu && breit()) { E.railZu = false; sichern(true); } kopfZeichnen(); leisteZeichnen(); },
-  'bib-auf': () => { s.bibAuf = !s.bibAuf; if (s.bibAuf && E.railZu && breit()) { E.railZu = false; sichern(true); } if (s.bibAuf) BIB.ui?.neu(); kopfZeichnen(); leisteZeichnen(); },   /* aufklappen liest den Ordner neu */
+  'druck-auf': () => { s.druckAuf = !s.druckAuf; if (s.druckAuf) s.bibAuf = railQuer() ? false : s.bibAuf; if (s.druckAuf && E.railZu && breit() && !railQuer()) { E.railZu = false; sichern(true); } kopfZeichnen(); leisteZeichnen(); },
+  'bib-auf': () => { s.bibAuf = !s.bibAuf; if (s.bibAuf) s.druckAuf = railQuer() ? false : s.druckAuf; if (s.bibAuf && E.railZu && breit() && !railQuer()) { E.railZu = false; sichern(true); } if (s.bibAuf) BIB.ui?.neu(); kopfZeichnen(); leisteZeichnen(); },   /* aufklappen liest den Ordner neu */
   'to-liste': () => { fensterZu(); toListeFenster(); },
   'datei-dazu': () => { const e = dateiEingang; fensterZu(); if (e) einfuegen(e); },
   'ein-bib': () => einBib(),

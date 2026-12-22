@@ -109,7 +109,7 @@ try {
       const e = await lies(p); ok(Math.abs((e?.einstellungen?.railBreite || 0) - 404) <= 2, 'gemerkt in den Einstellungen dieser App (railBreite)', String(e?.einstellungen?.railBreite));
       const g2 = await p.evaluate(() => { const r = document.querySelector('#kopf .rail-breite').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await p.mouse.move(g2.x, g2.y); await p.mouse.down(); await p.mouse.move(g2.x + 900, g2.y, { steps: 8 }); await p.mouse.up(); await warte(300);
-      ok((await kopfB(p)) === 640, 'Grenze: höchstens die Hälfte des Fensters (640 von 1280)', String(await kopfB(p)));
+      ok((await kopfB(p)) === 600, 'Grenze: höchstens die Hälfte des Fensters und rechts Platz für Liste und Rezept (600 von 1280)', String(await kopfB(p)));   /* benannt ersetzt 22.12.2026: bis dahin 640 = die Hälfte; dann blieb dem Rezept 160 px (Klaus' Foto vom Tab S6) */
       ok((await quer(p)) <= 0, 'kein Querlaufen bei der größten Breite');
       await p.setViewportSize({ width: 1000, height: 800 }); await warte(400);
       ok((await kopfB(p)) <= 500, 'schmaleres Fenster: die Leiste bleibt bei der Hälfte', String(await kopfB(p)));
