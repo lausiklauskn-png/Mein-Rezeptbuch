@@ -1469,3 +1469,11 @@ img.vorschau{filter:blur(6px)}   /* Vorschaubild der Startrezepte, bis das schar
 body:is([data-rail="l"],[data-rail="r"]) .kopf.zu .ic{transition:transform .12s ease}
 body:is([data-rail="l"],[data-rail="r"]) .kopf.zu:is([data-nah],[data-fasst]) .ic{transform:scale(1.25)}   /* nur die Zeichnung wächst (transform): die Spalte bleibt 62 px, kein Nachbar rückt */
 @media (prefers-reduced-motion:reduce){.fl-griff,.kopf.zu .ic{transition:none}}
+.sinn-hinweis{display:flex;align-items:flex-start;gap:7px;margin:10px 2px 4px;font-size:13px;line-height:1.4;color:var(--mut)}
+.sinn-hinweis .ic{width:16px;height:16px;flex:none;margin-top:1px;color:var(--akz)}
+/* „Nur das Rezept“ am Handy (Klaus 22.12.2026: „ich sehe gar keine Veränderung“): Kopfleiste und fliegende Leiste gehen weg, das Bild beginnt oben.
+   Derselbe Knopf ⛶ im Bild, Esc oder die Zurück-Geste holen alles zurück. Am breiten Schirm bleibt es bei body.nur. */
+@media(max-width:999px){
+ body.nur-schmal .kopf,body.nur-schmal .fl{display:none!important}
+ body.nur-schmal main{padding-top:env(safe-area-inset-top,0px)}
+}

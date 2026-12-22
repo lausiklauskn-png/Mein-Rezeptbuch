@@ -16,6 +16,27 @@ export function ladeBausteine(basis, doc = document, w = window) {
   if (!ladung) ladung = BAUSTEINE.reduce((p, b) => p.then(() => skript(doc, basis + b)), Promise.resolve()).catch((f) => { ladung = null; throw f; });
   return ladung;
 }
+/* Hängendes Laden (Klaus 22.12.2026, Handy: das Sprachmodell lud, das Handy ging kurz zu, danach „ließ sich nicht laden“, und ein neuer Tipp startete
+   nichts mehr). Modul 03 setzt seine Ladung nur bei einem FEHLER zurück; hängt ein Abruf oder der Worker, bleibt sie offen, bis die Seite neu geladen
+   wird. sbkim/ ist eine Kanon-Kopie und bleibt unangetastet – darum hier: */
+/** Lädt Modul 03 frisch (neues Skript, eigener Zustand); eine hängende Ladung der alten Fassung wird nicht mehr abgewartet. */
+export function frischLaden(basis, doc = document, w = window) {
+  try { delete w.SbkimEmbedding; } catch { w.SbkimEmbedding = undefined; }
+  ladung = null;
+  return skript(doc, basis + BAUSTEINE[0] + '?neu=' + Date.now()).then(() => (w.SbkimMatch ? undefined : ladeBausteine(basis, doc, w)));
+}
+/** Wartet auf eine Ladung mit Wächter. Kommt frist ms lang kein Fortschritts-Ereignis, endet sie mit dem Fehler art 'haengt'; abbrechen(art)
+ *  beendet sie sofort (art 'unterbrochen'). zuletzt(): Zeitpunkt des letzten Fortschritts. Die Ladung selbst läuft weiter, wird aber nicht mehr abgewartet. */
+export function mitWaechter(zusage, { frist = 90000, ereignis = 'sbkim:embedding-progress', w = window } = {}) {
+  let zuletzt = Date.now(), uhr = 0, aus = null;
+  const fehler = (art) => Object.assign(new Error(art === 'haengt' ? 'Das Laden kam nicht weiter' : 'Das Laden wurde unterbrochen'), { art });
+  const stellen = () => { w.clearTimeout(uhr); uhr = w.setTimeout(() => aus?.(fehler('haengt')), frist); };
+  const hoer = () => { zuletzt = Date.now(); stellen(); };
+  const abbruch = new Promise((_, schlecht) => { aus = schlecht; });
+  w.addEventListener(ereignis, hoer); stellen();
+  const fertig = Promise.race([Promise.resolve(zusage), abbruch]).finally(() => { w.clearTimeout(uhr); w.removeEventListener(ereignis, hoer); aus = null; });
+  return { zusage: fertig, abbrechen: (art = 'unterbrochen') => aus?.(fehler(art)), zuletzt: () => zuletzt };
+}
 /** Suchtext eines Rezepts, wie in der alten App. */
 export function passage(r, katName = '') {
   return [String(r.name), ...(Array.isArray(r.flavors) ? r.flavors : []), ...(Array.isArray(r.ings) ? r.ings.map((z) => (z && (z.name || z.origName)) || '') : []), katName, ...merkmaleVon(r).flatMap((m) => [merkmalName(m, 'de'), merkmalName(m, 'en')])].filter(Boolean).join(', ');   // Merkmale nur, wo gesetzt: sonst bleibt der Text gleich und nichts wird neu eingelesen
@@ -33,10 +54,48 @@ export async function korpus(rezepte, katNameVon, { einbetten, fortschritt } = {
   for (const k of gemerkt.keys()) if (!da.has(k)) gemerkt.delete(k);
   return aus;
 }
-/** Sucht nach Bedeutung; gibt die uids in der Reihenfolge der Treffer zurück. match: window.SbkimMatch. */
-export async function sucheBedeutung(match, anfrage, corpus, k = 12) {
-  let fragen = [anfrage];
-  if (typeof match.expandQuerySimple === 'function') { try { const v = match.expandQuerySimple(anfrage, { synonyms: SYNONYME }); if (Array.isArray(v) && v.length) fragen = v; } catch { /* eine Frage */ } }
-  const treffer = typeof match.queryLocalMulti === 'function' ? await match.queryLocalMulti(fragen, k, { corpus, hybrid: true }) : await match.queryLocal(anfrage, k, { corpus, hybrid: true });
-  return treffer.map((t) => t.anchorId).filter(Boolean);
+/* Schwelle der Bedeutungssuche (Hauptsitzung 22.12.2026, Klaus: „Irgendwas mit Kaffee“ ergab 12 von 13 Treffern, „passendes Getränk zu Gulasch“
+   12 bunt gemischte). Bis hier gab sucheBedeutung immer die besten 12 zurück und warf den Wert weg. Gemessen mit dem echten Modell
+   (multilingual-e5-small, quantisiert, wie Modul 03) an den 42 Startrezepten und den 13 Startgetränken des Mixariums: die Kosinusse liegen eng
+   (Treffer 0,82–0,87, der Rest 0,77–0,82). Darum zählt beides: ein Mindestwert UND der Abstand zum besten Treffer, dazu eine kleine Höchstzahl.
+   Die Messwerte stehen in CLAUDE.md. Gerechnet wird mit der Frage selbst – die Synonym-Varianten (queryLocalMulti) hoben einzelne Treffer über die
+   Frage hinaus (gemessen: „getränk → drink“ hob Getränke über die Gulasch-Gerichte). Ein BM25-Treffer zählt nicht von allein: er traf das Füllwort
+   „mit“ (Dragon Roll bei „Irgendwas mit Kaffee“). „ohne …“ filtert Modul 04 vorher heraus (exclude). */
+export const SINN_MIN = 0.815, SINN_ABSTAND = 0.012, SINN_HOECHSTENS = 6;
+/** Wählt aus den Treffern von Modul 04 (score = Kosinus) die, die über der Schwelle liegen; die besten zuerst. */
+export function sinnAuswahl(treffer, { min = SINN_MIN, abstand = SINN_ABSTAND, hoechstens = SINN_HOECHSTENS } = {}) {
+  const t = (treffer || []).filter((x) => x && Number.isFinite(x.score)).sort((a, b) => b.score - a.score);
+  if (!t.length) return [];
+  const bester = t[0].score;
+  return t.filter((x) => x.score >= min && x.score >= bester - abstand).slice(0, hoechstens);
 }
+/** Sucht nach Bedeutung; gibt die uids der Treffer über der Schwelle zurück, die besten zuerst (leer = „auch nach Bedeutung nichts“).
+ *  match: window.SbkimMatch. o: { min, abstand, hoechstens } (eine Zahl gilt als hoechstens, wie das frühere k). */
+export async function sucheBedeutung(match, anfrage, corpus, o = {}) {
+  const wahl = typeof o === 'number' ? { hoechstens: o } : o;
+  return (await sucheBedeutungStufen(match, anfrage, corpus, { ...wahl, bis: 0 })).oben;   /* nur oben, ohne Rangfolge darunter */
+}
+/* Oben und eingeklappt (Hauptsitzung 22.12.2026, Klaus: „Beim Wert von unter 84 oder 85 können auch manche Sachen rausfallen, die in etwa in
+   Frage gekommen wären“). Die Schwelle oben entscheidet nur, was OBEN steht. Alles Weitere bis SINN_BIS steht in Rangfolge eingeklappt darunter
+   („Weniger passend · n“): nichts verschwindet still. Die Rangfolge unten ist der rohe Kosinus über ALLE Rezepte – auch unter dem Boden 0,80 von
+   Modul 04, sonst stünde bei einer fremden Frage („Steuererklärung“) unten nichts. Der Ausschluss-Filter („ohne Fleisch“) gilt oben wie unten. */
+export const SINN_BIS = 12;
+/** Wie sucheBedeutung, gibt aber { oben, weniger } zurück (uids, die besten zuerst). o: { min, abstand, hoechstens, bis, embedding }. */
+export async function sucheBedeutungStufen(match, anfrage, corpus, o = {}) {
+  const { bis = SINN_BIS, embedding = globalThis.SbkimEmbedding, ...wahl } = o;
+  const treffer = await match.queryLocal(anfrage, Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });
+  const oben = sinnAuswahl(treffer, wahl).map((t) => t.anchorId).filter(Boolean), da = new Set(oben);
+  let rang = treffer.map((t) => ({ id: t.anchorId, kos: t.score }));
+  if (bis > oben.length && embedding && typeof embedding.embedQuery === 'function' && typeof match.match === 'function') {
+    try {
+      const qv = await embedding.embedQuery(anfrage);
+      const ex = typeof match.parseExclusions === 'function' ? match.parseExclusions(anfrage) : null;
+      const c = ex && typeof match.applyExclusions === 'function' ? match.applyExclusions(corpus, ex, (it) => it.text || it.label) : corpus;
+      rang = c.map((it) => ({ id: it.anchorId, kos: match.match(qv, it.passageVec) }));
+    } catch (e) { console.warn('Rangfolge der Bedeutungssuche:', e?.message || e); }   /* dann bleibt die Rangfolge aus queryLocal (nur ab 0,80) */
+  }
+  const weniger = rang.filter((t) => t.id && !da.has(t.id) && Number.isFinite(t.kos)).sort((a, b) => b.kos - a.kos).slice(0, Math.max(0, bis - oben.length)).map((t) => t.id);
+  return { oben, weniger };
+}
+/** Fragt die Frage nach „passt zu …“? Dann sagt die App unter den Treffern, dass „KI prüft“ so etwas beurteilen kann. */
+export const istPasstFrage = (f) => /\b(passt|passen|passend\w*|dazu|harmonier\w*)\b|\bzu\s+(dem|der|den|einem|einer)?\s*\S{3,}/i.test(String(f || ''));

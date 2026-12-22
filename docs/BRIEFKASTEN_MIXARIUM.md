@@ -14,17 +14,24 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AR · 22.12.2026 · Kern 0.52.0 → 0.53.0, PWA 0.40.0 (Bedeutungssuche mit Schwelle, Sinn-Suche nach Unterbrechung, Vollbild am Handy)
+
+- **Klaus (22.12.2026):** Mixarium „Irgendwas mit Kaffee“ 12 von 13 Treffern · Rezeptbuch „passendes Getränk zu Gulasch“ 12 bunt gemischt · Sinn-Suche
+  nach kurzem Handy-Zu tot bis zum Neustart · ⛶ am Handy ohne sichtbare Wirkung.
+- **Kern (zum Nachziehen):** `kern/suche/bedeutung.mjs` – `sucheBedeutung` mit `queryLocal` (Frage selbst, `exclude`), `sinnAuswahl` (`SINN_MIN` 0,815,
+  `SINN_ABSTAND` 0,012, `SINN_HOECHSTENS` 6), `istPasstFrage`, `frischLaden`, `mitWaechter`. Gemessen mit dem echten e5-small auch an euren 13
+  Startgetränken (Tabelle in CLAUDE.md): Kaffee 12 → 2 (Ingwer-Trunk, Melya), Gulasch 9 → 3.
+- **Nachtrag (Klaus über die Hauptsitzung): nichts verschwindet still.** Die Schwelle entscheidet nur, was oben steht. `sucheBedeutungStufen` → `{ oben,
+  weniger }`: die übrigen bis `SINN_BIS` 12 in Rangfolge des rohen Kosinus (auch unter 0,80, Ausschluss-Filter mit), in der App eingeklappt unter
+  „Weniger passend · n“ (`<details class="mehr" id="sinn-weniger">`), Statuszeile „… · 2 nach Bedeutung · 10 weniger passend“. `sucheBedeutung` gibt
+  weiter nur `oben`. Bei euch (gemessen): „Steuererklärung“ oben 0, unten 12; „passendes Getränk zu Gulasch“ oben 3, unten 9. Schnipsel-Mittel
+  gegengemessen: nicht klar besser, gelassen (Tabelle in CLAUDE.md).
+- **App (für euch zu bauen):** Wächter und Rückkehr-Abbruch mit „Erneut versuchen“; ⛶ am Handy nimmt Kopf und fliegende Leiste weg (`body.nur-schmal`,
+  Verlaufsschritt, Esc). Bauart der Mixarium-Sitzung per Nachricht geschickt.
+- Proben: `test/kern-bedeutung-schwelle.test.js`, `tests/smoke_neu_sinn_vollbild.mjs`, `tests/gegenprobe_sinn_vollbild.mjs`. ⚠ Am Gerät nicht gemessen.
+
 ## Runde AQ · 22.12.2026 · PWA 0.39.2, Kern unverändert (eingeklappte Seitenleiste: alle Symbole 1,25×, angeglichen ans Mixarium)
 
 - **Angeglichen an euer vor83:** am breiten Schirm, Leiste eingeklappt, wachsen bei Maus-Nähe (40 px) oder Berührung alle Symbole auf 1,25× (`transform` an `.ic`,
   `data-nah`/`data-fasst` an `#kopf`), die Spalte bleibt gleich breit. Der Ring nur um ✥ aus Runde AP ist ersetzt. Sonst wie AP.
 - Proben: `tests/smoke_neu_griff.mjs` Teil 5, `tests/gegenprobe_griff.mjs`. ⚠ Am Gerät nicht gemessen.
-
-## Runde AP · 22.12.2026 · PWA 0.39.1, Kern unverändert (Griff der fliegenden Leiste nach Meine Familienakte)
-
-- **Klaus (22.12.2026, Handy, Foto 0.39.0):** *„Die Leiste lässt sich nicht nach oben ziehen … Vorbild Familienakte … größer wird, wenn man mit der Maus oder
-  mit dem Finger drauf geht.“* „Drüberstreichen“ meinte dieses Vorbild – der Nachtrag „Strich über den Griff öffnet“ aus Runde AO ist ersetzt.
-- **Hier:** Ziehen ab 6 px verschiebt den Griff sofort am Rand, gemerkt, Andocken < 24 px am Werksplatz; Tipp öffnet; Langdruck legt an eine andere Seite;
-  Nähe (40 px) / Berührung → 18 × 96 statt 12 × 64; Fangzone 44 px nur über Unbedienbarem; eingeklappte Seitenleiste breit: Ring um ✥. Werte und Fallen in
-  CLAUDE.md, die Bauart ist der Mixarium-Sitzung per Nachricht geschickt.
-- Proben: `tests/smoke_neu_griff.mjs`, `tests/gegenprobe_griff.mjs`. ⚠ Am Gerät nicht gemessen.
