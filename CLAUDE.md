@@ -2741,3 +2741,25 @@ ein Bild davon, und die Stelle ist rot eingekreist … kleine Vorschaubilder, so
   dort trotzdem · 74 Punkte ohne Stelle (Ziehen, Zahlen, Meldungen, Knöpfe, die erst in einem Zustand erscheinen wie die Ziffern der Uhr oder „Aus“) ·
   Punkte in Fenstern hinter einem Knopf (Mehr, Kochuhr-Zahnrad) zeigen den Knopf davor bzw. öffnen das Blatt · „Zeigen“ hängt von Startrezepten bzw. einem
   vorhandenen Rezept ab · die Wache prüft bei 1280 px, nicht am Handy.
+
+## 🎙 Mikrofon bleibt nach „Stopp“ nicht an (Fund der Workflow-Hauptsitzung 22.12.2026, PWA 0.42.1, Kern 0.55.1)
+
+Diktat „Auf dem Gerät“ (Whisper): wer „Stopp“ tippte, bevor `getUserMedia` fertig war (Erlaubnis-Abfrage von Android, Sprachwechsel), bekam das Mikrofon
+danach trotzdem geöffnet, und es schloss nie; die Aufnahme-Zusage hing. **Ursache** in `aufnehmen` (`kern/oberflaeche/spracherkennung.mjs`): `ende()` prüfte
+`onaudioprocess === null` – vor dem Start ist das immer null, also tat ein früher Stopp nichts. Vorbild der Behebung: Workflow-PDF-Pro `a026375`.
+- Ein früher Stopp beendet sofort (`Promise.race` mit einem Abbruch) mit `{ abgebrochen: true, audio: leer }`; ein danach aufgehendes Mikrofon wird beim
+  Eintreffen geschlossen (`getTracks().forEach(t => t.stop())`). Eigener Merker `beendet` statt `onaudioprocess`. **Nur eine Aufnahme zugleich:** ein neues
+  `aufnehmen` stoppt das alte. Neu `beiOffen()`.
+- `geraetErkennung`: Phase `'startet'` bis zum Mikrofon (App: „Mikrofon startet …“), dann `'hoert'`; nach einem frühen Stopp nur `onend`, kein Fehler, nichts
+  an Whisper; ein zweiter `start()` stoppt die eigene alte Aufnahme. Testfeld: „Mikrofon startet …“ mit bedienbarem „Fertig“, ein abgebrochenes Ergebnis geht
+  nicht an die Stufen. Google und die Spracheingabe des Geräts öffnen kein `getUserMedia` (geprüft: einzige Stelle ist `aufnehmen`).
+- Proben: `tests/smoke_mikrofon_stopp.mjs` (gestelltes `getUserMedia`, 1,5 s; aufnehmen, geraetErkennung, diktat) **33 grün · 0 ROT**, auf main
+  **14 grün · 19 ROT** · Gegenprobe `tests/gegenprobe_mikrofon_stopp.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`) **9 gefangen · 0 · 0 · 0** – ⚠ der erste Lauf meldete
+  6 · 0 · 1: der Wächter „beiOffen kommt erst mit dem Mikrofon“ las den letzten statt den ersten Aufruf (Prüfwerkzeug). `npm test` 622 · 0; Nachbarn grün:
+  `smoke_neu_sprache_geraet` 28, `smoke_neu_spracherkennung` 15; `smoke_neu_modellablage` übersprungen (`TRANSFORMERS_NPM`, `WHISPER_KLEIN` fehlen).
+- **Nachtrag (Fund von Private Brain über die Hauptsitzungen):** scheitert der Aufbau NACH dem Öffnen (AudioContext, Quelle, ScriptProcessor oder
+  Verbinden wirft), schliesst `aufnehmen` das Mikrofon und meldet den Fehler; `geraetErkennung` meldet ihn und endet. Probe Teil 6 (11 grün, auf main
+  4 ROT). Die zwei übrigen Funde (Stopp während `mikrofone()`, Stopp bei fest gewähltem Mikrofon per `deviceId`) gibt es hier nicht: diese App hat
+  keine Mikrofonwahl (gesucht: `mikrofone`, `deviceId`, `enumerateDevices` – null Treffer in `kern/`, `neu/`, `paket/`).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das Testfeld (UI) ist nicht geprobt (braucht eine geladene Whisper-Stufe) · die zwei Riegel gegen einen
+  zweiten Strom (in `aufnehmen` und in `start()`) decken einander und haben einen gemeinsamen Gegenprobe-Fall · Mixarium nicht nachgezogen (Briefkasten Runde AU).

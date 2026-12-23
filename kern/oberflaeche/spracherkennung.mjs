@@ -315,20 +315,38 @@ export function freigebenImHintergrund(doc = globalThis.document) {
 }
 
 /* ---------- Browser: Aufnahme ---------- */
+/* Das Mikrofon gehört immer nur EINER Aufnahme. Ein zweiter Start schliesst die erste (auch wenn ihr getUserMedia noch wartet). */
+let offeneAufnahme = null;
 /** Nimmt vom Mikrofon auf, bis stopp() kommt, nach Sprechen `stilleEnde` Sekunden Ruhe ist, oder `maxSek` erreicht sind.
- *  Zurück: { fertig: Zusage auf { audio (16 kHz), rate: 16000, sek }, stopp() }. beiPegel(0…1) meldet die Lautstärke. */
-export function aufnehmen({ maxSek = 30, stilleEnde = 1.4, beiPegel = () => {}, medien = globalThis.navigator && globalThis.navigator.mediaDevices, AC = globalThis.AudioContext || globalThis.webkitAudioContext } = {}) {
-  let stoppen = () => {}, gestoppt = false;
+ *  Zurück: { fertig: Zusage auf { audio (16 kHz), rate: 16000, sek, abgebrochen }, stopp() }. beiPegel(0…1) meldet die Lautstärke,
+ *  beiOffen() meldet, dass das Mikrofon wirklich hört (vorher: „Mikrofon startet …“).
+ *  ⚠ Kommt stopp(), bevor getUserMedia fertig ist (Erlaubnis-Abfrage von Android, Sprachwechsel), endet die Aufnahme SOFORT mit
+ *  `abgebrochen: true` und leerem Ton; ein danach noch aufgehendes Mikrofon wird beim Eintreffen gleich geschlossen (Kern 0.55.1). */
+export function aufnehmen({ maxSek = 30, stilleEnde = 1.4, beiPegel = () => {}, beiOffen = () => {}, medien = globalThis.navigator && globalThis.navigator.mediaDevices, AC = globalThis.AudioContext || globalThis.webkitAudioContext } = {}) {
+  let stoppen = () => {}, gestoppt = false, frueh = null;
+  const leer = () => ({ audio: new Float32Array(0), rate: 16000, sek: 0, abgebrochen: true });
+  const zu = (strom) => { try { strom.getTracks().forEach((t) => t.stop()); } catch { /* schon zu */ } };
+  const ich = { stopp: () => {} };
   const fertig = (async () => {
     if (!medien || typeof medien.getUserMedia !== 'function' || !AC) throw Object.assign(new Error('Kein Mikrofon-Zugang'), { name: 'NotFoundError' });
-    const strom = await medien.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    const ctx = new AC(), quelle = ctx.createMediaStreamSource(strom), knoten = ctx.createScriptProcessor(4096, 1, 1), stuecke = [];
-    let gehoert = false, ruhig = 0, laenge = 0;
+    const warten = medien.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    /* Ein früher Stopp beendet sofort; das Mikrofon, das danach noch aufgeht, wird beim Eintreffen geschlossen. */
+    const abbruch = new Promise((gut) => { frueh = gut; });
+    warten.then((strom) => { if (gestoppt) zu(strom); }, () => {});
+    const strom = await Promise.race([warten, abbruch]);
+    if (gestoppt || !strom) { if (strom) zu(strom); return leer(); }
+    try { beiOffen(); } catch { /* Anzeige */ }
+    /* Scheitert der Aufbau NACH dem Öffnen (AudioContext, Quelle oder ScriptProcessor wirft), schliesst das Mikrofon trotzdem. */
+    let ctx = null, quelle, knoten;
+    try { ctx = new AC(); quelle = ctx.createMediaStreamSource(strom); knoten = ctx.createScriptProcessor(4096, 1, 1); }
+    catch (f) { zu(strom); try { if (ctx) Promise.resolve(ctx.close()).catch(() => {}); } catch { /* schon zu */ } throw f; }
+    const stuecke = [];
+    let gehoert = false, ruhig = 0, laenge = 0, beendet = false;
     return await new Promise((gut) => {
-      const ende = () => { if (knoten.onaudioprocess === null) return; knoten.onaudioprocess = null; try { quelle.disconnect(); knoten.disconnect(); } catch { /* schon getrennt */ }
-        strom.getTracks().forEach((t) => t.stop()); const rate = ctx.sampleRate; ctx.close().catch(() => {});
+      const ende = () => { if (beendet) return; beendet = true; knoten.onaudioprocess = null; try { quelle.disconnect(); knoten.disconnect(); } catch { /* schon getrennt */ }
+        zu(strom); const rate = ctx.sampleRate; ctx.close().catch(() => {});
         const alles = new Float32Array(laenge); let o = 0; for (const s of stuecke) { alles.set(s, o); o += s.length; }
-        const audio = auf16k(alles, rate); gut({ audio, rate: 16000, sek: audio.length / 16000 }); };
+        const audio = auf16k(alles, rate); gut({ audio, rate: 16000, sek: audio.length / 16000, abgebrochen: false }); };
       stoppen = ende; if (gestoppt) { ende(); return; }
       knoten.onaudioprocess = (e) => {
         const d = Float32Array.from(e.inputBuffer.getChannelData(0)), p = pegel(d, ctx.sampleRate); stuecke.push(d); laenge += d.length;
@@ -336,17 +354,22 @@ export function aufnehmen({ maxSek = 30, stilleEnde = 1.4, beiPegel = () => {}, 
         if (p >= STILLE_SCHWELLE) { gehoert = true; ruhig = 0; } else if (gehoert) ruhig += d.length / ctx.sampleRate;
         if ((gehoert && ruhig >= stilleEnde) || laenge / ctx.sampleRate >= maxSek) ende();
       };
-      quelle.connect(knoten); knoten.connect(ctx.destination);
+      try { quelle.connect(knoten); knoten.connect(ctx.destination); }
+      catch (f) { beendet = true; knoten.onaudioprocess = null; zu(strom); try { Promise.resolve(ctx.close()).catch(() => {}); } catch { /* schon zu */ } throw f; }
     });
   })();
-  return { fertig, stopp: () => { gestoppt = true; stoppen(); } };
+  ich.stopp = () => { gestoppt = true; if (frueh) frueh(null); stoppen(); };
+  if (offeneAufnahme && offeneAufnahme !== ich) offeneAufnahme.stopp();
+  offeneAufnahme = ich;
+  fertig.then(() => { if (offeneAufnahme === ich) offeneAufnahme = null; }, () => { if (offeneAufnahme === ich) offeneAufnahme = null; });
+  return { fertig, stopp: ich.stopp };
 }
 
 /* ---------- Browser: Erkennung zum Einstecken in diktat.mjs ---------- */
 /** Eine Klasse mit der Schnittstelle der Browser-Erkennung (lang, onresult, onerror, onend, start, stop, abort), die mit Whisper
  *  auf dem Gerät erkennt. Jeder Lauf: aufnehmen bis Ruhe → Stille? → erkennen → ein fertiges Ergebnis → Ende. Das Dauer-Diktat
  *  startet danach den nächsten Lauf. Benannte Grenze: während gerechnet wird, hört niemand zu.
- *  wahl: { stufe, beiArbeit(an) – rechnet gerade, beiPhase(p) – 'hoert' | 'laedt' (Modell kommt in den Arbeitsspeicher) |
+ *  wahl: { stufe, beiArbeit(an) – rechnet gerade, beiPhase(p) – 'hoert' | 'startet' (getUserMedia wartet: „Mikrofon startet …“) | 'laedt' (Modell kommt in den Arbeitsspeicher) |
  *  'erkennt' | '' (fertig), für die Anzeige mit laufender Zeit am Mikrofon (Klaus 01.12.2026), url, aufnahme } */
 export function geraetErkennung({ stufe = 'mittel', beiArbeit = () => {}, beiPhase = () => {}, url, aufnahme = aufnehmen } = {}) {
   return class GeraetErkennung {
@@ -354,11 +377,12 @@ export function geraetErkennung({ stufe = 'mittel', beiArbeit = () => {}, beiPha
     start() {
       (async () => {
         const melde = (n, ev) => { try { if (typeof this[n] === 'function') this[n](ev); } catch { /* Rückruf */ } };
-        let arbeit = false; const phase = (p) => { try { beiPhase(p); } catch { /* Anzeige */ } };
+        let arbeit = false, a = null; const phase = (p) => { try { beiPhase(p); } catch { /* Anzeige */ } };
         try {
-          this._a = aufnahme({}); melde('onstart'); phase('hoert');
-          const { audio } = await this._a.fertig;
-          if (this._aus) return;
+          if (this._a) this._a.stopp();   /* ein zweiter start() lässt kein zweites Mikrofon offen */
+          a = aufnahme({ beiOffen: () => { if (this._a === a && !this._aus) phase('hoert'); } }); this._a = a; melde('onstart'); phase('startet');
+          const { audio, abgebrochen } = await a.fertig;
+          if (this._aus || abgebrochen) return;   /* Stopp vor dem Mikrofon: nichts aufgenommen, nichts an Whisper */
           if (istStille(audio)) { melde('onerror', { error: 'no-speech' }); return; }
           arbeit = true; try { beiArbeit(true); } catch { /* Anzeige */ }
           if (geladen.stufe !== stufe || !geladen.asr) { phase('laedt'); await stufeLaden(stufe, { url }); }
@@ -369,7 +393,7 @@ export function geraetErkennung({ stufe = 'mittel', beiArbeit = () => {}, beiPha
         } catch (f) {
           const n = f && f.name;
           melde('onerror', { error: n === 'NotAllowedError' || n === 'SecurityError' ? 'not-allowed' : n === 'NotFoundError' ? 'audio-capture' : 'geraet', message: String((f && f.message) || f) });
-        } finally { if (arbeit) try { beiArbeit(false); } catch { /* Anzeige */ } phase(''); melde('onend'); }
+        } finally { if (arbeit) try { beiArbeit(false); } catch { /* Anzeige */ } if (!a || this._a === a) { phase(''); melde('onend'); } }   /* ein überholter Lauf meldet kein Ende für den neuen */
       })();
     }
     stop() { if (this._a) this._a.stopp(); }
