@@ -2763,3 +2763,25 @@ danach trotzdem geöffnet, und es schloss nie; die Aufnahme-Zusage hing. **Ursac
   keine Mikrofonwahl (gesucht: `mikrofone`, `deviceId`, `enumerateDevices` – null Treffer in `kern/`, `neu/`, `paket/`).
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das Testfeld (UI) ist nicht geprobt (braucht eine geladene Whisper-Stufe) · die zwei Riegel gegen einen
   zweiten Strom (in `aufnehmen` und in `start()`) decken einander und haben einen gemeinsamen Gegenprobe-Fall · Mixarium nicht nachgezogen (Briefkasten Runde AU).
+
+## 🔎 Bedeutungssuche auch neben Worttreffern (Auftrag R7, Klaus 25.12.2026, ENTWURF Draft #606, keine neue Fassung)
+
+Klaus (Fund der Workflow-Hauptsitzung): *„bricht ja die Bedeutungssuche ab, weil sie schon etwas gefunden hat. Also würde sie nie die Bedeutungssuche
+anspringen.“* **Ersetzt** ist die Regel vom 24.11. („nach Bedeutung nur, wenn die Wortsuche nichts findet“): ein ungefährer Worttreffer verhinderte sie ganz.
+- Worttreffer stehen sofort da (`#wort-treffer`). Danach läuft die Bedeutungssuche, aber nur wenn die Sinn-Suche an ist **und** das Modell schon geladen
+  ist (`sem.korpus`). Mit Worttreffern und ohne Modell: kein Laden, kein „Modell lädt …“, keine Meldung (Riegel in `semPlanen` und `semLauf`). Ohne
+  Worttreffer wie bisher, dort darf das Laden starten.
+- Die Bedeutungstreffer stehen darunter unter **„Passt auch nach Bedeutung“**. Kern `sucheBedeutungStufen(…, { ohne })`: die Worttreffer fallen aus beiden
+  Stufen heraus; die Schwelle misst weiter am besten Treffer **überhaupt**; „Weniger passend“ wird bis 12 aufgefüllt. `sinnTreffer` filtert zusätzlich.
+- **Nichts springt:** mit Worttreffern wird nur `#sinn-teil` (Statuszeile und Bedeutung) neu gezeichnet; die Worttreffer bleiben dieselben Elemente.
+- Statuszeile „3 nach Wort · 2 nach Bedeutung · 10 weniger passend“ bzw. „… · nach Bedeutung nichts dazu“; die vier neuen Texte in es, fr, it, pt, ru, zh
+  **maschinell übersetzt**.
+- Neu gemessen mit dem echten Modell (`tools/sinn-messen.mjs`, jetzt `FRAGEN=a,b`): „mango“ (dazu Bora Bora 0,8167, Tropical Creamwave 0,8152) und
+  „fleisch“ (11 nach Wort; dazu Bärlauchsuppe 0,8216, Bandnudeln mit Lachs 0,8172). Von 34 gemessenen Fragen kam nur bei salat, fleisch und mango oben
+  etwas zu den Worttreffern dazu; sonst lag alles über der Schwelle schon unter den Worttreffern.
+- Proben: `test/kern-bedeutung-schwelle.test.js` (+2) · `tests/smoke_neu_sinn_wort.mjs` **22 grün · 0 ROT** (auf main 2 grün · 9 ROT, dann Absturz) ·
+  Gegenprobe `tests/gegenprobe_sinn_wort.mjs` **10 gefangen · 0 · 0 · 0** (benannte Grenzen: Kern- und App-Filter oben decken einander, ebenso die Riegel in
+  `semPlanen`/`semLauf`; je ein gemeinsamer Fall). `npm test` 624 · 0; `smoke_neu_sinn_vollbild` 31, `smoke_neu` 188; `gegenprobe_sinn_vollbild` 25 · 0 · 0 · 0
+  (ein Anker nachgezogen). Lighthouse (Handy, je 5 abwechselnd, Median): main 68 · FCP 3,303 s · LCP 10,068 s · TBT 52 ms → 68 · 3,302 s · 10,059 s · 45 ms.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das echte Modell lief nur in Node · `KERN.json` neu geschrieben, Kern-Fassung bleibt bis zum Release
+  0.55.1 · mit geladenem Modell läuft jetzt bei jeder Wortsuche eine Bedeutungssuche mit (350 ms nach dem Tippen; am Tablet nicht gemessen).
