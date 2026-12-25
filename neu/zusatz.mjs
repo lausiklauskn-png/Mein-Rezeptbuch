@@ -32,7 +32,7 @@ export function zusatz(app) {
   /* ── KI-Richter der Suche: die Sinn-Suche schlägt vor, auf Knopfdruck urteilt Claude; Passendes rückt vor, der Rest klappt ein. ── */
   const ri = { fuer: '', urteile: new Map(), laeuft: false };
   /** Der Block „Nach Bedeutung“. sinn: die Treffer über der Schwelle; karte(r) zeichnet eine Karte; weniger: die übrigen in Rangfolge (eingeklappt). */
-  function sinnBlock(sinn, karte, weniger = []) {
+  function sinnBlock(sinn, karte, weniger = [], titel = '') {
     /* Die Schwelle entscheidet nur, was oben steht; der Rest bis 12 steht eingeklappt darunter, wie „Passt weniger“ beim Richter (Hauptsitzung 22.12.2026). */
     const wenigerHtml = weniger.length ? `<details class="mehr" id="sinn-weniger"><summary>${ic('rechts', 'pf')}<span>${esc(fuelle(L('Weniger passend · {0}', 'Less fitting · {0}'), weniger.length))}</span></summary><div class="gitter">${weniger.map(karte).join('')}</div></details>` : '';
     if (!sinn.length) return wenigerHtml;
@@ -44,7 +44,7 @@ export function zusatz(app) {
       : `<button class="chip ki" data-a="richter" title="${esc(richterHinaus(n, spr()))}">${ic('funken')}${L('KI prüft', 'AI check')}<small>Anthropic · ${n}</small></button>`;
     /* Fragen der Art „passt zu …“ beantwortet die Bedeutungssuche nur nach Ähnlichkeit; ob etwas wirklich passt, beurteilt der Richter (Hauptsitzung 22.12.2026). */
     const passt = !da && istPasstFrage(s.frage) ? `<p class="sinn-hinweis" id="sinn-passt">${ic('funken')}${esc(L('Ob etwas wirklich dazu passt, kann „KI prüft“ beurteilen – die Suche nach Bedeutung findet nur Ähnliches.', 'Whether something really goes with it can be judged by “AI check” – the meaning search only finds similar things.'))}</p>` : '';
-    return `<div class="ueber"><h2>${L('Nach Bedeutung', 'By meaning')}</h2><small>${sinn.length}</small>${knopf}</div><div class="gitter" id="sinn-treffer">${vorn.map(karte).join('')}</div>${passt}`
+    return `<div class="ueber"><h2>${titel ? esc(titel) : L('Nach Bedeutung', 'By meaning')}</h2><small>${sinn.length}</small>${knopf}</div><div class="gitter" id="sinn-treffer">${vorn.map(karte).join('')}</div>${passt}`
       + wenigerHtml + (hinten.length ? `<details class="mehr" id="sinn-rest"><summary>${ic('rechts', 'pf')}<span>${esc(fuelle(L('Passt weniger · {0}', 'Fits less · {0}'), hinten.length))}</span></summary><div class="gitter">${hinten.map(karte).join('')}</div></details>` : '');
   }
   A.richter = async () => {

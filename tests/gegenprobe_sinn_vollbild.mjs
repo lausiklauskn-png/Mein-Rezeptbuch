@@ -12,7 +12,7 @@ const FAELLE = [
   { teil: '1', name: 'nur Mindestwert, kein Abstand zum besten', datei: KERN, alt: 'x.score >= min && x.score >= bester - abstand', neu: 'x.score >= min', rot: 'zwei Treffer' },
   { teil: 'kern', name: 'nur Abstand, kein Mindestwert', datei: KERN, alt: 'x.score >= min && x.score >= bester - abstand', neu: 'x.score >= bester - abstand', rot: 'nichts über dem Mindestwert' },
   { teil: 'kern', name: 'mit Synonym-Varianten statt der Frage', datei: KERN, alt: 'const treffer = await match.queryLocal(anfrage, Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });', neu: 'const treffer = await match.queryLocalMulti([anfrage], Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });', rot: 'mit der Frage selbst' },
-  { teil: 'kern', name: '„ohne …“ nicht ausgeschlossen', datei: KERN, alt: '{ corpus, hybrid: true, exclude: true });\n  const oben', neu: '{ corpus, hybrid: true });\n  const oben', rot: 'mit der Frage selbst' },
+  { teil: 'kern', name: '„ohne …“ nicht ausgeschlossen', datei: KERN, alt: '{ corpus, hybrid: true, exclude: true });\n  /* ohne (Klaus', neu: '{ corpus, hybrid: true });\n  /* ohne (Klaus', rot: 'mit der Frage selbst' },
   // 1b · oben und eingeklappt (Hauptsitzung 22.12.2026: nichts verschwindet still)
   { teil: '1', name: 'ohne den eingeklappten Teil', datei: ZUS, alt: "const wenigerHtml = weniger.length ?", neu: "const wenigerHtml = false ?", rot: 'Weniger passend · 10' },
   { teil: '1', name: 'der Kern gibt unten nichts zurück', datei: KERN, alt: '.slice(0, Math.max(0, bis - oben.length)).map((t) => t.id);', neu: '.slice(0, 0).map((t) => t.id);', rot: 'Weniger passend · 10' },

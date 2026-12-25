@@ -265,6 +265,11 @@ function startHtml() {
    <form class="suche" data-form="suche" role="search">${ic('suche')}<input id="suchfeld" name="q" value="${esc(s.frage)}" placeholder="${L('Rezept, Zutat oder Kategorie …', 'Recipe, ingredient or category …')}" aria-label="${L('Suchen', 'Search')}" autocomplete="off" enterkeyhint="search">${mik('#suchfeld')}<button type="button" class="sinn" data-a="sinn" aria-pressed="${!!E.sinn}" aria-label="${L('Sinn-Suche: auch nach Bedeutung suchen', 'Meaning search: also search by meaning')}" title="${L('Sinn-Suche', 'Meaning search')}">${ic('funken')}</button><button type="button" id="suche-x" data-a="suche-leer" aria-label="${L('Eingabe löschen', 'Clear input')}" ${s.frage ? '' : 'hidden'}>${ic('x')}</button></form>`;
   return h + `<div id="start-rest">${startRest()}</div>`;
 }
+/* Statuszeile und Bedeutungstreffer unter den Worttreffern; mit Worttreffern heißt die Überschrift „Passt auch nach Bedeutung“. */
+function sinnTeil(tr, katVon = new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, c]))) {
+  const k = (r) => karte(r, katVon.get(katVonRezept(r)), true);
+  return (E.sinn ? `<p class="sinn-status" id="sinn-status" role="status">${semStatusHtml()}</p>` : '') + ZU.sinnBlock(sinnTreffer(tr), k, sinnWeniger(tr), tr.length ? L('Passt auch nach Bedeutung', 'Also fits by meaning') : '');
+}
 function startRest() {
   const alle = Z.rezepte.filter(istInhalt), kats = alleKategorien(Z.rezepte, Z.kategorien).filter((c) => anzahl(Z.rezepte, c.id) > 0);
   const katVon = new Map(kats.map((c) => [c.id, c])), ordner = ordUebersicht(Z.rezepte, Z.ordner).filter((o) => o.anzahl > 0);
@@ -274,8 +279,8 @@ function startRest() {
   if (s.frage.trim()) {
     const tr = finde(s.frage);
     const sinn = sinnTreffer(tr);
-    return `<div class="ueber"><h2>${L('Treffer', 'Results')}</h2><small>${fuelle(L('{0} von {1}', '{0} of {1}'), tr.length, alle.length)}</small></div>` + (tr.length ? `<div class="gitter">${tr.map((r) => karte(r, katVon.get(katVonRezept(r)), true)).join('')}</div>` : sinn.length ? '' : `<div class="leer"><p>${fuelle(L('Nichts gefunden für „{0}“.', 'Nothing found for “{0}”.'), esc(s.frage))}</p></div>`)
-      + (E.sinn ? `<p class="sinn-status" id="sinn-status" role="status">${semStatusHtml()}</p>` : '') + ZU.sinnBlock(sinn, (r) => karte(r, katVon.get(katVonRezept(r)), true), sinnWeniger(tr));
+    return `<div class="ueber"><h2>${L('Treffer', 'Results')}</h2><small>${fuelle(L('{0} von {1}', '{0} of {1}'), tr.length, alle.length)}</small></div>` + (tr.length ? `<div class="gitter" id="wort-treffer">${tr.map((r) => karte(r, katVon.get(katVonRezept(r)), true)).join('')}</div>` : sinn.length ? '' : `<div class="leer"><p>${fuelle(L('Nichts gefunden für „{0}“.', 'Nothing found for “{0}”.'), esc(s.frage))}</p></div>`)
+      + `<div id="sinn-teil">${sinnTeil(tr, katVon)}</div>`;
   }
   const erstesBild = (id) => katBild(Z.rezepte, Z.kategorien, id);
   h += `<div class="fotokat" role="group" aria-label="${L('Kategorien', 'Categories')}">` + [{ id: 'alle' }, ...kats].map((c) => {
@@ -364,8 +369,9 @@ const sem = { ids: [], weniger: [], fuer: '', status: '', uhr: null, laeuft: fal
 const SEM_FRIST = 90000;
 const semFrist = () => +globalThis.__semFrist || SEM_FRIST;
 /* Treffer der Sinn-Suche zur jetzigen Frage, ohne die, die schon nach Wort gefunden sind. */
-/* Klaus 24.11.: das Suchfeld ist zuerst eine Wortsuche. Nach Bedeutung wird nur gesucht, wenn die Wortsuche nichts findet. */
-function sinnTreffer(wort = finde(s.frage), welche = sem.ids) { return E.sinn && !wort.length && sem.fuer === s.frage.trim().toLowerCase() ? welche.map(rezept).filter((r) => r && istInhalt(r)) : []; }
+/* Klaus 25.12.2026 (ersetzt die Regel vom 24.11. „nach Bedeutung nur, wenn die Wortsuche nichts findet“): ein ungefährer Worttreffer verhinderte sonst
+   die Bedeutungssuche ganz. Jetzt stehen die Worttreffer sofort da, die Bedeutungstreffer kommen darunter dazu – ohne die, die schon nach Wort dastehen. */
+function sinnTreffer(wort = finde(s.frage), welche = sem.ids) { const da = new Set(wort.map((r) => r.uid)); return E.sinn && sem.fuer === s.frage.trim().toLowerCase() ? welche.filter((u) => !da.has(u)).map(rezept).filter((r) => r && istInhalt(r)) : []; }
 /* Die übrigen in Rangfolge, eingeklappt unter „Weniger passend“ (Hauptsitzung 22.12.2026: nichts verschwindet still). */
 const sinnWeniger = (wort = finde(s.frage)) => sinnTreffer(wort, sem.weniger);
 const semStatusHtml = () => esc(sem.status) + (sem.erneut ? ` <button class="knopf klein" data-a="sinn-erneut">${esc(L('Erneut versuchen', 'Try again'))}</button>` : '');
@@ -387,21 +393,25 @@ function semBereit() {
 /* Einschalten ohne Frage: vorbereiten; scheitert es, bietet die Meldung „Erneut versuchen“. */
 function semVorbereiten() { semBereit().then(() => melde(L('Sinn-Suche bereit', 'Meaning search ready'))).catch(async (f) => { await semFrischNachFehler(f); melde(L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'), L('Erneut versuchen', 'Try again'), () => A['sinn-erneut']()); }); }
 function semPlanen() { clearTimeout(sem.uhr); if (!E.sinn) return; const f = s.frage.trim().toLowerCase(); if (!f) { sem.ids = []; sem.weniger = []; sem.fuer = ''; return; }
-  if (finde(s.frage).length) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }   /* die Wortsuche hat etwas gefunden: keine Bedeutungssuche */
+  if (finde(s.frage).length && !sem.korpus) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }   /* Worttreffer und kein Modell geladen: nichts laden, nichts melden */
   sem.uhr = setTimeout(() => semLauf(f), 350); }
 async function semLauf(f) {
   const f0 = f;
   if (!E.sinn) return; if (sem.laeuft) { sem.uhr = setTimeout(() => semLauf(f), 300); return; }
+  if (finde(s.frage).length && !sem.korpus) return;   /* inzwischen Worttreffer, und das Modell ist nicht da: kein Download */
   sem.laeuft = true; denkt('#suchfeld', sem.korpus ? L('Modell sucht …', 'Model is searching …') : L('Modell lädt …', 'Model is loading …')); semStatus(sem.korpus ? L('sucht nach Bedeutung …', 'searching by meaning …') : L('Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …', 'Preparing meaning search (the language model loads the first time) …'));
   try {
     const c = await semBereit(); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
     sem.nochmal = 0; sem.erneut = false;
-    const st = await sucheBedeutungStufen(window.SbkimMatch, f, c); sem.ids = st.oben; sem.weniger = st.weniger; sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
-    if (finde(s.frage).length) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }   /* inzwischen findet die Wortsuche etwas */
-    const dazu = sem.ids.filter((u) => rezept(u)).length, rest = sem.weniger.filter((u) => rezept(u)).length;
-    sem.status = (dazu ? fuelle(L('Nach Wort nichts gefunden · {0} nach Bedeutung', 'Nothing found by word · {0} by meaning'), dazu) : L('Auch nach Bedeutung nichts gefunden', 'Nothing found by meaning either'))
+    const wort = finde(s.frage);
+    const st = await sucheBedeutungStufen(window.SbkimMatch, f, c, { ohne: wort.map((r) => r.uid) }); sem.ids = st.oben; sem.weniger = st.weniger; sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
+    const nWort = finde(s.frage).length, dazu = sinnTreffer().length, rest = sinnWeniger().length;
+    sem.status = (nWort ? fuelle(L('{0} nach Wort', '{0} by word'), nWort) + ' · ' + (dazu ? fuelle(L('{0} nach Bedeutung', '{0} by meaning'), dazu) : L('nach Bedeutung nichts dazu', 'nothing more by meaning'))
+      : dazu ? fuelle(L('Nach Wort nichts gefunden · {0} nach Bedeutung', 'Nothing found by word · {0} by meaning'), dazu) : L('Auch nach Bedeutung nichts gefunden', 'Nothing found by meaning either'))
       + (rest ? ' · ' + fuelle(L('{0} weniger passend', '{0} less fitting'), rest) : '');
-    if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest();
+    /* Mit Worttreffern wird NUR der Teil darunter neu gezeichnet: die Worttreffer bleiben dieselben Elemente an derselben Stelle, die Liste springt nicht. */
+    if (s.ansicht === 'start' && nWort && $('sinn-teil')) $('sinn-teil').innerHTML = sinnTeil(finde(s.frage));
+    else if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest();
   } catch (f) { console.warn('Sinn-Suche:', f?.message || f); await semFrischNachFehler(f);
     if (f?.art && sem.nochmal < 1 && s.frage.trim().toLowerCase() === f0) { sem.nochmal++; setTimeout(() => semLauf(f0), 0); return; }   /* nach dem finally, das sem.laeuft freigibt */   /* unterbrochen oder hängend: einmal von selbst neu */
     semStatus(f?.art ? L('Das Laden des Sprachmodells wurde unterbrochen.', 'Loading the language model was interrupted.') : L('Die Sinn-Suche ist gerade nicht verfügbar. Die Wortsuche läuft weiter.', 'Meaning search is not available right now. Word search keeps working.'), true);

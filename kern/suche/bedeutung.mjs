@@ -82,9 +82,12 @@ export async function sucheBedeutung(match, anfrage, corpus, o = {}) {
 export const SINN_BIS = 12;
 /** Wie sucheBedeutung, gibt aber { oben, weniger } zurück (uids, die besten zuerst). o: { min, abstand, hoechstens, bis, embedding }. */
 export async function sucheBedeutungStufen(match, anfrage, corpus, o = {}) {
-  const { bis = SINN_BIS, embedding = globalThis.SbkimEmbedding, ...wahl } = o;
+  const { bis = SINN_BIS, embedding = globalThis.SbkimEmbedding, ohne = [], ...wahl } = o;
   const treffer = await match.queryLocal(anfrage, Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });
-  const oben = sinnAuswahl(treffer, wahl).map((t) => t.anchorId).filter(Boolean), da = new Set(oben);
+  /* ohne (Klaus 25.12.2026): was schon nach WORT dasteht. Die Schwelle misst weiter am besten Treffer ÜBERHAUPT – ein Worttreffer ganz vorn hebt
+     keinen schwachen Bedeutungstreffer nach oben –, danach fällt es aus beiden Stufen heraus, und unten wird bis SINN_BIS aufgefüllt. */
+  const weg = new Set(ohne || []);
+  const oben = sinnAuswahl(treffer, wahl).map((t) => t.anchorId).filter((id) => id && !weg.has(id)), da = new Set([...oben, ...weg]);
   let rang = treffer.map((t) => ({ id: t.anchorId, kos: t.score }));
   if (bis > oben.length && embedding && typeof embedding.embedQuery === 'function' && typeof match.match === 'function') {
     try {

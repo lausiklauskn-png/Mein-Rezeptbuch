@@ -71,3 +71,20 @@ test('mitWaechter: ohne Fortschritt endet die Ladung mit art „haengt“, abbre
   const t = setInterval(() => w.dispatchEvent(new Event('sbkim:embedding-progress')), 30); setTimeout(() => { clearInterval(t); fertig('ok'); }, 250);
   assert.equal(await b.zusage, 'ok');   /* 250 ms > 80 ms Frist, aber mit Fortschritt */
 });
+/* Auftrag R7 (Klaus 25.12.2026): die Bedeutungssuche läuft auch neben Worttreffern. Was schon nach Wort dasteht, fällt aus beiden Stufen heraus;
+   die Schwelle misst weiter am besten Treffer überhaupt, unten wird bis SINN_BIS aufgefüllt. „mango“ gemessen mit dem echten Modell. */
+test('ohne: Worttreffer fallen aus oben und unten heraus, die Schwelle bleibt am besten Treffer, unten wird aufgefüllt', async () => {
+  const f = 'mango', { korpus, match, embedding } = gestellt(f), id = (n) => 'u' + MESS[f].findIndex((x) => x.l === n);
+  const wort = [id('Tropical-Sunrise-Bowle'), id('Tropische Kokostraum-Bowle, alkoholfrei')];
+  const st = await sucheBedeutungStufen(match, f, korpus, { embedding, ohne: wort });
+  assert.deepEqual(st.oben.map((u) => name(f, u)), ['Bora Bora', 'Tropical Creamwave']);
+  assert.ok(!wort.some((u) => st.oben.includes(u) || st.weniger.includes(u)), 'kein Worttreffer in einer der Stufen');
+  assert.equal(st.oben.length + st.weniger.length, SINN_BIS); assert.equal(name(f, st.weniger[0]), 'Melya');
+});
+test('ohne: die Schwelle misst am besten Treffer ÜBERHAUPT, auch wenn er ein Worttreffer ist', async () => {
+  const t = [['w', 0.86], ['a', 0.85], ['b', 0.845]].map(([id, c]) => ({ anchorId: id, score: c, label: id }));
+  const match = { queryLocal: async () => t };
+  const st = await sucheBedeutungStufen(match, 'x', t, { ohne: ['w'], embedding: null, bis: 3 });
+  assert.deepEqual(st.oben, ['a']);   /* am besten ohne den Worttreffer gemessen (0,85) rückte b (0,845) mit nach oben */
+  assert.deepEqual(st.weniger, ['b']);
+});
