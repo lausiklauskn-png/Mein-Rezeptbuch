@@ -33,6 +33,12 @@ test('ein gescheitertes Rezept wird beim nächsten Mal neu versucht, die gelunge
   const k = await korpus(rz(3), () => '', { einbetten: async (t) => { gesehen.push(t.slice(0, 8)); return vek(); } });
   assert.deepEqual(gesehen, ['Rezept 2']); assert.equal(k.length, 3); assert.equal(k.fehler, 0);
 });
+test('Fortschritt auch für behaltene Vektoren: „x von y“ steht immer da', async () => {
+  korpusVergessen(); await korpus(rz(4), () => '', { einbetten: async () => vek() });
+  const fort = []; let n = 0;
+  await korpus(rz(4), () => '', { einbetten: async () => { n++; return vek(); }, fortschritt: (i, m) => fort.push(i + '/' + m) });
+  assert.equal(n, 0, 'nichts neu eingebettet'); assert.deepEqual(fort, ['1/4', '2/4', '3/4', '4/4']);
+});
 test('fehlschlag-Rückruf bekommt Fehler und Rezept; korpusVergessen rechnet alles neu', async () => {
   korpusVergessen(); const f = [];
   await korpus(rz(2), () => '', { einbetten: async () => vek() });

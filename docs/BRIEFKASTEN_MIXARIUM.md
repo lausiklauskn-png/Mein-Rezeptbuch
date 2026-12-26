@@ -34,7 +34,14 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   Ladung (`isReady`), nicht mehr bei jeder Suche. 7 neue Texte, sechs Sprachen maschinell. Die App-Logik steht in `neu/sinn-lesen.mjs` (lädt erst
   mit eingeschalteter Sinn-Suche; der Startweg wurde sonst messbar schwerer). Für das Sprach-Werkzeug: `const { L, … } = c;` mit L zuerst.
 - Proben: `tests/smoke_neu_sinn_lesen.mjs` 31 grün (auf main rot), `tests/gegenprobe_sinn_lesen.mjs` 22 gefangen · 0 · 0 · 0, `test/kern-sinn-lesen.test.js` (6).
-- Gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` – siehe Mixarium-PR.
+- **Nachtrag (Fotos Tab S6):**
+  - ein leerer Index gilt nie als bereit (`korpus?.length`); der Kern sucht bei leerem Korpus nicht;
+  - jede Suche hat eine Frist (`semMitFrist`, 30 s, dann eine Meldung);
+  - „bereit“ kommt immer mit Zahl;
+  - der „KI prüft“-Hinweis bei „passt zu“ steht auch ohne Treffer;
+  - bei Worttreffern zeigt „Weniger passend“ nur Einträge ab `SINN_BODEN` 0,80 und höchstens `SINN_WENIGER_WORT` 5 (Kern);
+  - die Folge der Worttreffer ist gemessen, aber nicht geändert; die Frage liegt bei Klaus.
+- Gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (siehe Mixarium-PR).
 
 ## Runde AV · 25.12.2026 · Kern 0.55.1 → 0.56.0, PWA 0.43.0 (#606): Bedeutungssuche auch neben Worttreffern
 

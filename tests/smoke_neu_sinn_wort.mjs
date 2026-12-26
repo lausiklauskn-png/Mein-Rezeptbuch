@@ -79,9 +79,11 @@ try {
     ok(wort.length === 2 && wort.some((x) => x.startsWith('Tropische Kokostraum')) && wort.some((x) => x.startsWith('Tropical-Sunrise')), 'nach Wort: Tropische Kokostraum-Bowle und Tropical-Sunrise-Bowle', JSON.stringify(wort));
     ok(sinn.length === 2 && sinn.includes('Bora Bora') && sinn.includes('Tropical Creamwave'), 'nach Bedeutung dazu: Bora Bora und Tropical Creamwave (gemessen)', JSON.stringify(sinn));
     ok(!wort.some((x) => sinn.includes(x) || wen.includes(x)), 'nichts doppelt: kein Worttreffer steht oben oder unten bei der Bedeutung', JSON.stringify({ wort, sinn, wen }));
-    ok(wen.length === 10 && wen[0] === 'Melya', '„Weniger passend“ füllt bis 12 auf, in Rangfolge (Melya zuerst)', JSON.stringify(wen));
+    /* ersetzt (R8, Klaus 26.12.2026): mit Worttreffern unten nur ab dem Boden 0,80, höchstens 5, Kosinus absteigend – nicht mehr bis 12 aufgefüllt */
+    const kosM = (n) => (MESS.mango.find((x) => x.l === n) || {}).c;
+    ok(wen.length >= 1 && wen.length <= 5 && wen[0] === 'Melya' && wen.every((n) => kosM(n) >= 0.80) && wen.every((n, i) => i === 0 || kosM(wen[i - 1]) >= kosM(n)), '„Weniger passend“ mit Worttreffern: nur ab 0,80, höchstens 5, absteigend (Melya zuerst)', JSON.stringify(wen.map((n) => n + ' ' + kosM(n))));
     ok(/^Passt auch nach Bedeutung/.test(await ueberSinn(p)), 'die Überschrift heißt „Passt auch nach Bedeutung“', await ueberSinn(p));
-    ok(/2 nach Wort · 2 nach Bedeutung · 10 weniger passend/.test(await status(p)), 'die Statuszeile nennt beides: 2 nach Wort · 2 nach Bedeutung · 10 weniger passend', await status(p));
+    ok(new RegExp('2 nach Wort · 2 nach Bedeutung · ' + wen.length + ' weniger passend').test(await status(p)), 'die Statuszeile nennt beides: 2 nach Wort · 2 nach Bedeutung · n weniger passend', await status(p));
     const nachher = await p.evaluate(() => { const g = document.getElementById('wort-treffer'); return { y: window.scrollY, top: g.getBoundingClientRect().top, marke: g.firstElementChild.__marke || '' }; });
     ok(nachher.marke === 'alt', 'die Worttreffer sind dieselben Elemente (nicht neu gezeichnet)', JSON.stringify(nachher));
     ok(Math.abs(nachher.y - vorher.y) < 1 && Math.abs(nachher.top - vorher.top) < 1, 'die Liste springt nicht: Scrollposition und Lage der Worttreffer bleiben', JSON.stringify({ vorher, nachher }));

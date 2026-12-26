@@ -376,7 +376,7 @@ export default {
   'Sinn-Suche einschalten?': 'Включить поиск по смыслу?',
   'Sie findet Rezepte auch nach Bedeutung, zum Beispiel „etwas Süßes“ oder „Eintopf“. Dafür lädt die App einmalig ein Sprachmodell aus dem Netz (etwa 120 MB). Danach rechnet sie im Gerät; deine Rezepte gehen nirgendwohin.': 'Он находит рецепты и по смыслу, например «что-нибудь сладкое» или «рагу». Для этого приложение один раз загружает из сети языковую модель (около 120 МБ). Дальше расчёты идут на устройстве; ваши рецепты никуда не отправляются.',
   'Einschalten': 'Включить',
-  'Sinn-Suche bereit': 'Поиск по смыслу готов',
+  'Die Suche nach Bedeutung kam nicht zum Ende. Die Wortsuche läuft weiter.': 'Поиск по смыслу не завершился. Поиск по словам продолжает работать.',
   'Die Sinn-Suche ließ sich nicht laden.': 'Не удалось загрузить поиск по смыслу.',
   'Bitte zuerst einen Text einfügen.': 'Сначала вставьте текст.',
   '{0} Zutaten und {1} Schritte erkannt. Bitte prüfen.': 'Распознано ингредиентов: {0}, шагов: {1}. Проверьте.',

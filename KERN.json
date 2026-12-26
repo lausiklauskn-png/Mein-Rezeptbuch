@@ -71,7 +71,7 @@
   "kern/sprachen/ru.mjs": "1f925aadfb8fa93fb98ccc2a72624854d82d608edbc2d493cb4d7dc9bf3bd61a",
   "kern/sprachen/schluessel.mjs": "1162cb68b280a25606f053ebad15aac0de59bb8cd9f0a5931910b84a7ee1bd15",
   "kern/sprachen/zh.mjs": "1460b6d7b80df02135a262c6d3c0501847ba89318ce5739e01c3097afde6d4c5",
-  "kern/suche/bedeutung.mjs": "bb8ce7b59d0604fb35cb67fbd383966a136956789542ccf22731a93e80612188",
+  "kern/suche/bedeutung.mjs": "a53c3d269a23b3ea5ec50d0fbfd7fa290c9eeca38baf442779c853f3790a3e07",
   "kern/suche/richter.mjs": "97977cf178aa950f6850f9fce81125b2eb41930a54219b8c6f8e8ba425d495a2",
   "kern/teilen/qr.mjs": "c27048aa1d29dbcf8f13e0a53bcb5387d1a14e1a1ca10c062c2dbe0089636963",
   "kern/zeit/tag.mjs": "a33a713ab7e758955baf66e9eda05effe863557a8f9d0f29eb9dfeadd0ec6712"

@@ -1,7 +1,7 @@
 // Bedeutungssuche mit Schwelle (Runde 4c, Klaus 22.12.2026: „Irgendwas mit Kaffee“ gab 12 von 13 Treffern). Die Kosinusse in tests/sinn_messwerte.json
 // sind mit dem echten Modell (multilingual-e5-small, quantisiert) an den 42 Startrezepten gemessen: der rohe Kosinus JEDES Rezepts (tools/sinn-messen.mjs, CLAUDE.md).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { sinnAuswahl, sucheBedeutung, sucheBedeutungStufen, istPasstFrage, mitWaechter, SINN_MIN, SINN_ABSTAND, SINN_HOECHSTENS, SINN_BIS } from '../kern/suche/bedeutung.mjs';
+import { sinnAuswahl, sucheBedeutung, sucheBedeutungStufen, istPasstFrage, mitWaechter, SINN_MIN, SINN_ABSTAND, SINN_HOECHSTENS, SINN_BIS, SINN_BODEN, SINN_WENIGER_WORT } from '../kern/suche/bedeutung.mjs';
 const MESS = JSON.parse(readFileSync(new URL('../tests/sinn_messwerte.json', import.meta.url), 'utf8'));
 /* wie queryLocal: nur ab dem Boden 0,80 von Modul 04 */
 const als = (f) => MESS[f].map((x, i) => ({ label: x.l, score: x.c, anchorId: 'u' + i })).filter((t) => t.score >= 0.80);
@@ -73,13 +73,31 @@ test('mitWaechter: ohne Fortschritt endet die Ladung mit art „haengt“, abbre
 });
 /* Auftrag R7 (Klaus 25.12.2026): die Bedeutungssuche läuft auch neben Worttreffern. Was schon nach Wort dasteht, fällt aus beiden Stufen heraus;
    die Schwelle misst weiter am besten Treffer überhaupt, unten wird bis SINN_BIS aufgefüllt. „mango“ gemessen mit dem echten Modell. */
-test('ohne: Worttreffer fallen aus oben und unten heraus, die Schwelle bleibt am besten Treffer, unten wird aufgefüllt', async () => {
+test('ohne: Worttreffer fallen aus oben und unten heraus, die Schwelle bleibt am besten Treffer, unten nur ab SINN_BODEN, höchstens SINN_WENIGER_WORT (ersetzt „bis 12 aufgefüllt“, Klaus 26.12.2026)', async () => {
   const f = 'mango', { korpus, match, embedding } = gestellt(f), id = (n) => 'u' + MESS[f].findIndex((x) => x.l === n);
   const wort = [id('Tropical-Sunrise-Bowle'), id('Tropische Kokostraum-Bowle, alkoholfrei')];
   const st = await sucheBedeutungStufen(match, f, korpus, { embedding, ohne: wort });
   assert.deepEqual(st.oben.map((u) => name(f, u)), ['Bora Bora', 'Tropical Creamwave']);
   assert.ok(!wort.some((u) => st.oben.includes(u) || st.weniger.includes(u)), 'kein Worttreffer in einer der Stufen');
-  assert.equal(st.oben.length + st.weniger.length, SINN_BIS); assert.equal(name(f, st.weniger[0]), 'Melya');
+  assert.equal(name(f, st.weniger[0]), 'Melya');
+  const kos = (u) => MESS[f].find((x) => x.l === name(f, u)).c;
+  assert.ok(st.weniger.length > 0 && st.weniger.length <= SINN_WENIGER_WORT, 'höchstens SINN_WENIGER_WORT: ' + st.weniger.length);
+  assert.ok(st.weniger.every((u) => kos(u) >= SINN_BODEN), 'keiner unter dem Boden: ' + st.weniger.map(kos).join(' '));
+  assert.ok(st.weniger.every((u, i) => i === 0 || kos(st.weniger[i - 1]) >= kos(u)), 'absteigend');
+});
+test('ohne Worttreffer bleibt unten bis SINN_BIS, auch unter dem Boden; mit Worttreffern und nichts über dem Boden: unten leer', async () => {
+  const f = 'mango', { korpus, match, embedding } = gestellt(f);
+  const st = await sucheBedeutungStufen(match, f, korpus, { embedding });
+  assert.equal(st.oben.length + st.weniger.length, SINN_BIS);
+  const kos = (u) => MESS[f].find((x) => x.l === name(f, u)).c;
+  assert.ok(st.weniger.some((u) => kos(u) < SINN_BODEN), 'ohne Worttreffer stehen auch Einträge unter dem Boden da');
+  const g2 = gestellt('steuererklärung abgeben');
+  const st2 = await sucheBedeutungStufen(g2.match, 'steuererklärung abgeben', g2.korpus, { embedding: g2.embedding, ohne: ['u0'] });
+  assert.deepEqual(st2.weniger, []);
+});
+test('leerer Korpus: sofort leer, ohne Frage-Einbettung (sie könnte hängen)', async () => {
+  let gefragt = 0; const st = await sucheBedeutungStufen({ queryLocal: async () => { gefragt++; return []; }, match: () => 0.9 }, 'x', [], { embedding: { embedQuery: () => { gefragt++; return new Promise(() => {}); } } });
+  assert.deepEqual(st, { oben: [], weniger: [] }); assert.equal(gefragt, 0);
 });
 test('ohne: die Schwelle misst am besten Treffer ÜBERHAUPT, auch wenn er ein Worttreffer ist', async () => {
   const t = [['w', 0.86], ['a', 0.85], ['b', 0.845]].map(([id, c]) => ({ anchorId: id, score: c, label: id }));
@@ -87,4 +105,11 @@ test('ohne: die Schwelle misst am besten Treffer ÜBERHAUPT, auch wenn er ein Wo
   const st = await sucheBedeutungStufen(match, 'x', t, { ohne: ['w'], embedding: null, bis: 3 });
   assert.deepEqual(st.oben, ['a']);   /* am besten ohne den Worttreffer gemessen (0,85) rückte b (0,845) mit nach oben */
   assert.deepEqual(st.weniger, ['b']);
+});
+test('mit Worttreffern höchstens SINN_WENIGER_WORT unten, auch wenn mehr über dem Boden liegen', async () => {
+  const c = Array.from({ length: 10 }, (_, i) => ({ anchorId: 'v' + i, label: 'v' + i, text: 'v' + i, passageVec: Float32Array.of(i) }));
+  const kos = (i) => 0.812 - i * 0.001;   /* alle unter der Schwelle oben (0,815), alle über dem Boden (0,80) */
+  const match = { queryLocal: async () => c.map((x, i) => ({ anchorId: x.anchorId, label: x.label, score: kos(i) })), match: (q, p) => kos(p[0]) };
+  const st = await sucheBedeutungStufen(match, 'x', c, { embedding: { embedQuery: async () => Float32Array.of(0) }, ohne: ['v9'] });
+  assert.deepEqual(st.oben, []); assert.equal(st.weniger.length, SINN_WENIGER_WORT); assert.deepEqual(st.weniger, ['v0', 'v1', 'v2', 'v3', 'v4']);
 });

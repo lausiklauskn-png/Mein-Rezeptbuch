@@ -377,7 +377,7 @@ export default {
   'Sinn-Suche einschalten?': 'Attivare la ricerca per significato?',
   'Sie findet Rezepte auch nach Bedeutung, zum Beispiel „etwas Süßes“ oder „Eintopf“. Dafür lädt die App einmalig ein Sprachmodell aus dem Netz (etwa 120 MB). Danach rechnet sie im Gerät; deine Rezepte gehen nirgendwohin.': 'Trova le ricette anche in base al significato, per esempio «qualcosa di dolce» o «stufato». Per farlo l’app scarica una sola volta un modello linguistico dalla rete (circa 120 MB). Poi calcola sul dispositivo; le tue ricette non vanno da nessuna parte.',
   'Einschalten': 'Attiva',
-  'Sinn-Suche bereit': 'Ricerca per significato pronta',
+  'Die Suche nach Bedeutung kam nicht zum Ende. Die Wortsuche läuft weiter.': 'La ricerca per significato non si è conclusa. La ricerca per parola continua a funzionare.',
   'Die Sinn-Suche ließ sich nicht laden.': 'Non è stato possibile caricare la ricerca per significato.',
   'Bitte zuerst einen Text einfügen.': 'Prima incolla un testo.',
   '{0} Zutaten und {1} Schritte erkannt. Bitte prüfen.': 'Riconosciuti {0} ingredienti e {1} passaggi. Controlla.',

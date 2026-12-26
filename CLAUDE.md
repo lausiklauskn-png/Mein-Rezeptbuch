@@ -2825,3 +2825,39 @@ Rezepte nach Sinn zu finden.
   „main“ bei Hugging Face (wie Modul 03 lädt); liegt das Modell anders im Cache, liest die App beim Start nicht · die Selbstheilung gilt je Sitzung: nach
   einem Neustart wird der Ordner wieder versucht und scheitert wieder sichtbar · die Rezeptbuch-Probe stellt `SBKIM_MODEL_ROOT` vor dem Start, nicht über
   die echte Ablage (`SR.bedeutungBereit` braucht die APK).
+
+### Nachtrag R8 (Klaus 26.12.2026, Fotos vom Tab S6): „nur an“, „sucht nach Bedeutung …“ bleibt stehen, „Weniger passend“ zu weit
+
+- **Befund, auf main nachgestellt** (gestelltes Modul 03: Einbetten der Rezepte wirft, Einbetten der Frage antwortet nie):
+  - Einschalten ergab „Sinn-Suche bereit“ ohne Ladebalken, weil das Scheitern schneller ist als dessen 250 ms.
+  - Aus und An ohne Neuladen las nicht neu; wieder kam sofort „bereit“.
+  - Bei einer Suche blieb „sucht nach Bedeutung …“ stehen. Ein leerer Index `[]` ist in JS wahr. Die Rangfolge holte danach einen Fragevektor, ohne Frist.
+  - **Der Code ist in beiden Apps gleich; anders war der Zustand der laufenden App.** Warum das Einbetten im Rezeptbuch scheitert und im Mixarium nicht, ist nicht belegt.
+- **Leerer Index nie „bereit“:** Statt nur zu prüfen, ob ein Index da ist, wird jetzt `sem.korpus?.length` geprüft, in `semPlanen`, `semLauf` und beim Lesen nach dem Start. Der Kern sucht bei leerem Korpus nicht und holt keinen Fragevektor.
+- **Meldung immer mit Zahl:** „Sinn-Suche bereit · n Rezepte gelesen“, auch beim Einschalten. „Sinn-Suche bereit“ ohne Zahl gibt es nicht mehr. Der Fortschritt kommt auch für Rezepte, deren Vektor schon gemerkt ist.
+- **Jede Suche endet:** `semMitFrist` gibt nach `SEM_SUCHFRIST` = 30 s die Meldung „Die Suche nach Bedeutung kam nicht zum Ende. Die Wortsuche läuft weiter.“ mit „Erneut versuchen“.
+- **„passt zu …“:** Der Hinweis auf „KI prüft“ steht auch dann, wenn es keine Treffer nach Bedeutung gibt (`#sinn-passt` in `sinnTeil`).
+- **„Weniger passend“ bei Worttreffern** (Klaus, Mixarium: „9 weitere Getränke, die nicht in den näheren Umkreis kommen“):
+  - nur Einträge ab `SINN_BODEN` = 0,80, höchstens `SINN_WENIGER_WORT` = 5;
+  - liegt keiner darüber, entfällt der eingeklappte Teil;
+  - ohne Worttreffer bleibt es bei bis zu 12, auch unter 0,80 (Klaus 22.12.);
+  - **Ersetzt** ist „bis 12 aufgefüllt“; `smoke_neu_sinn_wort` und der Kern-Test sind benannt nachgezogen.
+- **Folge, gemessen** mit dem echten Modell an den 13 Getränken des Mixariums:
+  - Oben und unten stand schon streng nach Kosinus.
+  - Die Worttreffer stehen in der Folge des Bestands, etwa bei „ananas“: 0,8413 · 0,833 · 0,816 · 0,8376.
+  - An der Folge der Worttreffer ist nichts geändert. Die Frage liegt bei der Hauptsitzung bzw. Klaus.
+  - „Weniger passend“ bei Worttreffern, vorher → jetzt: mango 9 → 2, ananas 8 → 2, heiß 11 → 4, zitrone 8 → 0, minze 12 → 1.
+- ⚠ **Nicht gebaut:** „Aus und An verwerfen den Index“. Die Probe konnte ihn von seinem Fehlen nicht unterscheiden; der erste Gegenprobe-Lauf meldete den Fall als durchgerutscht.
+  - Ein gescheiterter Index bleibt ohnehin nie stehen: Er wird verworfen und Modul 03 frisch geladen.
+  - Ein unvollständiger Index hat keine Signatur, ein geänderter Inhalt ändert die Signatur.
+  - Teil 6 der Probe misst genau den Weg „erst gescheitert, dann Aus und An“.
+- **Proben:**
+  - `smoke_neu_sinn_lesen`: **43 grün · 0 ROT**. Die neuen Teile 6–8 sind auf main rot: 0 · 5, 1 · 2, 1 · 2.
+  - Kern-Tests: `kern-sinn-lesen` 7, `kern-bedeutung-schwelle` 16.
+  - Gegenproben, je voll gefahren:
+    - `gegenprobe_sinn_lesen` **29 gefangen · 0 · 0 · 0**. Der Lauf davor meldete 29 · 1 durchgerutscht; das war der Aus/An-Riegel oben.
+    - `gegenprobe_sinn_wort` **10 · 0 · 0 · 0**. Der Lauf davor meldete 8 · 1 · 1: zwei Fälle zeigten noch auf „füllt bis 12“, einer ist in den Kern-Test gewandert, weil `sinnTreffer` ihn im Browser deckt.
+    - `gegenprobe_sinn_vollbild` **25 · 0 · 0 · 0**.
+  - ⚠ Nach meinem ersten Commit hatte `gegenprobe_sinn_vollbild` **drei tote Anker**, weil Code in `neu/sinn-lesen.mjs` gewandert war. Gemeldet hatte ich sie nicht; jetzt sind sie nachgezogen.
+  - `npm test` 634 · 0. Nachbarn: `smoke_neu_sinn_vollbild` 31, `smoke_neu_sinn_wort` 22, `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main).
+- **Lighthouse** (5 Läufe abwechselnd, Median): FCP 3,35 / 3,35 s, LCP main 10,14 / Zweig 10,07 s. Der Startweg ist roh um 3,6 KB gewachsen.

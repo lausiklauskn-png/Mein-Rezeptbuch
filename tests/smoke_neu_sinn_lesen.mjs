@@ -7,11 +7,14 @@
 //  3 · Start mit Sinn-Suche an und Modell im Cache des Browsers: der Inhalt wird gelesen, mit sichtbarem Fortschritt, ohne Abruf nach draußen.
 //  4 · Start ohne Modell auf dem Gerät: kein Ladeversuch.
 //  5 · Ein neues Rezept wird nach Sinn gefunden; nur das neue wird eingebettet.
+//  6 · Aus und wieder an ohne Neuladen liest neu (Meldung mit Zahl); ein Index aus einem früheren Fehlschlag wird beim Einschalten neu gelesen.
+//  7 · Jede Suche endet: hängt die Suche, steht nach der Frist eine Meldung mit „Erneut versuchen“ da, nie endlos „sucht nach Bedeutung …“.
+//  8 · „passt zu …“: der Hinweis auf „KI prüft“ steht auch ohne Treffer nach Bedeutung da.
 // Aufruf: node tests/smoke_neu_sinn_lesen.mjs   (NUR=1,2,3,4,5; am Gerät NICHT gemessen)
 import { createRequire } from 'node:module';
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const WURZEL = process.env.WURZEL || process.cwd(), NUR = (process.env.NUR || '1,2,3,4,5').split(',');
+const WURZEL = process.env.WURZEL || process.cwd(), NUR = (process.env.NUR || '1,2,3,4,5,6,7,8').split(',');
 const TYP = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer(async (q, a) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; try { const d = await readFile(join(WURZEL, p)); a.writeHead(200, { 'content-type': TYP[extname(p)] || 'application/octet-stream' }); a.end(d); } catch { a.writeHead(404); a.end(); } });
 await new Promise((r) => srv.listen(0, r));
@@ -28,15 +31,15 @@ const lies = async (p) => { for (let i = 0; i < 40; i++) { const z = await p.eva
 
 /* Gestelltes Modul 04: „herbstliche süße“ trifft jedes Rezept, in dessen Suchtext „Quittenmus“ steht (0,86); sonst nichts. */
 const M04 = `(function (g) {
-  function antwort(t, corpus) { return /süße/.test(String(t)) ? corpus.filter(function (e) { return /Quittenmus/.test(e.text || ''); }).map(function (e) { return { label: e.label, score: 0.86, anchorId: e.anchorId, bm25: 0 }; }) : []; }
-  g.SbkimMatch = { queryLocal: function (t, k, o) { return Promise.resolve(antwort(t, o.corpus).slice(0, k)); }, queryLocalMulti: function (q, k, o) { return Promise.resolve(antwort(q[0], o.corpus).slice(0, k)); },
+  function antwort(t, corpus) { if (/hängt/.test(String(t))) return new Promise(function () {}); return /süße/.test(String(t)) ? corpus.filter(function (e) { return /Quittenmus/.test(e.text || ''); }).map(function (e) { return { label: e.label, score: 0.86, anchorId: e.anchorId, bm25: 0 }; }) : []; }
+  g.SbkimMatch = { queryLocal: function (t, k, o) { var a = antwort(t, o.corpus); return a && a.then ? a : Promise.resolve(a.slice(0, k)); }, queryLocalMulti: function (q, k, o) { return Promise.resolve(antwort(q[0], o.corpus).slice(0, k)); },
     match: function () { return 0.7; }, parseExclusions: function () { return null; }, applyExclusions: function (c) { return c.slice(); }, expandQuerySimple: function (t) { return [t]; } }; })(window);`;
 /* Gestelltes Modul 03. art: 'gut' | 'wirft' (immer) | 'teil' (Texte mit „Gulasch“) | 'ordner' (nur mit gesetzter SBKIM_MODEL_ROOT). ms: Dauer je Rezept. */
 const M03 = (art, ms) => `(function (g) { g.__lad = (g.__lad || []).concat(['${art}']);
   var bereit = false;
   g.SbkimEmbedding = { init: function () { g.__init = (g.__init || 0) + 1; bereit = true; return Promise.resolve(); }, isReady: function () { return bereit; },
     embedPassage: function (t) { return new Promise(function (gut, schlecht) { setTimeout(function () {
-      var kaputt = '${art}' === 'wirft' || ('${art}' === 'teil' && /Gulasch/.test(t)) || ('${art}' === 'ordner' && !!g.SBKIM_MODEL_ROOT);
+      var kaputt = '${art}' === 'wirft' || ('${art}' === 'schalter' && !!g.__kaputt) || ('${art}' === 'teil' && /Gulasch/.test(t)) || ('${art}' === 'ordner' && !!g.SBKIM_MODEL_ROOT);
       if (kaputt) { g.__fehl = (g.__fehl || 0) + 1; schlecht(new Error('gestellt: Modell kaputt')); return; }
       g.__texte = (g.__texte || []).concat([t]); var v = new Float32Array(384); v[0] = 1; gut(v); }, ${ms}); }); },
     embedQuery: function () { var v = new Float32Array(384); v[0] = 1; return Promise.resolve(v); } }; })(window);`;
@@ -65,6 +68,7 @@ const einschalten = async (p) => { await p.click('[data-a=sinn]'); await p.click
 const frage = async (p, t) => { await p.fill('#suchfeld', ''); await p.fill('#suchfeld', t); };
 const status = (p) => p.evaluate(() => document.getElementById('sinn-status')?.textContent.trim() || '');
 const toasts = (p) => p.evaluate(() => window.__toasts || []);
+const aus = async (p) => { await p.click('[data-a=sinn]'); await warte(300); };
 async function warteAuf(p, fn, ms = 10000) { const bis = Date.now() + ms; while (Date.now() < bis) { if (await p.evaluate(fn)) return true; await warte(120); } return false; }
 
 try {
@@ -161,6 +165,46 @@ try {
     ok(z.lad.length === 0 && z.init === 0, 'Modul 03 wird nicht geholt, nicht gestartet', JSON.stringify(z));
     ok(!z.zeilen.some((x) => /Sinn-Suche/.test(x)), 'kein Lesen, kein Ladebalken', JSON.stringify(z.zeilen));
     ok(p.draussen.length === 0, 'kein Abruf nach draußen', JSON.stringify(p.draussen.slice(0, 3)));
+    await p.context().close();
+  }
+
+  if (NUR.includes('6')) {
+    console.log('6 · Aus und wieder an ohne Neuladen: neu gelesen, Meldung mit Zahl');
+    const p = await seite({ art: 'schalter', ms: 5, sinn: false });
+    await p.evaluate(() => { window.__kaputt = true; });
+    await einschalten(p);
+    ok(await warteAuf(p, () => (window.__toasts || []).some((t) => /Keines von 42/.test(t))), 'Selbst-Riegel: der erste Versuch scheitert ganz', JSON.stringify(await toasts(p)));
+    await p.evaluate(() => { window.__kaputt = false; window.__toasts = []; });
+    await aus(p); await einschalten(p);
+    ok(await warteAuf(p, () => (window.__toasts || []).some((t) => /Sinn-Suche bereit · 42 Rezepte gelesen/.test(t))), 'nach Aus/An: neu gelesen, „Sinn-Suche bereit · 42 Rezepte gelesen“', JSON.stringify(await toasts(p)));
+    ok(await p.evaluate(() => (window.__texte || []).length) === 42, 'der Index aus dem Fehlschlag wurde verworfen: 42 Rezepte eingebettet', String(await p.evaluate(() => (window.__texte || []).length)));
+    await p.evaluate(() => { window.__toasts = []; });
+    await aus(p); await einschalten(p);
+    ok(await warteAuf(p, () => (window.__toasts || []).some((t) => /Sinn-Suche bereit · 42 Rezepte gelesen/.test(t))), 'auch beim dritten Einschalten eine Meldung mit Zahl, nie nur „bereit“', JSON.stringify(await toasts(p)));
+    ok(!(await toasts(p)).some((t) => /^Sinn-Suche bereit$/.test(t)), 'kein „Sinn-Suche bereit“ ohne Zahl');
+    await p.context().close();
+  }
+
+  if (NUR.includes('7')) {
+    console.log('7 · jede Suche endet, auch wenn sie hängt');
+    const p = await seite({ art: 'gut', cache: true });
+    await p.evaluate(() => { globalThis.__semSuchFrist = 1500; });
+    ok(await warteAuf(p, () => (window.__toasts || []).some((t) => /Sinn-Suche bereit · 42/.test(t)), 15000), 'Selbst-Riegel: der Index ist gelesen');
+    await frage(p, 'das hängt');
+    const zuEnde = await warteAuf(p, () => /kam nicht zum Ende/.test(document.getElementById('sinn-status')?.textContent || '') && !!document.querySelector('#sinn-status [data-a=sinn-erneut]'), 6000);
+    ok(zuEnde, 'nach der Frist: „Die Suche nach Bedeutung kam nicht zum Ende“ mit „Erneut versuchen“', await status(p));
+    ok(!/sucht nach Bedeutung/.test(await status(p)), 'nicht mehr „sucht nach Bedeutung …“', await status(p));
+    await p.context().close();
+  }
+
+  if (NUR.includes('8')) {
+    console.log('8 · „passt zu …“: der Hinweis steht auch ohne Treffer');
+    const p = await seite({ art: 'gut', cache: true });
+    ok(await warteAuf(p, () => (window.__toasts || []).some((t) => /Sinn-Suche bereit · 42/.test(t)), 15000), 'Selbst-Riegel: der Index ist gelesen');
+    await frage(p, 'ein mixgetränk passend zu reis');
+    await warteAuf(p, () => /nach Bedeutung/.test(document.getElementById('sinn-status')?.textContent || ''), 6000);
+    ok(await p.evaluate(() => !document.querySelector('#sinn-treffer .karte')), 'Selbst-Riegel: keine Treffer nach Bedeutung', await status(p));
+    ok(await p.locator('#sinn-passt:visible').count() === 1 && /KI prüft/.test(await p.locator('#sinn-passt').innerText()), 'der Hinweis auf „KI prüft“ steht da');
     await p.context().close();
   }
 } catch (f) { rot++; console.log('  ✗ ROT: Absturz — ' + (f?.stack || f)); }

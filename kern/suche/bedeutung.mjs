@@ -54,8 +54,9 @@ export async function korpus(rezepte, katNameVon, { einbetten, fortschritt, fehl
       let roh;
       try { roh = await einbetten(text); if (!roh || !(roh.length > 0)) throw new Error('leerer Vektor'); }
       catch (f) { fehler++; if (!fehlerText) fehlerText = String((f && f.message) || f || 'unbekannt'); try { fehlschlag?.(f, r); } catch { /* Anzeige */ } fortschritt?.(i + 1, rezepte.length, { fehler }); continue; }
-      g = { text, vec: roh instanceof Float32Array ? roh : new Float32Array(roh) }; gemerkt.set(r.uid, g); fortschritt?.(i + 1, rezepte.length, { fehler });
+      g = { text, vec: roh instanceof Float32Array ? roh : new Float32Array(roh) }; gemerkt.set(r.uid, g);
     }
+    fortschritt?.(i + 1, rezepte.length, { fehler });   /* auch für behaltene Vektoren: „x von y“ steht immer da */
     aus.push({ label: String(r.name), anchorId: String(r.uid), passageVec: g.vec, text });
   }
   for (const k of gemerkt.keys()) if (!da.has(k)) gemerkt.delete(k);
@@ -102,9 +103,13 @@ export async function sucheBedeutung(match, anfrage, corpus, o = {}) {
    („Weniger passend · n“): nichts verschwindet still. Die Rangfolge unten ist der rohe Kosinus über ALLE Rezepte – auch unter dem Boden 0,80 von
    Modul 04, sonst stünde bei einer fremden Frage („Steuererklärung“) unten nichts. Der Ausschluss-Filter („ohne Fleisch“) gilt oben wie unten. */
 export const SINN_BIS = 12;
+/* Mit Worttreffern (Klaus 26.12.2026, Mixarium: „9 weitere Getränke, die nicht in den näheren Umkreis kommen“): unten nur, was den Boden von Modul 04
+   erreicht (SINN_BODEN), höchstens SINN_WENIGER_WORT. Ohne Worttreffer bleibt es bei SINN_BIS, auch unter dem Boden (Klaus 22.12.). */
+export const SINN_BODEN = 0.80, SINN_WENIGER_WORT = 5;
 /** Wie sucheBedeutung, gibt aber { oben, weniger } zurück (uids, die besten zuerst). o: { min, abstand, hoechstens, bis, embedding }. */
 export async function sucheBedeutungStufen(match, anfrage, corpus, o = {}) {
   const { bis = SINN_BIS, embedding = globalThis.SbkimEmbedding, ohne = [], ...wahl } = o;
+  if (!corpus || !corpus.length) return { oben: [], weniger: [] };   /* nichts zu suchen – und kein Fragevektor, der hängen könnte */
   const treffer = await match.queryLocal(anfrage, Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });
   /* ohne (Klaus 25.12.2026): was schon nach WORT dasteht. Die Schwelle misst weiter am besten Treffer ÜBERHAUPT – ein Worttreffer ganz vorn hebt
      keinen schwachen Bedeutungstreffer nach oben –, danach fällt es aus beiden Stufen heraus, und unten wird bis SINN_BIS aufgefüllt. */
@@ -119,7 +124,8 @@ export async function sucheBedeutungStufen(match, anfrage, corpus, o = {}) {
       rang = c.map((it) => ({ id: it.anchorId, kos: match.match(qv, it.passageVec) }));
     } catch (e) { console.warn('Rangfolge der Bedeutungssuche:', e?.message || e); }   /* dann bleibt die Rangfolge aus queryLocal (nur ab 0,80) */
   }
-  const weniger = rang.filter((t) => t.id && !da.has(t.id) && Number.isFinite(t.kos)).sort((a, b) => b.kos - a.kos).slice(0, Math.max(0, bis - oben.length)).map((t) => t.id);
+  const mitWort = weg.size > 0, platz = mitWort ? Math.min(SINN_WENIGER_WORT, Math.max(0, bis - oben.length)) : Math.max(0, bis - oben.length);
+  const weniger = rang.filter((t) => t.id && !da.has(t.id) && Number.isFinite(t.kos) && (!mitWort || t.kos >= SINN_BODEN)).sort((a, b) => b.kos - a.kos).slice(0, platz).map((t) => t.id);
   return { oben, weniger };
 }
 /** Fragt die Frage nach „passt zu …“? Dann sagt die App unter den Treffern, dass „KI prüft“ so etwas beurteilen kann. */

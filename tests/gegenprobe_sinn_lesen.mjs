@@ -7,6 +7,13 @@ import { spawn } from 'node:child_process';
 const WURZEL = process.cwd();
 const APP = 'neu/app.mjs', LES = 'neu/sinn-lesen.mjs', KERN = 'kern/suche/bedeutung.mjs', ABL = 'kern/oberflaeche/modellablage.mjs';
 const FAELLE = [
+  { teil: 'kern-schwelle', name: 'mit Worttreffern unten auch unter dem Boden', datei: KERN, alt: '(!mitWort || t.kos >= SINN_BODEN)', neu: 'true', rot: 'ohne: Worttreffer fallen' },
+  { teil: 'kern-schwelle', name: 'mit Worttreffern unten ohne Deckel', datei: KERN, alt: 'platz = mitWort ? Math.min(SINN_WENIGER_WORT, Math.max(0, bis - oben.length)) :', neu: 'platz = mitWort ? Math.max(0, bis - oben.length) :', rot: 'höchstens SINN_WENIGER_WORT unten' },
+  { teil: 'kern-schwelle', name: 'leerer Korpus fragt trotzdem', datei: KERN, alt: "  if (!corpus || !corpus.length) return { oben: [], weniger: [] };", neu: '', rot: 'leerer Korpus' },
+  { teil: 'kern', name: 'Fortschritt nur beim Einbetten', datei: KERN, alt: "    fortschritt?.(i + 1, rezepte.length, { fehler });   /* auch für behaltene", neu: "    if (0) fortschritt?.(i + 1, rezepte.length, { fehler });   /* auch für behaltene", rot: 'behaltene Vektoren' },
+  { teil: '6', name: 'Meldung ohne Zahl', datei: LES, alt: "semStatus(''); melde(fuelle(L('Sinn-Suche bereit · {0} Rezepte gelesen', 'Meaning search ready · {0} recipes read'), sem.korpus?.length || 0));", neu: "semStatus(''); melde('Sinn-Suche bereit');", rot: 'nach Aus/An' },
+  { teil: '7', name: 'Suche ohne Frist', datei: APP, alt: 'const st = await semMitFrist(sucheBedeutungStufen(', neu: 'const st = await ((x) => x)(sucheBedeutungStufen(', rot: 'nach der Frist' },
+  { teil: '8', name: 'kein Hinweis ohne Treffer', datei: APP, alt: 'const st = sinnTreffer(tr), passt = E.sinn && !st.length && istPasstFrage(s.frage) ?', neu: 'const st = sinnTreffer(tr), passt = false ?', rot: 'Hinweis auf „KI prüft“' },
   { teil: 'kern', name: 'korpus zählt keine Fehlschläge', datei: KERN, alt: 'catch (f) { fehler++;', neu: 'catch (f) {', rot: 'zählt Fehlschläge' },
   { teil: 'kern', name: 'kein Fortschritt beim Scheitern', datei: KERN, alt: "fortschritt?.(i + 1, rezepte.length, { fehler }); continue; }", neu: 'continue; }', rot: 'zählt Fehlschläge' },
   { teil: 'kern', name: 'ein leerer Vektor zählt als gelungen', datei: KERN, alt: " if (!roh || !(roh.length > 0)) throw new Error('leerer Vektor');", neu: '', rot: 'leerer Vektor' },
@@ -17,12 +24,12 @@ const FAELLE = [
   { teil: '1', name: 'einige gescheitert: nicht gemeldet', datei: LES, alt: "sem.teil = k.fehler ? semTeilText(k) : '';", neu: "sem.teil = '';", rot: 'scheitern einige' },
   { teil: '1', name: 'mit Fehlschlägen trotzdem eine Signatur', datei: LES, alt: "sem.sig = k.fehler ? '' : sig;", neu: 'sem.sig = sig;', rot: 'die nächste Suche versucht' },
   { teil: '1', name: 'Meldung ohne Grund', datei: LES, alt: "const semGrund = (k) => String(k.fehlerText || '').slice(0, 160);", neu: "const semGrund = () => '';", rot: 'den Grund' },
-  { teil: '1', name: 'Statuszeile der Suche ohne Lesefehler', datei: APP, alt: 'semStatus(f?.lesen ? f.message : f?.art ?', neu: 'semStatus(f?.art ?', rot: 'Statuszeile mit Zahl' },
+  { teil: '1', name: 'Statuszeile der Suche ohne Lesefehler', datei: APP, alt: 'semStatus(f?.lesen || f?.frist ? f.message : f?.art ?', neu: 'semStatus(f?.frist ? f.message : f?.art ?', rot: 'Statuszeile mit Zahl' },
   { teil: '1', name: 'beim Scheitern kein Lesen zu sehen', datei: LES, alt: "semStatus(t); w.text(t); w.anteil(n ? i / n : null); } });", neu: "semStatus(t); w.anteil(n ? i / n : null); } });", rot: 'das Lesen ist sichtbar' },
   { teil: '2', name: 'keine Selbstheilung', datei: LES, alt: 'if (!heilen || sem.geheilt) {', neu: 'if (true) {', rot: 'die App sagt, dass das Modell im Ordner' },
   { teil: '2', name: 'Heilung behält den Ordner', datei: LES, alt: "          try { delete globalThis.SBKIM_MODEL_ROOT; } catch { globalThis.SBKIM_MODEL_ROOT = undefined; }\n          korpusVergessen();", neu: '          korpusVergessen();', rot: 'ohne SBKIM_MODEL_ROOT' },
   { teil: '2', name: 'Heilung auch beim Start', datei: LES, alt: 'await semBereit({ heilen: false });', neu: 'await semBereit();', rot: 'Start: kein Neustart' },
-  { teil: '1', name: 'das Lese-Modul liegt auf dem Startweg', datei: APP, alt: "import { sucheBedeutungStufen, frischLaden as semFrisch } from '../kern/suche/bedeutung.mjs';", neu: "import { sucheBedeutungStufen, frischLaden as semFrisch } from '../kern/suche/bedeutung.mjs'; import './sinn-lesen.mjs';", rot: 'beim Start nicht geladen' },
+  { teil: '1', name: 'das Lese-Modul liegt auf dem Startweg', datei: APP, alt: "import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage } from '../kern/suche/bedeutung.mjs';", neu: "import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage } from '../kern/suche/bedeutung.mjs'; import './sinn-lesen.mjs';", rot: 'beim Start nicht geladen' },
   { teil: '3', name: 'kein Lesen beim Start', datei: APP, alt: "  if (E.sinn) setTimeout(() => (globalThis.requestIdleCallback", neu: "  if (false) setTimeout(() => (globalThis.requestIdleCallback", rot: 'nach dem Start, ohne Tipp' },
   { teil: '3', name: 'der Cache zählt nicht als „auf dem Gerät“', datei: LES, alt: 'return modellImCache(); }', neu: 'return false; }', rot: 'nach dem Start, ohne Tipp' },
   { teil: '3', name: 'Lesen beim Start ohne Fortschritt im Balken', datei: LES, alt: "semStatus(t); w.text(t); w.anteil(n ? i / n : null); } });", neu: "semStatus(t); } });", rot: 'Fortschritt ist sichtbar' },
@@ -35,7 +42,7 @@ const stellen = (f) => f.stellen || [{ datei: f.datei, alt: f.alt, neu: f.neu }]
 let tot = 0;
 for (const f of faelle) for (const s of stellen(f)) { const n = readFileSync(join(WURZEL, s.datei), 'utf8').split(s.alt).length - 1; if (n !== 1) { tot++; console.log(`  ✗ TOTER ANKER (${n}×): ${f.name} — ${s.datei}: ${s.alt.slice(0, 60)}`); } }
 if (process.env.NUR_ANKER) { console.log(`\n${faelle.length} Fälle · ${tot} tote Anker`); process.exit(tot ? 1 : 0); }
-const lauf = (cwd, teil) => new Promise((fertig) => { let aus = ''; const k = teil === 'kern' ? spawn('node', ['--test', 'test/kern-sinn-lesen.test.js'], { cwd }) : spawn('node', ['tests/smoke_neu_sinn_lesen.mjs'], { cwd, env: { ...process.env, WURZEL: cwd, NUR: teil } }); k.stdout.on('data', (d) => { aus += d; }); k.stderr.on('data', (d) => { aus += d; }); k.on('close', (c) => fertig({ c, aus })); });
+const lauf = (cwd, teil) => new Promise((fertig) => { let aus = ''; const k = teil === 'kern' ? spawn('node', ['--test', 'test/kern-sinn-lesen.test.js'], { cwd }) : teil === 'kern-schwelle' ? spawn('node', ['--test', 'test/kern-bedeutung-schwelle.test.js'], { cwd }) : spawn('node', ['tests/smoke_neu_sinn_lesen.mjs'], { cwd, env: { ...process.env, WURZEL: cwd, NUR: teil } }); k.stdout.on('data', (d) => { aus += d; }); k.stderr.on('data', (d) => { aus += d; }); k.on('close', (c) => fertig({ c, aus })); });
 let gefangen = 0, durch = 0, gestolpert = 0;
 async function fall(f) {
   const ort = mkdtempSync(join(tmpdir(), 'gegenprobe-sinnlesen-'));   /* jede Kopie hat ihre eigenen Ablagen */

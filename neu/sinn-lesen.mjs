@@ -52,20 +52,20 @@ export function sinnLesen(c) {
     });
   }
   const semNochmal = () => c.erneut();
-  function semFertigMelden(start = false) {
+  function semFertigMelden() {   /* immer mit Zahl, nie nur „bereit“ (Klaus 26.12.2026) */
     if (sem.teil) { semStatus(sem.teil, true); melde(sem.teil, L('Erneut versuchen', 'Try again'), semNochmal); return; }
-    semStatus(''); melde(start ? fuelle(L('Sinn-Suche bereit · {0} Rezepte gelesen', 'Meaning search ready · {0} recipes read'), sem.korpus?.length || 0) : L('Sinn-Suche bereit', 'Meaning search ready'));
+    semStatus(''); melde(fuelle(L('Sinn-Suche bereit · {0} Rezepte gelesen', 'Meaning search ready · {0} recipes read'), sem.korpus?.length || 0));
   }
   function semFehlerMelden(f) { const t = f?.lesen ? f.message : L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'); semStatus(t, true); melde(t, L('Erneut versuchen', 'Try again'), semNochmal); }
   function semVorbereiten() { semBereit().then(() => semFertigMelden()).catch(async (f) => { await c.frischNachFehler(f); semFehlerMelden(f); }); }
   /* Lesen beim Start: nur mit Modell in der Ablage oder im Cache, nie ein Download. */
   async function semModellDa() { try { if (await SR.bedeutungLiegtDa()) return true; } catch { /* weiter */ } return modellImCache(); }
   async function semBeimStart() {
-    if (!c.an() || sem.korpus || sem.laeuft) return;
+    if (!c.an() || sem.korpus?.length || sem.laeuft) return;
     if (!(await semModellDa())) return;
-    if (!c.an() || sem.korpus || sem.laeuft) return;
+    if (!c.an() || sem.korpus?.length || sem.laeuft) return;
     sem.laeuft = true;
-    try { await semBereit({ heilen: false }); semFertigMelden(true); }
+    try { await semBereit({ heilen: false }); semFertigMelden(); }
     catch (f) { console.warn('Sinn-Suche beim Start:', f?.message || f); await c.frischNachFehler(f); semFehlerMelden(f); }
     finally { sem.laeuft = false; }
   }

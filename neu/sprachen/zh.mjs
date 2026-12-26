@@ -376,7 +376,7 @@ export default {
   'Sinn-Suche einschalten?': '开启语义搜索？',
   'Sie findet Rezepte auch nach Bedeutung, zum Beispiel „etwas Süßes“ oder „Eintopf“. Dafür lädt die App einmalig ein Sprachmodell aus dem Netz (etwa 120 MB). Danach rechnet sie im Gerät; deine Rezepte gehen nirgendwohin.': '它还能按含义查找食谱，例如“甜一点的”或“炖菜”。为此应用会从网络一次性下载语言模型（约 120 MB）。之后在设备上计算；您的食谱不会发送到任何地方。',
   'Einschalten': '开启',
-  'Sinn-Suche bereit': '语义搜索已就绪',
+  'Die Suche nach Bedeutung kam nicht zum Ende. Die Wortsuche läuft weiter.': '语义搜索未能完成。按词搜索仍可使用。',
   'Die Sinn-Suche ließ sich nicht laden.': '无法加载语义搜索。',
   'Bitte zuerst einen Text einfügen.': '请先粘贴文字。',
   '{0} Zutaten und {1} Schritte erkannt. Bitte prüfen.': '识别出 {0} 种食材和 {1} 个步骤。请检查。',
