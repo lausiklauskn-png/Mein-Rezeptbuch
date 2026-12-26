@@ -14,7 +14,7 @@ const vec = async (t) => new Float32Array((await pipe(t, { pooling: 'mean', norm
 const g = { console: { log() {}, warn() {} }, Float32Array, Math, Object, Array, Promise, Error, Number, String, isFinite, JSON, Set, Map, RegExp, Date };
 g.window = g; g.globalThis = g; g.SbkimEmbedding = { embedQuery: (t) => vec('query: ' + t), embedPassage: (t) => vec('passage: ' + t) };
 vm.createContext(g); vm.runInContext(readFileSync(R + '/sbkim/04_match.js', 'utf8'), g);
-const FRAGEN = ['irgendwas mit kaffee', 'passendes getränk zu gulasch', 'etwas erfrischendes', 'für den winter', 'fisch', 'ohne fleisch', 'kuchen mit obst', 'steuererklärung abgeben', 'gulasch'];
+const FRAGEN = process.env.FRAGEN ? process.env.FRAGEN.split(',') : ['irgendwas mit kaffee', 'passendes getränk zu gulasch', 'etwas erfrischendes', 'für den winter', 'fisch', 'ohne fleisch', 'kuchen mit obst', 'steuererklärung abgeben', 'gulasch'];   /* FRAGEN=a,b: nur diese messen */
 /* Verfahrens-Vergleich (Sage docs/LEHRE-EMBEDDING-MATCH-KALIBRIERUNG.md, „Schnipsel-Mittel“): je Frage die Rezepte, die nach Augenmaß dazugehören.
    Gemessen wird die Lücke min(dazu) − max(nicht dazu) und der Rang der dazugehörigen – heute (ein Text je Rezept) gegen Schnipsel-Mittel
    (Name, Kategorie, Zutaten, erster Schritt einzeln eingebettet, die vier Paar-Kosinusse mit der Frage gemittelt). */

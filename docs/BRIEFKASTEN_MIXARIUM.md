@@ -14,6 +14,19 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AV · 25.12.2026 · Kern 0.55.1 → 0.56.0, PWA 0.43.0 (#606): Bedeutungssuche auch neben Worttreffern
+
+- **Klaus über die Hauptsitzung:** „bricht ja die Bedeutungssuche ab, weil sie schon etwas gefunden hat.“ Ersetzt ist die Regel vom 24.11.
+  „nach Bedeutung nur, wenn die Wortsuche nichts findet“ – ein ungefährer Worttreffer verhinderte sonst die Bedeutungssuche ganz.
+- **Kern (zum Nachziehen, sobald gemergt), `kern/suche/bedeutung.mjs`:** `sucheBedeutungStufen(…, { ohne: [ids] })` – die Worttreffer fallen aus
+  oben UND unten heraus, die Schwelle misst weiter am besten Treffer ÜBERHAUPT, unten wird bis `SINN_BIS` aufgefüllt. Kern-Fassung 0.56.0.
+- **App-seitig (bitte bei euch genauso):** Worttreffer sofort; Bedeutung nur, wenn Sinn-Suche an UND das Modell schon da ist (hier `sem.korpus`);
+  mit Worttreffern und ohne Modell kein Laden, keine Meldung. Überschrift „Passt auch nach Bedeutung“, Statuszeile „{0} nach Wort · {0} nach Bedeutung“
+  bzw. „nach Bedeutung nichts dazu“ (sechs Sprachen maschinell). Neu gezeichnet wird nur der Teil darunter (`#sinn-teil`), damit nichts springt.
+- **Gemessen mit dem echten Modell** (neu in `tests/sinn_messwerte.json`): „mango“ → 2 nach Wort, dazu Bora Bora und Tropical Creamwave;
+  „fleisch“ → 11 nach Wort, dazu Bärlauchsuppe und Bandnudeln mit Lachs.
+- Proben: `tests/smoke_neu_sinn_wort.mjs` 22 grün (auf main rot), `tests/gegenprobe_sinn_wort.mjs` 10 gefangen · 0 · 0 · 0.
+
 ## Runde AU · 22.12.2026 · Kern 0.55.0 → 0.55.1, PWA 0.42.1 (Kern 0.5x: Mikrofon-Fix, Mixarium bitte nachziehen)
 
 - **Fund (Workflow-Hauptsitzung, im Browser nachgestellt):** Diktat „Auf dem Gerät“ (Whisper) – wer „Stopp“ tippt, bevor `getUserMedia` fertig ist
@@ -31,18 +44,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - Proben: `tests/smoke_mikrofon_stopp.mjs` (gestelltes `getUserMedia` mit 1,5 s Verzögerung) 33 grün, auf main 14 grün · 19 ROT; Gegenprobe
   `tests/gegenprobe_mikrofon_stopp.mjs` 9 gefangen · 0 · 0 · 0. Beide laufen bei euch nur mit dem Kern (die Probe importiert die Kern-Module direkt).
 - Nicht gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (kein Zugriff aus dieser Sitzung).
-
-## Runde AT · 22.12.2026 · Kern 0.54.0 → 0.55.0, PWA 0.42.0 (Handbuch: Stichpunkte, Vorschau, „Zeigen“ – Kern für beide Apps)
-
-- **Klaus (22.12.2026):** Handbuch in Stichpunkten mit Einleitung, und *„Wenn ich mit der Maus auf den Punkt gehe, sehe ich als Vorschau ein Bild davon, und
-  die Stelle ist rot eingekreist.“* Das Mixarium hat es schon app-seitig (#371 → b60f7c9); hier steht der Kern, auf den es umziehen kann.
-- **Kern (zum Nachziehen, `tools/kern-nachziehen.mjs`):** `kern/oberflaeche/handbuch.mjs` – `punkt(t, …a).zeig(weg, wahl, bild = a[0])` (Form: Text, Weg,
-  Selektor, Bild), `handbuchHtml(h, { sprache, ic, esc })` (⚠ `sprache`, nicht `L`: übersetzt über `text()`, 6 Schlüssel in `kern/sprachen/*.mjs`),
-  `handbuchBinden(wurzel, { h, bildPfad, zeigen })`, `punktVon`, `sichtbar`, `warteAuf`, `zeigeRing`, `HANDBUCH_CSS`, `handbuchStil`. Die Wege bleiben
-  app-eigen (hier `hbWeg` in `neu/zusatz.mjs`, bei euch eure Wege); eure `ZIELE[kennung] = [weg, wahl, art]` passen auf `.zeig(weg, wahl, kennung)`.
-- **Drei Funde, die im Kern gelöst sind:** Vorschau beim Fokus nur mit `:focus-visible` · am Handy öffnet ein Tipp die Vorschau oft schon vor seinem Klick,
-  deshalb schließt ein Klick aufs 🖼 nur eine Vorschau, die älter als 400 ms ist (eure Messung „zweiter Tipp schließt“ fängt genau das) · die Vorschau hängt am
-  `body` (ein `transform` im Fenster verschiebt `position:fixed`). Dazu: `getClientRects` meldet auch Punkte in zugeklappten `details` – `checkVisibility()`.
-- ⚠ `.handbuch [hidden]{display:none}` steht im Kern, weil `li[data-hb]` `display:flex` trägt. Hier deckt es `app.css` (`[hidden]{display:none!important}`);
-  habt ihr diese Zeile nicht, braucht ihr die Kern-Regel.
-- Nicht gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (kein Zugriff aus dieser Sitzung); abgestimmt direkt mit der Mixarium-Handbuch-Sitzung.
