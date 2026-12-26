@@ -71,9 +71,9 @@
   "kern/sprachen/ru.mjs": "1f925aadfb8fa93fb98ccc2a72624854d82d608edbc2d493cb4d7dc9bf3bd61a",
   "kern/sprachen/schluessel.mjs": "1162cb68b280a25606f053ebad15aac0de59bb8cd9f0a5931910b84a7ee1bd15",
   "kern/sprachen/zh.mjs": "1460b6d7b80df02135a262c6d3c0501847ba89318ce5739e01c3097afde6d4c5",
-  "kern/suche/bedeutung.mjs": "95c4a0960f50450ae4ce3825e71a82067fb80e88bb7905b9ebc061f3bcc85490",
+  "kern/suche/bedeutung.mjs": "439826dc9daeef41c710524646544b489d1b70d8f61480d58caa7187f5baf7e0",
   "kern/suche/richter.mjs": "97977cf178aa950f6850f9fce81125b2eb41930a54219b8c6f8e8ba425d495a2",
-  "kern/suche/vektorspeicher.mjs": "bcdc28f34c062aa6886e83725b47145af4b6aebbe5ef6b635819c1580909a5a1",
+  "kern/suche/vektorspeicher.mjs": "9a056aafc2459f2bdaa042311b0e2dc524c9ed7b3d6bf8fd2680d263454d74b5",
   "kern/teilen/qr.mjs": "c27048aa1d29dbcf8f13e0a53bcb5387d1a14e1a1ca10c062c2dbe0089636963",
   "kern/zeit/tag.mjs": "a33a713ab7e758955baf66e9eda05effe863557a8f9d0f29eb9dfeadd0ec6712"
  }

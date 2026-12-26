@@ -17,7 +17,11 @@ export const VEKTOR_DIM = 384, BLOCK = 25;
    dieselbe ist wie in sbkim/03_embedding.js – sonst blieben alte Vektoren nach einem Wechsel stehen. */
 export const TRANSFORMERS_FASSUNG = '2.17.2';
 const ONNX = Object.entries(BEDEUTUNG.dateien).find(([d]) => d.endsWith('.onnx'));
-export const MODELL_KENNUNG = `${BEDEUTUNG.modell}@${BEDEUTUNG.revision.slice(0, 12)}#${ONNX ? ONNX[1][0].slice(0, 16) : '?'}|transformers-${TRANSFORMERS_FASSUNG}|passage`;
+/* Modell-unabhängig (Klaus 26.12.2026: „die Apps nutzen wahrscheinlich verschiedene Bedeutungsmodelle“): id + Revision + SHA der Gewichtsdatei +
+   Vektorlänge + Rechenart (quantisiert) + Fassung der Vorsilben („query: “/„passage: “) + Fassung von transformers.js. Vorbild Familienakte sameModel
+   (id, revision, dim). Ein Bestand OHNE Kennung gilt als genau dieses Modell (e5-small 761b726d): so liest niemand unnötig alles neu. */
+export const PRAEFIX_FASSUNG = 'e5-1';
+export const MODELL_KENNUNG = `${BEDEUTUNG.modell}@${BEDEUTUNG.revision.slice(0, 12)}#${ONNX ? ONNX[1][0].slice(0, 16) : '?'}|dim${VEKTOR_DIM}|q8|praefix-${PRAEFIX_FASSUNG}|transformers-${TRANSFORMERS_FASSUNG}`;
 
 /** SHA-256 eines Texts als Hex. ⚠ In Apps mit Tresor ist ein bloßer SHA-256 zu wenig (er verrät, ob ein bestimmter Text da ist): dort HMAC mit
  *  einem Schlüssel aus dem Tresor und alles versiegelt – siehe Bauregel. Rezeptbuch und Mixarium haben keinen Tresor für Rezepte. */
@@ -26,7 +30,7 @@ export async function fingerabdruck(text, subtle = globalThis.crypto?.subtle) {
   return [...new Uint8Array(roh)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 const LADEN = 'v';
-const gueltig = (e) => e && typeof e.uid === 'string' && /^[0-9a-f]{64}$/.test(e.fp || '') && typeof e.m === 'string'
+const gueltig = (e) => e && typeof e.uid === 'string' && /^[0-9a-f]{64}$/.test(e.fp || '') && (e.m === undefined || typeof e.m === 'string')
   && e.vec instanceof Float32Array && e.vec.length === VEKTOR_DIM && e.vec.every(Number.isFinite);
 const anfrage = (a) => new Promise((gut, schlecht) => { a.onsuccess = () => gut(a.result); a.onerror = () => schlecht(a.error); });
 const fertig = (t) => new Promise((gut, schlecht) => { t.oncomplete = () => gut(); t.onerror = () => schlecht(t.error); t.onabort = () => schlecht(t.error || new Error('abgebrochen')); });
@@ -54,7 +58,7 @@ export function vektorspeicher(dbName, { idb = globalThis.indexedDB } = {}) {
       const weg = []; let anderesModell = 0;
       for (const e of alle || []) {
         if (!gueltig(e)) { weg.push(e && e.uid); continue; }
-        if (e.m !== kennung) { anderesModell++; weg.push(e.uid); continue; }
+        if ((e.m ?? MODELL_KENNUNG) !== kennung) { anderesModell++; weg.push(e.uid); continue; }   /* ohne Kennung = das heutige Modell; nie zwei Modelle mischen */
         eintraege.set(e.uid, { fp: e.fp, vec: e.vec });
       }
       if (weg.length) await this.loeschen(weg.filter((u) => u != null)).catch(() => {});

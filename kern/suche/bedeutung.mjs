@@ -12,6 +12,7 @@ let ladung = null;
 const skript = (doc, src) => new Promise((gut, schlecht) => { const el = doc.createElement('script'); el.src = src; el.onload = () => gut(); el.onerror = () => schlecht(new Error('Baustein nicht geladen: ' + src)); doc.head.appendChild(el); });
 /** Lädt Modul 03 und 04 nacheinander (einmal). basis: Ordner der sbkim-Bausteine, z. B. '../sbkim/'. */
 export function ladeBausteine(basis, doc = document, w = window) {
+  workerVerfolgen(w);
   if (w.SbkimEmbedding && w.SbkimMatch) return Promise.resolve();
   if (!ladung) ladung = BAUSTEINE.reduce((p, b) => p.then(() => skript(doc, basis + b)), Promise.resolve()).catch((f) => { ladung = null; throw f; });
   return ladung;
@@ -19,11 +20,39 @@ export function ladeBausteine(basis, doc = document, w = window) {
 /* Hängendes Laden (Klaus 22.12.2026, Handy: das Sprachmodell lud, das Handy ging kurz zu, danach „ließ sich nicht laden“, und ein neuer Tipp startete
    nichts mehr). Modul 03 setzt seine Ladung nur bei einem FEHLER zurück; hängt ein Abruf oder der Worker, bleibt sie offen, bis die Seite neu geladen
    wird. sbkim/ ist eine Kanon-Kopie und bleibt unangetastet – darum hier: */
-/** Lädt Modul 03 frisch (neues Skript, eigener Zustand); eine hängende Ladung der alten Fassung wird nicht mehr abgewartet. */
+/* Den alten Worker beenden, bevor Modul 03 frisch geladen wird (Fund Workflow PDF, 26.12.2026: sonst laufen zwei). Modul 03 legt seinen Worker als
+   Modul-Worker aus einer blob:-Adresse an und gibt ihn nicht heraus; bis Sage es repariert (PR #1225), merkt sich der Kern solche Worker hier.
+   Die Apps legen selbst keine Worker an (gesucht in kern/ und neu/). */
+const MODUL03_WORKER = new Set();
+let verfolgt = false;
+function workerVerfolgen(w) {
+  if (verfolgt || !w || typeof w.Worker !== 'function') return; verfolgt = true;
+  const W0 = w.Worker;
+  const W1 = function (url, o) { const x = new W0(url, o); if (String(url).startsWith('blob:') && o && o.type === 'module') MODUL03_WORKER.add(x); return x; };
+  W1.prototype = W0.prototype; try { w.Worker = W1; } catch { /* gesperrt: dann bleibt es beim Alten */ }
+}
+/** Beendet die Worker, die Modul 03 angelegt hat. Zurück: wie viele. */
+export function alteWorkerBeenden() { let n = 0; for (const x of MODUL03_WORKER) { try { x.terminate(); n++; } catch { /* schon weg */ } } MODUL03_WORKER.clear(); return n; }
+/** Lädt Modul 03 frisch (neues Skript, eigener Zustand); eine hängende Ladung der alten Fassung wird nicht mehr abgewartet, ihr Worker beendet. */
 export function frischLaden(basis, doc = document, w = window) {
+  alteWorkerBeenden();
   try { delete w.SbkimEmbedding; } catch { w.SbkimEmbedding = undefined; }
   ladung = null;
   return skript(doc, basis + BAUSTEINE[0] + '?neu=' + Date.now()).then(() => (w.SbkimMatch ? undefined : ladeBausteine(basis, doc, w)));
+}
+/* Fristen in WACHZEIT (Fund Workflow PDF, 26.12.2026): ein Standby darf keine Frist auslösen. Gezählt wird nur, solange die Seite sichtbar ist;
+   ist sie verborgen, ruht die Uhr. Eine Frist ist ein Wächter gegen Hängen, keine Grenze für die Dauer: für das Lesen des ganzen Bestands gibt es
+   NIE eine Gesamtfrist, nur die Frist je einzelner Einbettung. */
+/** Endet nach ms Wachzeit ohne Antwort mit fehler(). doc: für visibilitychange (ohne: gewöhnliche Uhr). */
+export function mitWachfrist(zusage, ms, { doc = globalThis.document, fehler = () => new Error('Frist abgelaufen') } = {}) {
+  let rest = ms, ab = 0, uhr = 0, aus = null;
+  const verborgen = () => !!doc && doc.visibilityState === 'hidden';
+  const anhalten = () => { if (uhr) { clearTimeout(uhr); uhr = 0; rest -= Date.now() - ab; } };
+  const laufen = () => { if (!uhr && !verborgen()) { ab = Date.now(); uhr = setTimeout(() => aus?.(fehler()), Math.max(0, rest)); } };
+  const sicht = () => (verborgen() ? anhalten() : laufen());
+  const abbruch = new Promise((_, nein) => { aus = nein; });
+  doc?.addEventListener?.('visibilitychange', sicht); laufen();
+  return Promise.race([Promise.resolve(zusage), abbruch]).finally(() => { anhalten(); aus = null; doc?.removeEventListener?.('visibilitychange', sicht); });
 }
 /** Wartet auf eine Ladung mit Wächter. Kommt frist ms lang kein Fortschritts-Ereignis, endet sie mit dem Fehler art 'haengt'; abbrechen(art)
  *  beendet sie sofort (art 'unterbrochen'). zuletzt(): Zeitpunkt des letzten Fortschritts. Die Ladung selbst läuft weiter, wird aber nicht mehr abgewartet. */
@@ -53,7 +82,8 @@ export async function korpus(rezepte, katNameVon, { einbetten, fortschritt, fehl
     if (!g || g.text !== text) {
       let roh;
       try { roh = await einbetten(text); if (!roh || !(roh.length > 0)) throw new Error('leerer Vektor'); }
-      catch (f) { fehler++; if (!fehlerText) fehlerText = String((f && f.message) || f || 'unbekannt'); try { fehlschlag?.(f, r); } catch { /* Anzeige */ } fortschritt?.(i + 1, rezepte.length, { fehler }); continue; }
+      catch (f) { if (f && f.abbruch) throw f;   /* hängt das Modell (Frist je Einbettung), endet das Lesen hier; das Gelesene ist blockweise gespeichert */
+        fehler++; if (!fehlerText) fehlerText = String((f && f.message) || f || 'unbekannt'); try { fehlschlag?.(f, r); } catch { /* Anzeige */ } fortschritt?.(i + 1, rezepte.length, { fehler }); continue; }
       g = { text, vec: roh instanceof Float32Array ? roh : new Float32Array(roh) }; gemerkt.set(r.uid, g);
       await gelungen?.(r, g.vec);   /* Vektorspeicher: blockweise ablegen */
     }

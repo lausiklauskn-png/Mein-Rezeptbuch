@@ -34,7 +34,7 @@ import { weiterNachStart } from '../kern/oberflaeche/modellablage.mjs';
 import { zine } from './zine.mjs';
 import { kreativbuch } from './kreativbuch.mjs';
 import { notizbuch } from './notizbuch.mjs';
-import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage, nachPassung } from '../kern/suche/bedeutung.mjs';
+import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage, nachPassung, mitWachfrist } from '../kern/suche/bedeutung.mjs';
 import { woche, planen, ausAltemMenu, tagIso, portionenIm, portionenSetzen, entplanenMit, planAufraeumen } from '../kern/modell/plan.mjs';
 import { text as spText, fuelle, sprache as sprWahl, kennt as sprKennt, sprachName, SPRACHEN, gebiet, ladeTabelle } from '../kern/oberflaeche/sprache.mjs';
 import { schluessel as schluesselLager, ANBIETER, erklaerung as schlErklaerung, formPasst, pruefeSchluessel, schluesselAdresse } from '../kern/ki/schluessel.mjs';
@@ -391,7 +391,7 @@ const W = wartenEinrichten(document);
 /* Lesen, Selbstheilung, Lesen beim Start (R8, CLAUDE.md): neu/sinn-lesen.mjs, erst geladen, wenn die Sinn-Suche gebraucht wird. */
 let semMod = null;
 const semUi = () => (semMod ||= import('./sinn-lesen.mjs').then((m) => m.sinnLesen({ L, sem, W, SR, melde, semStatus, an: () => !!E.sinn, rezepte: () => Z.rezepte.filter(istInhalt),
-  katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept, frist: semFrist, erneut: () => A['sinn-erneut'](), frischNachFehler: semFrischNachFehler, vektorDb: 'KuechenKern-vektoren-' + ausgabe.name })).catch((f) => { semMod = null; throw f; }));
+  katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept, frist: semFrist, erneut: () => A['sinn-erneut'](), frischNachFehler: semFrischNachFehler, vektorDb: 'KuechenKern-vektoren-' + ausgabe.name, frage: (t, x, j) => frageP(t, `<p>${esc(x)}</p>`, j) })).catch((f) => { semMod = null; throw f; }));
 const semBereit = (o) => semUi().then((u) => u.bereit(o));
 function semVorbereiten() { semUi().then((u) => u.vorbereiten()).catch(() => melde(L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'))); }
 const semBeimStart = () => semUi().then((u) => u.beimStart()).catch(() => {});
@@ -425,9 +425,8 @@ async function semLauf(f) {
 /* Jede Suche endet mit einem Ergebnis oder einer Meldung (Klaus 26.12.2026: „sucht nach Bedeutung …“ blieb stehen): nach SEM_SUCHFRIST ohne Antwort
    eine Meldung mit „Erneut versuchen“. globalThis.__semSuchFrist: kürzer nur für Proben. */
 const SEM_SUCHFRIST = 30000;
-function semMitFrist(zusage) {
-  let uhr; const frist = +globalThis.__semSuchFrist || SEM_SUCHFRIST;
-  return Promise.race([zusage, new Promise((_, nein) => { uhr = setTimeout(() => nein(Object.assign(new Error(L('Die Suche nach Bedeutung kam nicht zum Ende. Die Wortsuche läuft weiter.', 'The meaning search did not finish. Word search keeps working.')), { frist: true })), frist); })]).finally(() => clearTimeout(uhr));
+function semMitFrist(zusage) {   /* in Wachzeit: ein Standby löst sie nicht aus. Sie gilt nur für die Suche selbst (Frage einbetten, vergleichen), nie für das Lesen davor. */
+  return mitWachfrist(zusage, +globalThis.__semSuchFrist || SEM_SUCHFRIST, { fehler: () => Object.assign(new Error(L('Die Suche nach Bedeutung kam nicht zum Ende. Die Wortsuche läuft weiter.', 'The meaning search did not finish. Word search keeps working.')), { frist: true }) });
 }
 async function semFrischNachFehler() { sem.korpus = null; sem.sig = ''; try { await semFrisch('../sbkim/'); } catch (e) { console.warn('Sinn-Suche neu laden:', e?.message || e); } }
 document.addEventListener('visibilitychange', () => {
