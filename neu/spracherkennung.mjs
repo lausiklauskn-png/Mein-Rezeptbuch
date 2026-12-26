@@ -10,7 +10,7 @@
 // keinen mit (Chromium ohne Googles Schlüssel; der Aufruf endet mit „network“). In der Windows-App ist Whisper der Weg.
 import { STUFEN_FOLGE, STUFEN, stufenName, ladeGroesse, mb, speicherUrteil, urteilText, GOOGLE_VORZUG, probesatz, trefferquote,
   stufeDa, belegt, stufeLaden, stufeLoeschen, erkenne, rechenStand, aufnehmen, geraetErkennung, freigebenImHintergrund, geladeneStufe, freigeben, ABLAGE } from '../kern/oberflaeche/spracherkennung.mjs';
-import { nativAndroid, paket, holen, umziehen, vorhanden, entfernen, eintragen, andereApps, geladenVon, hfUrl, paketGroesse, mikroErlaubnis,
+import { nativAndroid, paket, holen, umziehen, vorhanden, liegtDa, entfernen, eintragen, andereApps, geladenVon, hfUrl, paketGroesse, mikroErlaubnis,
   WHISPER_ORDNER, BEDEUTUNG_ORDNER } from '../kern/oberflaeche/modellablage.mjs';
 import { SPRECH_SPRACHEN, sprechName, sprachCode, fehlerText, diktiere, spracheBruecke, geraetSprache, geraetVerfuegbar, browserErkennung } from '../kern/oberflaeche/diktat.mjs';
 import { istHuelle } from '../kern/oberflaeche/dateiausgabe.mjs';
@@ -235,6 +235,13 @@ export function spracherkennung(app) {
     return true;
   }
 
+  /** Liegt das Bedeutungsmodell schon in der gewählten Ablage (nur Namen und Größen, ohne Prüfsumme und ohne Abruf)? Für das Lesen beim Start. */
+  async function bedeutungLiegtDa() {
+    if (!nativ) return false;
+    try { const st = await nativ.stand(); if (!st || !st.gewaehlt) return false; } catch { return false; }
+    return liegtDa(nativ, paket('bedeutung'));
+  }
+
   /* ---------- Aktionen ---------- */
   A['sr-weg'] = (b) => { const e = Ez(), w = b.dataset.weg; if ((w === 'geraet' && !irgendeine()) || (w === 'system' && !sysP) || (w === 'google' && !googleDa())) return; e.weg = w; if (w === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); sichern(); zeichne(); };
   A['sr-nehmen'] = (b) => { const e = Ez(); e.stufe = b.dataset.st; e.weg = 'geraet'; sichern(); zeichne(); melde(fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufenName(e.stufe, spr()))); };
@@ -283,5 +290,5 @@ export function spracherkennung(app) {
   freigebenImHintergrund(document);
   /** Nach einem Neustart während der Mikrofon-Frage: Testfeld wieder öffnen. */
   const weiter = (w) => { if (w && w.wo === 'testfeld') T.offen = true; };
-  return { thema, diktatWahl, moeglich, stand, geladeneStufe, mikro, bedeutungBereit, weiter, wegJetzt };
+  return { thema, diktatWahl, moeglich, stand, geladeneStufe, mikro, bedeutungBereit, bedeutungLiegtDa, weiter, wegJetzt };
 }

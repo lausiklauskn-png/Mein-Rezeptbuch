@@ -7,9 +7,14 @@ import { spawn } from 'node:child_process';
 const WURZEL = process.cwd();
 const CSS = 'neu/app.css', APP = 'neu/app.mjs', KERN = 'kern/suche/bedeutung.mjs', ZUS = 'neu/zusatz.mjs';
 const FAELLE = [
+  { teil: '4', name: 'Worttreffer nicht nach Passung', datei: APP, alt: "    const tr = wortFolge(finde(s.frage));", neu: "    const tr = finde(s.frage);", rot: 'neu gezeichnet bei derselben Frage' },
+  /* benannte Grenze: E.sinn in wortFolge und das Zurücksetzen von sem.fuer beim Ausschalten decken einander – ein gemeinsamer Fall */
+  { teil: '4', name: 'nach Passung auch bei Sinn-Suche aus', stellen: [{ datei: APP, alt: "const wortFolge = (tr) => (E.sinn && sem.korpus?.length && sem.kos &&", neu: "const wortFolge = (tr) => (sem.kos &&" }, { datei: APP, alt: "if (E.sinn) { E.sinn = false; sem.ids = []; sem.weniger = []; sem.fuer = '';", neu: "if (E.sinn) { E.sinn = false; sem.ids = []; sem.weniger = [];" }], rot: 'Sinn-Suche ausgeschaltet: wieder die eigene' },
+  { teil: '4', name: 'umsortiert durch Neuzeichnen', datei: APP, alt: "    if (s.ansicht === 'start' && nWort && $('sinn-teil')) { wortUmsortieren();", neu: "    if (false) {", rot: 'dieselben Elemente, nur umgestellt' },
+  { teil: 'kern', name: 'ohne Wert vorn statt hinten', datei: KERN, alt: 'return [...mit, ...ohne].map((x) => x.r);', neu: 'return [...ohne, ...mit].map((x) => x.r);', rot: 'nachPassung' },
   { teil: '1', name: 'Bedeutung wieder nur ohne Worttreffer', datei: APP, alt: "return E.sinn && sem.fuer === s.frage.trim().toLowerCase() ?", neu: "return E.sinn && !wort.length && sem.fuer === s.frage.trim().toLowerCase() ?", rot: 'danach kommen Bedeutungstreffer' },
-  { teil: '1', name: 'die App gibt die Worttreffer nicht an den Kern', datei: APP, alt: "{ ohne: wort.map((r) => r.uid) }", neu: '{}', rot: 'füllt bis 12' },
-  { teil: '1', name: 'der Kern lässt Worttreffer unten stehen', datei: KERN, alt: 'da = new Set([...oben, ...weg]);', neu: 'da = new Set(oben);', rot: 'füllt bis 12' },
+  { teil: '1', name: 'die App gibt die Worttreffer nicht an den Kern', datei: APP, alt: "{ ohne: wort.map((r) => r.uid) }", neu: '{}', rot: '„Weniger passend“ mit Worttreffern' },   /* bis R8: „füllt bis 12“ */
+  { teil: 'kern', name: 'der Kern lässt Worttreffer unten stehen', datei: KERN, alt: 'da = new Set([...oben, ...weg]);', neu: 'da = new Set(oben);', rot: 'ohne: Worttreffer fallen' },   /* seit R8 im Kern-Test: unten ist gedeckelt, und sinnTreffer filtert im Browser ohnehin (benannte Grenze: die beiden decken einander dort) */
   { teil: 'kern', name: 'der Kern lässt Worttreffer oben stehen', datei: KERN, alt: ".filter((id) => id && !weg.has(id))", neu: '.filter((id) => id)', rot: 'ohne: Worttreffer fallen' },
   /* benannte Grenze: der Filter in sinnTreffer und der im Kern decken einander oben – nur zusammen sabotiert sieht der Browser ein Doppel */
   { teil: '1', name: 'oben doppelt (Kern und App ohne Filter)', stellen: [{ datei: KERN, alt: ".filter((id) => id && !weg.has(id))", neu: '.filter((id) => id)' }, { datei: APP, alt: 'welche.filter((u) => !da.has(u)).map(rezept)', neu: 'welche.map(rezept)' }], rot: 'nichts doppelt' },
@@ -18,7 +23,7 @@ const FAELLE = [
   { teil: '1', name: 'alles wird neu gezeichnet', datei: APP, alt: "if (s.ansicht === 'start' && nWort && $('sinn-teil'))", neu: "if (false)", rot: 'dieselben Elemente' },
   { teil: '1', name: 'Statuszeile ohne die Zahl nach Wort', datei: APP, alt: "sem.status = (nWort ?", neu: "sem.status = (false ?", rot: 'nennt beides' },
   /* benannte Grenze: die Riegel in semPlanen und semLauf decken einander (semLauf kommt nur über semPlanen dorthin) – ein gemeinsamer Fall */
-  { teil: '2', name: 'mit Worttreffern lädt das Modell', stellen: [{ datei: APP, alt: "  if (finde(s.frage).length && !sem.korpus) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }", neu: '' }, { datei: APP, alt: '  if (finde(s.frage).length && !sem.korpus) return;', neu: '' }], rot: 'init nicht gerufen' },
+  { teil: '2', name: 'mit Worttreffern lädt das Modell', stellen: [{ datei: APP, alt: "  if (finde(s.frage).length && !sem.korpus?.length) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }", neu: '' }, { datei: APP, alt: '  if (finde(s.frage).length && !sem.korpus?.length) return;', neu: '' }], rot: 'init nicht gerufen' },
 ];
 const nur = process.env.NUR_FALL || '', faelle = FAELLE.filter((f) => !nur || f.name.includes(nur));
 const stellen = (f) => f.stellen || [{ datei: f.datei, alt: f.alt, neu: f.neu }];

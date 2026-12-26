@@ -14,6 +14,39 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AW · 26.12.2026 · Kern 0.56.0 → 0.57.0, PWA 0.44.0 (Entwurf, Auftrag R8): Sinn-Suche liest sichtbar und verlässlich
+
+- **Klaus (Rezeptbuch-APK 0.43.0):** schaltet er die Sinn-Suche ein, sieht er im Mixarium (APK und PWA) und in der Rezeptbuch-PWA das Lesen, in der
+  Rezeptbuch-APK nicht; neue Rezepte findet er dort nur nach Wort. Erwartung: ist die Sinn-Suche an, wird der Inhalt einmal gelesen, danach sind auch
+  neue Rezepte nach Sinn zu finden.
+- **Befund im Code:** `korpus()` hatte beim Fehlschlag von `einbetten` ein `catch { continue; }` – still, ohne Fortschritt, und mit leerem Korpus stand
+  trotzdem „Sinn-Suche bereit“ da. Auf main mit gestelltem Modul 03 nachgestellt: genau Klaus' Bild. ⚠ Die Ursache in seiner APK ist **nicht belegt**
+  (Vermutung: das Modell aus dem Ordner „KI-Modelle“ startet, aber das Einbetten wirft).
+- **Kern (zum Nachziehen, `tools/kern-nachziehen.mjs`):** `korpus()` zählt Fehlschläge und nennt den ersten Grund (`fehler`, `fehlerText`, `gesamt`
+  am Array, nicht aufzählbar; die Rückgabe bleibt ein Array), Fortschritt auch beim Scheitern (`fortschritt(i, n, { fehler })`), Rückruf
+  `fehlschlag`, `korpusVergessen()`. `modellImCache()` sieht im Cache Storage „transformers-cache“ nach, ob die vier Dateien des Modells liegen,
+  ohne etwas abzurufen und ohne einen leeren Cache anzulegen. `modellablage.liegtDa()` = `vorhanden()` ohne Prüfsumme.
+- **App-seitig (bitte bei euch genauso):** einige gescheitert → „n von m Rezepten konnten nicht gelesen werden (Grund)“ mit „Erneut versuchen“, die
+  übrigen sind suchbar, ohne Signatur (die nächste Suche versucht die fehlenden); alle gescheitert → Fehler, kein „bereit“. Kam das Modell aus dem
+  Ordner (`SBKIM_MODEL_ROOT`): einmal ohne den Ordner frisch laden (`frischLaden`), die App sagt es, der Ordner bleibt; beim Start nie von selbst (dort
+  kein Download), dann „„Erneut versuchen“ lädt es neu“. **Lesen beim Start:** Sinn-Suche an UND Modell in der Ablage (`liegtDa`) oder im Cache
+  (`modellImCache`) → im Leerlauf lesen, mit Ladebalken und „Sinn-Suche bereit · n Rezepte gelesen“; sonst nichts. Ablage und `init` nur einmal je
+  Ladung (`isReady`), nicht mehr bei jeder Suche. 7 neue Texte, sechs Sprachen maschinell. Die App-Logik steht in `neu/sinn-lesen.mjs` (lädt erst
+  mit eingeschalteter Sinn-Suche; der Startweg wurde sonst messbar schwerer). Für das Sprach-Werkzeug: `const { L, … } = c;` mit L zuerst.
+- Proben: `tests/smoke_neu_sinn_lesen.mjs` 31 grün (auf main rot), `tests/gegenprobe_sinn_lesen.mjs` 22 gefangen · 0 · 0 · 0, `test/kern-sinn-lesen.test.js` (6).
+- **Nachtrag (Fotos Tab S6):**
+  - ein leerer Index gilt nie als bereit (`korpus?.length`); der Kern sucht bei leerem Korpus nicht;
+  - jede Suche hat eine Frist (`semMitFrist`, 30 s, dann eine Meldung);
+  - „bereit“ kommt immer mit Zahl;
+  - der „KI prüft“-Hinweis bei „passt zu“ steht auch ohne Treffer;
+  - bei Worttreffern zeigt „Weniger passend“ nur Einträge ab `SINN_BODEN` 0,80 und höchstens `SINN_WENIGER_WORT` 5 (Kern);
+  - „Nach Passung“ (Klaus' Wahl): Ist die Sinn-Suche an und der Index da, stehen die Worttreffer nach Kosinus (Kern `nachPassung`, `kos` aus `sucheBedeutungStufen`); Treffer ohne Vektor kommen ans Ende; umsortiert wird mit denselben Elementen, die Scrollposition bleibt.
+- **Vektorspeicher** (Klaus: „Es muss funktionieren“): Kern `kern/suche/vektorspeicher.mjs`, Bauregel `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`.
+  - IndexedDB je App (`KuechenKern-vektoren-mixarium`); nachgelesen wird nur der Unterschied.
+  - Ist alles aktuell, lädt kein Modell und kein Ladebalken erscheint.
+  - In `sinn-lesen.mjs`: `vektorDb` mitgeben, und `semLauf` ruft `semBereit({ suche: true })` auf.
+- Gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (siehe Mixarium-PR).
+
 ## Runde AV · 25.12.2026 · Kern 0.55.1 → 0.56.0, PWA 0.43.0 (#606): Bedeutungssuche auch neben Worttreffern
 
 - **Klaus über die Hauptsitzung:** „bricht ja die Bedeutungssuche ab, weil sie schon etwas gefunden hat.“ Ersetzt ist die Regel vom 24.11.
@@ -26,21 +59,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Gemessen mit dem echten Modell** (neu in `tests/sinn_messwerte.json`): „mango“ → 2 nach Wort, dazu Bora Bora und Tropical Creamwave;
   „fleisch“ → 11 nach Wort, dazu Bärlauchsuppe und Bandnudeln mit Lachs.
 - Proben: `tests/smoke_neu_sinn_wort.mjs` 22 grün (auf main rot), `tests/gegenprobe_sinn_wort.mjs` 10 gefangen · 0 · 0 · 0.
-
-## Runde AU · 22.12.2026 · Kern 0.55.0 → 0.55.1, PWA 0.42.1 (Kern 0.5x: Mikrofon-Fix, Mixarium bitte nachziehen)
-
-- **Fund (Workflow-Hauptsitzung, im Browser nachgestellt):** Diktat „Auf dem Gerät“ (Whisper) – wer „Stopp“ tippt, bevor `getUserMedia` fertig ist
-  (Erlaubnis-Abfrage von Android, Sprachwechsel), bekam das Mikrofon danach trotzdem geöffnet, und es schloss nie; die Aufnahme-Zusage hing. Ursache in
-  `aufnehmen`: `ende()` prüfte `onaudioprocess === null` – vor dem Start ist das immer null, also tat ein früher Stopp nichts.
-- **Kern (zum Nachziehen, `tools/kern-nachziehen.mjs`), `kern/oberflaeche/spracherkennung.mjs`:** ein früher Stopp beendet `aufnehmen` sofort mit
-  `{ abgebrochen: true, audio: leer }`, ein danach aufgehendes Mikrofon wird beim Eintreffen geschlossen (`getTracks().forEach(t => t.stop())`); nur EINE
-  Aufnahme zugleich (ein neues `aufnehmen` stoppt das alte); neu `beiOffen()`; `geraetErkennung` meldet die Phase **`'startet'`** bis zum Mikrofon, dann
-  `'hoert'`, gibt nach einem frühen Stopp nichts an Whisper und lässt bei einem zweiten `start()` keinen zweiten Strom offen.
-- **App-seitig (bitte bei euch genauso):** Text für die Phase `startet` „Mikrofon startet …“ (hier in `diktatWahl`, `phase.startet`); im Testfeld
-  `T.laeuft = 'startet'` mit bedienbarem „Fertig“, `beiOffen` schaltet auf „hört zu“, und ein Ergebnis mit `abgebrochen` geht nicht an die Stufen.
-  Sprachtabellen: Schlüssel „Mikrofon startet …“ in sechs Sprachen (maschinell).
-- **Nachtrag:** scheitert der Aufbau NACH dem Öffnen (AudioContext, ScriptProcessor oder Verbinden wirft), schliesst `aufnehmen` das Mikrofon
-  und meldet den Fehler. Habt ihr eine Mikrofonwahl (`deviceId`, `mikrofone()`), prüft dort, ob ein Stopp während der Wahl ankommt – hier gibt es keine.
-- Proben: `tests/smoke_mikrofon_stopp.mjs` (gestelltes `getUserMedia` mit 1,5 s Verzögerung) 33 grün, auf main 14 grün · 19 ROT; Gegenprobe
-  `tests/gegenprobe_mikrofon_stopp.mjs` 9 gefangen · 0 · 0 · 0. Beide laufen bei euch nur mit dem Kern (die Probe importiert die Kern-Module direkt).
-- Nicht gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (kein Zugriff aus dieser Sitzung).

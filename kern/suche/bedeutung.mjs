@@ -42,17 +42,43 @@ export function passage(r, katName = '') {
   return [String(r.name), ...(Array.isArray(r.flavors) ? r.flavors : []), ...(Array.isArray(r.ings) ? r.ings.map((z) => (z && (z.name || z.origName)) || '') : []), katName, ...merkmaleVon(r).flatMap((m) => [merkmalName(m, 'de'), merkmalName(m, 'en')])].filter(Boolean).join(', ');   // Merkmale nur, wo gesetzt: sonst bleibt der Text gleich und nichts wird neu eingelesen
 }
 const gemerkt = new Map();   // uid → { text, vec }
-/** Baut den Korpus für alle Rezepte. Ein Rezept, dessen Suchtext sich nicht geändert hat, wird nicht neu eingebettet. */
-export async function korpus(rezepte, katNameVon, { einbetten, fortschritt } = {}) {
-  const aus = [], da = new Set();
+/* Kein stilles Scheitern (Klaus 26.12.2026; bis Kern 0.56 `catch { continue; }`): Fehlschläge zählen, Grund und Fortschritt auch beim Scheitern. */
+/** Baut den Korpus für alle Rezepte. Ein Rezept, dessen Suchtext sich nicht geändert hat, wird nicht neu eingebettet.
+ *  o: { einbetten, fortschritt(i, n, { fehler }), fehlschlag(f, r), gelungen(r, vec) }. Am Array (nicht aufzählbar): fehler, fehlerText, gesamt. */
+export async function korpus(rezepte, katNameVon, { einbetten, fortschritt, fehlschlag, gelungen } = {}) {
+  const aus = [], da = new Set(); let fehler = 0, fehlerText = '';
   for (let i = 0; i < rezepte.length; i++) {
     const r = rezepte[i], text = passage(r, katNameVon(r)); da.add(r.uid);
     let g = gemerkt.get(r.uid);
-    if (!g || g.text !== text) { let roh; try { roh = await einbetten(text); } catch { continue; } g = { text, vec: roh instanceof Float32Array ? roh : new Float32Array(roh) }; gemerkt.set(r.uid, g); fortschritt?.(i + 1, rezepte.length); }
+    if (!g || g.text !== text) {
+      let roh;
+      try { roh = await einbetten(text); if (!roh || !(roh.length > 0)) throw new Error('leerer Vektor'); }
+      catch (f) { fehler++; if (!fehlerText) fehlerText = String((f && f.message) || f || 'unbekannt'); try { fehlschlag?.(f, r); } catch { /* Anzeige */ } fortschritt?.(i + 1, rezepte.length, { fehler }); continue; }
+      g = { text, vec: roh instanceof Float32Array ? roh : new Float32Array(roh) }; gemerkt.set(r.uid, g);
+      await gelungen?.(r, g.vec);   /* Vektorspeicher: blockweise ablegen */
+    }
+    fortschritt?.(i + 1, rezepte.length, { fehler });   /* auch für behaltene Vektoren: „x von y“ steht immer da */
     aus.push({ label: String(r.name), anchorId: String(r.uid), passageVec: g.vec, text });
   }
   for (const k of gemerkt.keys()) if (!da.has(k)) gemerkt.delete(k);
+  Object.defineProperties(aus, { fehler: { value: fehler }, fehlerText: { value: fehlerText }, gesamt: { value: rezepte.length } });
   return aus;
+}
+/** Legt einen Vektor in den Merker (aus dem Vektorspeicher, Fingerabdruck geprüft): korpus() bettet ihn dann nicht neu ein. */
+export function korpusMerken(uid, text, vec) { gemerkt.set(uid, { text, vec }); }
+/** Vergisst alle gemerkten Vektoren (nach einem Modellwechsel). */
+export function korpusVergessen() { gemerkt.clear(); }
+/* Lesen beim Start nur, wenn das Modell sicher da ist: transformers.js 2.17.2 legt es im Cache „transformers-cache“ unter der Adresse bei Hugging Face ab. */
+export const MODELL_CACHE = 'transformers-cache';
+export const MODELL_DATEIEN = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'];
+/** Liegt das Modell vollständig im Cache? Ohne Abruf, ohne einen leeren Cache anzulegen; im Zweifel false. */
+export async function modellImCache({ caches = globalThis.caches, modell = 'Xenova/multilingual-e5-small', host = 'https://huggingface.co/' } = {}) {
+  try {
+    if (!caches || typeof caches.has !== 'function' || !(await caches.has(MODELL_CACHE))) return false;
+    const c = await caches.open(MODELL_CACHE);
+    for (const d of MODELL_DATEIEN) if (!(await c.match(`${host}${modell}/resolve/main/${d}`))) return false;
+    return true;
+  } catch { return false; }
 }
 /* Schwelle der Bedeutungssuche (Hauptsitzung 22.12.2026, Klaus: „Irgendwas mit Kaffee“ ergab 12 von 13 Treffern, „passendes Getränk zu Gulasch“
    12 bunt gemischte). Bis hier gab sucheBedeutung immer die besten 12 zurück und warf den Wert weg. Gemessen mit dem echten Modell
@@ -80,9 +106,13 @@ export async function sucheBedeutung(match, anfrage, corpus, o = {}) {
    („Weniger passend · n“): nichts verschwindet still. Die Rangfolge unten ist der rohe Kosinus über ALLE Rezepte – auch unter dem Boden 0,80 von
    Modul 04, sonst stünde bei einer fremden Frage („Steuererklärung“) unten nichts. Der Ausschluss-Filter („ohne Fleisch“) gilt oben wie unten. */
 export const SINN_BIS = 12;
+/* Mit Worttreffern (Klaus 26.12.2026, Mixarium: „9 weitere Getränke, die nicht in den näheren Umkreis kommen“): unten nur, was den Boden von Modul 04
+   erreicht (SINN_BODEN), höchstens SINN_WENIGER_WORT. Ohne Worttreffer bleibt es bei SINN_BIS, auch unter dem Boden (Klaus 22.12.). */
+export const SINN_BODEN = 0.80, SINN_WENIGER_WORT = 5;
 /** Wie sucheBedeutung, gibt aber { oben, weniger } zurück (uids, die besten zuerst). o: { min, abstand, hoechstens, bis, embedding }. */
 export async function sucheBedeutungStufen(match, anfrage, corpus, o = {}) {
   const { bis = SINN_BIS, embedding = globalThis.SbkimEmbedding, ohne = [], ...wahl } = o;
+  if (!corpus || !corpus.length) return { oben: [], weniger: [] };   /* nichts zu suchen – und kein Fragevektor, der hängen könnte */
   const treffer = await match.queryLocal(anfrage, Math.max(1, corpus.length), { corpus, hybrid: true, exclude: true });
   /* ohne (Klaus 25.12.2026): was schon nach WORT dasteht. Die Schwelle misst weiter am besten Treffer ÜBERHAUPT – ein Worttreffer ganz vorn hebt
      keinen schwachen Bedeutungstreffer nach oben –, danach fällt es aus beiden Stufen heraus, und unten wird bis SINN_BIS aufgefüllt. */
@@ -97,8 +127,18 @@ export async function sucheBedeutungStufen(match, anfrage, corpus, o = {}) {
       rang = c.map((it) => ({ id: it.anchorId, kos: match.match(qv, it.passageVec) }));
     } catch (e) { console.warn('Rangfolge der Bedeutungssuche:', e?.message || e); }   /* dann bleibt die Rangfolge aus queryLocal (nur ab 0,80) */
   }
-  const weniger = rang.filter((t) => t.id && !da.has(t.id) && Number.isFinite(t.kos)).sort((a, b) => b.kos - a.kos).slice(0, Math.max(0, bis - oben.length)).map((t) => t.id);
-  return { oben, weniger };
+  const mitWort = weg.size > 0, platz = mitWort ? Math.min(SINN_WENIGER_WORT, Math.max(0, bis - oben.length)) : Math.max(0, bis - oben.length);
+  const weniger = rang.filter((t) => t.id && !da.has(t.id) && Number.isFinite(t.kos) && (!mitWort || t.kos >= SINN_BODEN)).sort((a, b) => b.kos - a.kos).slice(0, platz).map((t) => t.id);
+  return { oben, weniger, kos: Object.fromEntries(rang.filter((t) => t.id && Number.isFinite(t.kos)).map((t) => [t.id, t.kos])) };
+}
+/* „Nach Passung“ (Klaus 26.12.2026): ist die Sinn-Suche an und der Index gelesen, stehen die Worttreffer nach Kosinus absteigend. Ein Treffer ohne
+   Wert (sein Einbetten scheiterte) kommt ans Ende, in eigener Reihenfolge; Gleichstand behält die eigene Reihenfolge. */
+/** Ordnet eine Liste nach kos (Kennung → Kosinus, aus sucheBedeutungStufen). id(r): Kennung eines Eintrags. */
+export function nachPassung(liste, kos, id = (r) => r.uid) {
+  const mit = [], ohne = [];
+  (liste || []).forEach((r, i) => { const k = kos ? kos[id(r)] : undefined; (Number.isFinite(k) ? mit : ohne).push({ r, i, k }); });
+  mit.sort((a, b) => b.k - a.k || a.i - b.i);
+  return [...mit, ...ohne].map((x) => x.r);
 }
 /** Fragt die Frage nach „passt zu …“? Dann sagt die App unter den Treffern, dass „KI prüft“ so etwas beurteilen kann. */
 export const istPasstFrage = (f) => /\b(passt|passen|passend\w*|dazu|harmonier\w*)\b|\bzu\s+(dem|der|den|einem|einer)?\s*\S{3,}/i.test(String(f || ''));

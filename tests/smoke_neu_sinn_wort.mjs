@@ -8,7 +8,7 @@
 import { createRequire } from 'node:module';
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { readFileSync } from 'node:fs'; import { extname, join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const WURZEL = process.env.WURZEL || process.cwd(), NUR = (process.env.NUR || '1,2,3').split(',');
+const WURZEL = process.env.WURZEL || process.cwd(), NUR = (process.env.NUR || '1,2,3,4').split(',');
 const MESS = JSON.parse(readFileSync(join(WURZEL, 'tests/sinn_messwerte.json'), 'utf8'));
 const TYP = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer(async (q, a) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; try { const d = await readFile(join(WURZEL, p)); a.writeHead(200, { 'content-type': TYP[extname(p)] || 'application/octet-stream' }); a.end(d); } catch { a.writeHead(404); a.end(); } });
@@ -79,11 +79,13 @@ try {
     ok(wort.length === 2 && wort.some((x) => x.startsWith('Tropische Kokostraum')) && wort.some((x) => x.startsWith('Tropical-Sunrise')), 'nach Wort: Tropische Kokostraum-Bowle und Tropical-Sunrise-Bowle', JSON.stringify(wort));
     ok(sinn.length === 2 && sinn.includes('Bora Bora') && sinn.includes('Tropical Creamwave'), 'nach Bedeutung dazu: Bora Bora und Tropical Creamwave (gemessen)', JSON.stringify(sinn));
     ok(!wort.some((x) => sinn.includes(x) || wen.includes(x)), 'nichts doppelt: kein Worttreffer steht oben oder unten bei der Bedeutung', JSON.stringify({ wort, sinn, wen }));
-    ok(wen.length === 10 && wen[0] === 'Melya', '„Weniger passend“ füllt bis 12 auf, in Rangfolge (Melya zuerst)', JSON.stringify(wen));
+    /* ersetzt (R8, Klaus 26.12.2026): mit Worttreffern unten nur ab dem Boden 0,80, höchstens 5, Kosinus absteigend – nicht mehr bis 12 aufgefüllt */
+    const kosM = (n) => (MESS.mango.find((x) => x.l === n) || {}).c;
+    ok(wen.length >= 1 && wen.length <= 5 && wen[0] === 'Melya' && wen.every((n) => kosM(n) >= 0.80) && wen.every((n, i) => i === 0 || kosM(wen[i - 1]) >= kosM(n)), '„Weniger passend“ mit Worttreffern: nur ab 0,80, höchstens 5, absteigend (Melya zuerst)', JSON.stringify(wen.map((n) => n + ' ' + kosM(n))));
     ok(/^Passt auch nach Bedeutung/.test(await ueberSinn(p)), 'die Überschrift heißt „Passt auch nach Bedeutung“', await ueberSinn(p));
-    ok(/2 nach Wort · 2 nach Bedeutung · 10 weniger passend/.test(await status(p)), 'die Statuszeile nennt beides: 2 nach Wort · 2 nach Bedeutung · 10 weniger passend', await status(p));
-    const nachher = await p.evaluate(() => { const g = document.getElementById('wort-treffer'); return { y: window.scrollY, top: g.getBoundingClientRect().top, marke: g.firstElementChild.__marke || '' }; });
-    ok(nachher.marke === 'alt', 'die Worttreffer sind dieselben Elemente (nicht neu gezeichnet)', JSON.stringify(nachher));
+    ok(new RegExp('2 nach Wort · 2 nach Bedeutung · ' + wen.length + ' weniger passend').test(await status(p)), 'die Statuszeile nennt beides: 2 nach Wort · 2 nach Bedeutung · n weniger passend', await status(p));
+    const nachher = await p.evaluate(() => { const g = document.getElementById('wort-treffer'); return { y: window.scrollY, top: g.getBoundingClientRect().top, marke: [...g.children].some((e) => e.__marke === 'alt') ? 'alt' : '' }; });
+    ok(nachher.marke === 'alt', 'die Worttreffer sind dieselben Elemente (nicht neu gezeichnet; seit „Nach Passung“ dürfen sie die Stelle tauschen)', JSON.stringify(nachher));
     ok(Math.abs(nachher.y - vorher.y) < 1 && Math.abs(nachher.top - vorher.top) < 1, 'die Liste springt nicht: Scrollposition und Lage der Worttreffer bleiben', JSON.stringify({ vorher, nachher }));
     await frage(p, 'Fleisch'); await warteAuf(p, () => /nach Wort · /.test(document.getElementById('sinn-status')?.textContent || '') && /Bärlauch/.test(document.getElementById('sinn-treffer')?.textContent || ''));
     const w2 = await namen(p, '#wort-treffer'), s2 = await namen(p, '#sinn-treffer'), n2 = (await weniger(p)).namen;
@@ -113,6 +115,36 @@ try {
     await frage(p, 'Mango'); await warte(1200);
     const z = await p.evaluate(() => ({ init: window.__init || 0, sinn: !!document.getElementById('sinn-treffer'), st: !!document.getElementById('sinn-status'), wort: document.querySelectorAll('#wort-treffer .karte').length }));
     ok(z.wort === 2 && z.init === 0 && !z.sinn && !z.st, 'Sinn-Suche aus: nur die Worttreffer, kein Laden, keine Statuszeile', JSON.stringify(z));
+    await p.context().close();
+  }
+  if (NUR.includes('4')) {
+    console.log('4 · „Nach Passung“ (Klaus 26.12.2026): Sinn-Suche an und Index da → Worttreffer nach Kosinus; Sinn-Suche aus → eigene Reihenfolge');
+    const kos = (n) => (MESS.ananas.find((x) => n.startsWith(x.l)) || {}).c;
+    const aus_ = await seite({ sinn: false });
+    await frage(aus_, 'Ananas'); await warte(1200);
+    const eigen = await namen(aus_, '#wort-treffer');
+    ok(eigen.length >= 3, 'Selbst-Riegel: „Ananas“ hat mehrere Worttreffer', JSON.stringify(eigen));
+    ok(!eigen.every((n, i) => i === 0 || kos(eigen[i - 1]) >= kos(n)), 'Selbst-Riegel: die eigene Reihenfolge ist NICHT schon nach Kosinus (sonst misst das Sortieren nichts)', JSON.stringify(eigen.map((n) => n + ' ' + kos(n))));
+    await frage(aus_, ''); await frage(aus_, 'Ananas'); await warte(900);
+    ok(JSON.stringify(await namen(aus_, '#wort-treffer')) === JSON.stringify(eigen), 'Sinn-Suche aus: die Folge bleibt die eigene', JSON.stringify(await namen(aus_, '#wort-treffer')));
+    await aus_.context().close();
+    const p = await seite({ hoehe: 420 });
+    await frage(p, 'Irgendwas mit Kaffee'); await warteAuf(p, () => /nach Bedeutung/.test(document.getElementById('sinn-status')?.textContent || ''));
+    await frage(p, 'Ananas'); await warte(100);
+    const vor = await p.evaluate(() => { const g = document.getElementById('wort-treffer'); [...g.children].forEach((e) => { e.__marke = e.dataset.uid; }); window.scrollTo(0, 120); return { y: window.scrollY, n: g.children.length }; });
+    ok(JSON.stringify(await namen(p, '#wort-treffer')) === JSON.stringify(eigen), 'bevor die Bedeutungssuche fertig ist: die eigene Reihenfolge', JSON.stringify(await namen(p, '#wort-treffer')));
+    await warteAuf(p, () => /nach Wort/.test(document.getElementById('sinn-status')?.textContent || ''));
+    const neu = await namen(p, '#wort-treffer');
+    ok(neu.length === eigen.length && neu.every((n, i) => i === 0 || kos(neu[i - 1]) >= kos(n)), 'danach: die Worttreffer stehen nach Kosinus absteigend', JSON.stringify(neu.map((n) => n + ' ' + kos(n))));
+    ok(neu.slice(0, 4).map((n) => n.split(' ')[0]).join(',') === 'Bora,Tropical-Sunrise-Bowle,Tropical,Tropische', 'Bora Bora vor Sunrise vor Creamwave vor Kokostraum', JSON.stringify(neu));
+    const nach = await p.evaluate(() => { const g = document.getElementById('wort-treffer'); return { y: window.scrollY, gleich: [...g.children].every((e) => e.__marke === e.dataset.uid) }; });
+    ok(nach.gleich, 'dieselben Elemente, nur umgestellt (nicht neu gezeichnet)', JSON.stringify(nach));
+    ok(Math.abs(nach.y - vor.y) < 1, 'die Scrollposition bleibt', JSON.stringify({ vor, nach }));
+    await p.fill('#suchfeld', 'Ananas '); await warte(60);   /* dieselbe Frage, neu gezeichnet – noch bevor die Suche erneut läuft */
+    const neu2 = await namen(p, '#wort-treffer');
+    ok(JSON.stringify(neu2) === JSON.stringify(neu), 'neu gezeichnet bei derselben Frage: gleich nach Passung, ohne zu warten', JSON.stringify(neu2));
+    await p.locator('[data-a=sinn]:visible').first().click(); await warte(300);
+    ok(JSON.stringify(await namen(p, '#wort-treffer')) === JSON.stringify(eigen), 'Sinn-Suche ausgeschaltet: wieder die eigene Reihenfolge', JSON.stringify(await namen(p, '#wort-treffer')));
     await p.context().close();
   }
 } catch (f) { rot++; console.log('  ✗ ROT: Absturz — ' + (f?.message || f)); }

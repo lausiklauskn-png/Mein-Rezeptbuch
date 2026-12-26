@@ -2785,3 +2785,132 @@ anspringen.“* **Ersetzt** ist die Regel vom 24.11. („nach Bedeutung nur, wen
   (ein Anker nachgezogen). Lighthouse (Handy, je 5 abwechselnd, Median): main 68 · FCP 3,303 s · LCP 10,068 s · TBT 52 ms → 68 · 3,302 s · 10,059 s · 45 ms.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das echte Modell lief nur in Node · Kern 0.56.0 (Option `ohne`) · mit geladenem Modell läuft jetzt bei jeder Wortsuche eine Bedeutungssuche mit (350 ms nach dem Tippen; am Tablet nicht gemessen).
 - Veröffentlicht 26.12.2026 nach Klaus' Ja („Ja, du kannst beide herausgeben“); Mixarium zieht Kern 0.56.0 nach (10.0.88).
+
+## 🔎 Sinn-Suche liest sichtbar und verlässlich (Auftrag R8, Klaus 26.12.2026, PWA 0.44.0, Kern 0.57.0)
+
+Klaus (Rezeptbuch-APK 0.43.0): schaltet er die Sinn-Suche ein, sieht er im Mixarium und in der Rezeptbuch-PWA das Lesen („x von y“), in der
+Rezeptbuch-APK nicht; neue Rezepte findet er dort nur nach Wort. Erwartung: ist die Sinn-Suche an, wird der Inhalt einmal gelesen, danach sind auch neue
+Rezepte nach Sinn zu finden.
+- **Befund:** `korpus()` (`kern/suche/bedeutung.mjs`) hatte beim Fehlschlag von `einbetten` ein `catch { continue; }` – das Rezept fiel still heraus,
+  ohne Fortschritt (der kam nur bei Erfolg), und mit leerem Korpus stand trotzdem „Sinn-Suche bereit“ da. Auf main mit gestelltem Modul 03 nachgestellt:
+  genau Klaus' Bild. ⚠ **Die Ursache in seiner APK ist nicht belegt** (Vermutung der Hauptsitzung: das Modell aus dem Ordner „KI-Modelle“ startet,
+  aber das Einbetten wirft). Das hier ist die Absicherung, nicht der Nachweis.
+- **Ersetzt:** das stille `continue` (jetzt gezählt: `fehler`, `fehlerText`, `gesamt` am Array, nicht aufzählbar; Fortschritt auch beim Scheitern,
+  `fortschritt(i, n, { fehler })`); „Sinn-Suche bereit“ nach einem leeren Korpus; die Regel „gelesen wird nur beim Einschalten und bei einer Suche“;
+  `SR.bedeutungBereit` und `init` bei JEDER Suche (jetzt einmal je Ladung, `isReady`; die Prüfsumme der 118-MB-Datei lief sonst jedes Mal).
+- **Einige gescheitert:** „n von m Rezepten konnten nicht gelesen werden (Grund)“ mit „Erneut versuchen“, die übrigen sind suchbar; ohne Signatur,
+  also versucht die nächste Suche die fehlenden noch einmal. **Alle gescheitert:** Fehler (`f.lesen`), kein „bereit“, Statuszeile und Meldung mit Zahl.
+- **Selbstheilung:** kam das Modell aus dem Ordner (`SBKIM_MODEL_ROOT`, Modul 03 nicht schon selbst auf Hugging Face zurückgefallen), wird EINMAL ohne
+  den Ordner frisch geladen (`frischLaden`, aus dem Netz wie in der PWA), die App sagt es, der Ordner wird nicht gelöscht (`sem.geheilt`,
+  `sem.ohneOrdner`, je Sitzung). Beim Lesen nach dem Start geschieht das nie von selbst: dann „„Erneut versuchen“ lädt es neu aus dem Netz“.
+- **Lesen beim Start:** Sinn-Suche an UND Modell sicher auf dem Gerät → 2,5 s nach dem Start im Leerlauf lesen, Ladebalken „Sinn-Suche liest: x von y
+  Rezepten“, danach „Sinn-Suche bereit · n Rezepte gelesen“. „Auf dem Gerät“ = Ablage gewählt und das Modell liegt dort (Kern `liegtDa`: Namen und
+  Größen, ohne Prüfsumme) ODER die vier Dateien liegen im Cache Storage „transformers-cache“ unter ihrer Adresse bei Hugging Face (Kern
+  `modellImCache`, ohne Abruf, ohne einen leeren Cache anzulegen). Sonst liest die App beim Start nicht.
+- **Bauart:** Lesen, Selbstheilung und Lesen beim Start stehen in `neu/sinn-lesen.mjs` und laden erst, wenn die Sinn-Suche gebraucht wird
+  (Einschalten, Suche, Start mit eingeschalteter Sinn-Suche); `neu/app.mjs` ist dadurch kleiner als auf main. Im Vorrat des Service Workers.
+- **Proben:** `tests/smoke_neu_sinn_lesen.mjs` (5 Teile, Modul 03/04 gestellt, `NUR=1…5`) **31 grün · 0 ROT**; auf main Teil 1 0 grün · 7 ROT (Absturz
+  am fehlenden „Erneut versuchen“; die Meldung war „Sinn-Suche bereit“), Teil 2 0 · 7, Teil 3 2 · 3, Teil 5 3 · 1, Teil 4 grün (dort geschieht nichts).
+  `test/kern-sinn-lesen.test.js` 6 · Gegenprobe `tests/gegenprobe_sinn_lesen.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`) **22 gefangen · 0 durchgerutscht · 0 aus
+  falschem Grund · 0 tote Anker**. ⚠ Der erste volle Lauf meldete **19 · 1 · 1**, beide im Prüfwerkzeug: die Statuszeile wurde gemessen, bevor die Suche
+  neu gelesen hatte (der alte Text stand noch da), und „alle gescheitert: trotzdem bereit“ hält auch der Teil-Riegel („42 von 42“), die rote Zeile trug
+  die Zahl. Eine Regel ist raus: `gemerkt.delete` beim Fehlschlag – ein geänderter Text wird ohnehin neu versucht. `npm test` 630 · 0; Nachbarn grün:
+  `smoke_neu` 188, `smoke_neu_sinn_wort` 22, `smoke_neu_sinn_vollbild` 31.
+- **Lighthouse** (lokal, python http.server, Handy-Profil, je 5 Läufe abwechselnd, Median, zwei Runden): FCP 3,35/3,35 s und 3,30/3,30 s, LCP
+  9,96 → 10,07 s und 10,07 → 10,15 s. ⚠ LCP lag beide Male etwa 0,1 s höher; die Kontrolle **main gegen main** auf zwei Servern ergab 9,98 gegen 10,08 s –
+  derselbe Abstand, also Streuung. Startweg roh +1,5 KB (bedeutung.mjs +1,8, modellablage.mjs +0,5, spracherkennung.mjs +0,4, app.mjs −1,1).
+  Eine erste Fassung mit allem in `app.mjs` (roh +9,6 KB) lag bei FCP 3,31 → 3,45 s; darum das eigene Modul.
+- ⚠ **Benannte Grenzen:** am Gerät nichts gemessen; die Ursache in Klaus' APK nicht belegt · die Bibliothek transformers.js (jsDelivr) liegt nicht im
+  Vorrat des Service Workers; beim Lesen nach dem Start kann sie also aus dem Netz kommen (das Modell nicht) · `modellImCache` kennt nur die Adresse
+  „main“ bei Hugging Face (wie Modul 03 lädt); liegt das Modell anders im Cache, liest die App beim Start nicht · die Selbstheilung gilt je Sitzung: nach
+  einem Neustart wird der Ordner wieder versucht und scheitert wieder sichtbar · die Rezeptbuch-Probe stellt `SBKIM_MODEL_ROOT` vor dem Start, nicht über
+  die echte Ablage (`SR.bedeutungBereit` braucht die APK).
+
+### Nachtrag R8 (Klaus 26.12.2026, Fotos vom Tab S6): „nur an“, „sucht nach Bedeutung …“ bleibt stehen, „Weniger passend“ zu weit
+
+- **Befund, auf main nachgestellt** (gestelltes Modul 03: Einbetten der Rezepte wirft, Einbetten der Frage antwortet nie):
+  - Einschalten ergab „Sinn-Suche bereit“ ohne Ladebalken, weil das Scheitern schneller ist als dessen 250 ms.
+  - Aus und An ohne Neuladen las nicht neu; wieder kam sofort „bereit“.
+  - Bei einer Suche blieb „sucht nach Bedeutung …“ stehen. Ein leerer Index `[]` ist in JS wahr. Die Rangfolge holte danach einen Fragevektor, ohne Frist.
+  - **Der Code ist in beiden Apps gleich; anders war der Zustand der laufenden App.** Warum das Einbetten im Rezeptbuch scheitert und im Mixarium nicht, ist nicht belegt.
+- **Leerer Index nie „bereit“:** Statt nur zu prüfen, ob ein Index da ist, wird jetzt `sem.korpus?.length` geprüft, in `semPlanen`, `semLauf` und beim Lesen nach dem Start. Der Kern sucht bei leerem Korpus nicht und holt keinen Fragevektor.
+- **Meldung immer mit Zahl:** „Sinn-Suche bereit · n Rezepte gelesen“, auch beim Einschalten. „Sinn-Suche bereit“ ohne Zahl gibt es nicht mehr. Der Fortschritt kommt auch für Rezepte, deren Vektor schon gemerkt ist.
+- **Jede Suche endet:** `semMitFrist` gibt nach `SEM_SUCHFRIST` = 30 s die Meldung „Die Suche nach Bedeutung kam nicht zum Ende. Die Wortsuche läuft weiter.“ mit „Erneut versuchen“.
+- **„passt zu …“:** Der Hinweis auf „KI prüft“ steht auch dann, wenn es keine Treffer nach Bedeutung gibt (`#sinn-passt` in `sinnTeil`).
+- **„Weniger passend“ bei Worttreffern** (Klaus, Mixarium: „9 weitere Getränke, die nicht in den näheren Umkreis kommen“):
+  - nur Einträge ab `SINN_BODEN` = 0,80, höchstens `SINN_WENIGER_WORT` = 5;
+  - liegt keiner darüber, entfällt der eingeklappte Teil;
+  - ohne Worttreffer bleibt es bei bis zu 12, auch unter 0,80 (Klaus 22.12.);
+  - **Ersetzt** ist „bis 12 aufgefüllt“; `smoke_neu_sinn_wort` und der Kern-Test sind benannt nachgezogen.
+- **Folge, gemessen** mit dem echten Modell an den 13 Getränken des Mixariums:
+  - Oben und unten stand schon streng nach Kosinus.
+  - Die Worttreffer stehen in der Folge des Bestands, etwa bei „ananas“: 0,8413 · 0,833 · 0,816 · 0,8376.
+  - An der Folge der Worttreffer ist nichts geändert. Die Frage liegt bei der Hauptsitzung bzw. Klaus.
+  - „Weniger passend“ bei Worttreffern, vorher → jetzt: mango 9 → 2, ananas 8 → 2, heiß 11 → 4, zitrone 8 → 0, minze 12 → 1.
+- ⚠ **Nicht gebaut:** „Aus und An verwerfen den Index“. Die Probe konnte ihn von seinem Fehlen nicht unterscheiden; der erste Gegenprobe-Lauf meldete den Fall als durchgerutscht.
+  - Ein gescheiterter Index bleibt ohnehin nie stehen: Er wird verworfen und Modul 03 frisch geladen.
+  - Ein unvollständiger Index hat keine Signatur, ein geänderter Inhalt ändert die Signatur.
+  - Teil 6 der Probe misst genau den Weg „erst gescheitert, dann Aus und An“.
+- **Proben:**
+  - `smoke_neu_sinn_lesen`: **43 grün · 0 ROT**. Die neuen Teile 6–8 sind auf main rot: 0 · 5, 1 · 2, 1 · 2.
+  - Kern-Tests: `kern-sinn-lesen` 7, `kern-bedeutung-schwelle` 16.
+  - Gegenproben, je voll gefahren:
+    - `gegenprobe_sinn_lesen` **29 gefangen · 0 · 0 · 0**. Der Lauf davor meldete 29 · 1 durchgerutscht; das war der Aus/An-Riegel oben.
+    - `gegenprobe_sinn_wort` **10 · 0 · 0 · 0**. Der Lauf davor meldete 8 · 1 · 1: zwei Fälle zeigten noch auf „füllt bis 12“, einer ist in den Kern-Test gewandert, weil `sinnTreffer` ihn im Browser deckt.
+    - `gegenprobe_sinn_vollbild` **25 · 0 · 0 · 0**.
+  - ⚠ Nach meinem ersten Commit hatte `gegenprobe_sinn_vollbild` **drei tote Anker**, weil Code in `neu/sinn-lesen.mjs` gewandert war. Gemeldet hatte ich sie nicht; jetzt sind sie nachgezogen.
+  - `npm test` 634 · 0. Nachbarn: `smoke_neu_sinn_vollbild` 31, `smoke_neu_sinn_wort` 22, `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main).
+- **Lighthouse** (5 Läufe abwechselnd, Median): FCP 3,35 / 3,35 s, LCP main 10,14 / Zweig 10,07 s. Der Startweg ist roh um 3,6 KB gewachsen.
+
+### „Nach Passung“: Worttreffer nach Kosinus (Klaus 26.12.2026, über die Hauptsitzung)
+
+- **Was gilt:** Ist die Sinn-Suche an und der Index gelesen, stehen die Worttreffer nach Kosinus absteigend. Ist die Sinn-Suche aus oder kein Index da, bleibt die eigene Reihenfolge.
+  - Ein Worttreffer ohne Vektor (sein Einbetten scheiterte) kommt ans Ende, in eigener Reihenfolge.
+  - Bei gleichem Wert bleibt die eigene Reihenfolge.
+  - Umgesetzt in Kern `nachPassung(liste, kos)`. `sucheBedeutungStufen` gibt dazu `kos` mit, den Kosinus jedes Rezepts.
+- ⚠ **Ausnahme vom „nichts springt“ aus R7, von Klaus so gewählt:** Ist die Bedeutungssuche fertig, stellt `wortUmsortieren()` die Worttreffer einmal um. Es sind dieselben Elemente, nur verschoben; die Scrollposition bleibt.
+- **Gemessen** mit dem echten Modell, „ananas“ neu in `tests/sinn_messwerte.json`: Bora Bora 0,8413 · Tropical-Sunrise-Bowle 0,8376 · Tropical Creamwave 0,833 · Tropische Kokostraum-Bowle 0,816. Vorher stand Sunrise an vierter Stelle.
+- **Proben:** `smoke_neu_sinn_wort` Teil 4 mit **10 grün**; auf main rot (2 ROT, Sunrise steht hinten).
+  - In Teil 1 ist eine Zusicherung benannt ersetzt: Statt „das erste Element ist dasselbe“ gilt jetzt „dieselben Elemente“.
+  - Kern-Tests +2. Gegenprobe `gegenprobe_sinn_wort` **14 gefangen · 0 · 0 · 0**.
+  - ⚠ Zuerst rutschten zwei Fälle durch, weil die Probe zwei Wege nicht ging: neu Zeichnen bei derselben Frage und Ausschalten nach dem Sortieren.
+  - ⚠ **Benannte Grenze:** `E.sinn` in `wortFolge` und das Zurücksetzen von `sem.fuer` beim Ausschalten decken einander; dafür gibt es einen gemeinsamen Fall.
+
+## 💾 Vektoren der Sinn-Suche überleben den Neustart, gelesen wird nur der Unterschied (Klaus 26.12.2026: „Es muss funktionieren.“)
+
+Bauregel für alle Apps mit Bedeutungssuche: **[`docs/BAUREGEL_VEKTOREN_NACHLESEN.md`](docs/BAUREGEL_VEKTOREN_NACHLESEN.md)**.
+- **Kern `kern/suche/vektorspeicher.mjs`:** lädt erst mit der Sinn-Suche, über `neu/sinn-lesen.mjs`.
+  - **Ablage:** IndexedDB `KuechenKern-vektoren-<ausgabe>`, also je Ausgabe getrennt: Rezeptbuch, Muttis, Mixarium.
+  - **Je Eintrag:** uid, SHA-256 über `passage()`, `Float32Array(384)` und die Modellkennung.
+  - **Modellkennung** `MODELL_KENNUNG`: Modell, Revision und SHA der ONNX-Datei aus dem Pin der Ablage, dazu `transformers-2.17.2` und `passage`.
+    Eine Probe besteht darauf, dass die Fassung dieselbe ist wie in `sbkim/03_embedding.js`.
+  - **Abgleich:** `abgleichVorbereiten` rechnet nur Fingerabdrücke. `korpusAbgleichen` legt die gespeicherten Vektoren in den Merker des Kerns (`korpusMerken`), bettet nur Neues und Geändertes ein, speichert blockweise (`BLOCK` = 25, Rückruf `gelungen` aus `korpus()`) und löscht, was es nicht mehr gibt.
+- **Anzeige:**
+  - Ist alles aktuell, lädt **kein Modell** und es gibt **keinen Ladebalken**, nur „Sinn-Suche bereit · 42 Rezepte gelesen“. Das Modell kommt erst mit der ersten Suche (`semBereit({ suche: true })`).
+  - Gibt es einen Unterschied, steht dort „n neue/geänderte Rezepte werden gelesen: x“.
+  - Bei neuer Kennung: „Neues Sprachmodell – alle Rezepte werden einmal neu gelesen“.
+  - Bei vollem Speicher sagt die App es einmal und läuft im Arbeitsspeicher weiter.
+- **Beim Start** liest die App auch ohne Modell auf dem Gerät, wenn alles im Speicher liegt. Ist etwas zu lesen, liest sie nur, wenn das Modell schon da ist.
+- **Ersetzt:**
+  - Bis hier rechnete jeder Neustart alle Rezepte neu.
+  - `semBereit` lud das Modell immer, auch ohne Unterschied.
+  - „Einschalten liest neu“ heißt jetzt Abgleich, nicht alles neu einbetten.
+- **Sicherung und Tresor tragen die Vektoren NICHT.** Sie werden auf jedem Gerät selbst gerechnet. Die Probe prüft, dass im Zustand der App kein Vektor liegt.
+- **Robustheit:**
+  - Eine fremd angelegte Datenbank ohne Tabelle wird nachgerüstet; auf diesen Fall hat die Probe die eigene Probe-Hilfe gebracht.
+  - Kaputte Einträge (Länge, NaN, Typ, Fingerabdruck) werden verworfen.
+  - Ein gescheiterter Eintrag wird nicht gespeichert.
+- **Gemessen:** Abgleich von **2800 gestellten Einträgen beim Start: 313 ms bzw. 256 ms**, in zwei Läufen im Browser des Testbehälters.
+- **Lighthouse** (Handy-Profil, 5 Läufe abwechselnd, Median): FCP 3,35 / 3,35 s; LCP main 9,97 s, Zweig 10,06 s (Spannen 9,96–10,16 und 9,97–10,15 s; main gegen main ergab früher denselben Abstand). Der Startweg ist roh um 5,6 KB gewachsen; der Vektorspeicher selbst liegt nicht darauf.
+- **Proben:**
+  - `tests/smoke_neu_vektoren.mjs` (Teile A–L) **42 grün · 0 ROT**. Auf dem Stand davor rot: 42 statt 0 Einbettungen beim Neustart, 0 Einträge im Speicher.
+  - `test/kern-vektorspeicher.test.js` 6.
+  - Gegenprobe `tests/gegenprobe_vektoren.mjs`: **15 gefangen · 0 · 0 · 0**.
+  - Ebenfalls voll gefahren: `gegenprobe_sinn_lesen` 29, `sinn_wort` 14, `sinn_vollbild` 25 (Anker nachgezogen).
+  - `npm test` 642 · 0. Nachbarn: `smoke_neu_sinn_lesen` 43, `sinn_wort` 32, `sinn_vollbild` 31, `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main).
+  - ⚠ Der erste Lauf meldete 13 · 0 · 1. Die Hilfe der Probe öffnete die Datenbank ohne Fassung und legte sie damit leer an; die App hielt das für „Speicher voll“. Daraus wurde der Riegel „nachrüsten“ samt eigenem Fall.
+- ⚠ **Benannte Grenzen:**
+  - Am Gerät ist nichts gemessen.
+  - Ohne Ablage lädt Modul 03 vom Stand „main“; ändert sich die Datei dort, merkt die Kennung das nicht.
+  - Mehrere Fenster derselben App: Das letzte Schreiben gewinnt; ein Eintrag ist danach höchstens veraltet, nie falsch.
+  - Den Workflow-PDF-Code (`vektorenNachholen`) habe ich nicht gelesen; er ist nur als Verweis genannt.

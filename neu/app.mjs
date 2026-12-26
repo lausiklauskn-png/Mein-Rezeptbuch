@@ -26,7 +26,7 @@ import { updateFahne } from '../kern/oberflaeche/update-fahne.mjs';
 import { vollbildSetzen } from '../kern/oberflaeche/vollbild.mjs';
 import { dateiSpeichern, dateiTeilen, dateiBruecke, dateiEingangHoeren, teileText, kannTextTeilen } from '../kern/oberflaeche/dateiausgabe.mjs';
 import { blattFenster } from '../kern/oberflaeche/blatt-fenster.mjs';
-import { wartenEinrichten, modellFortschritt, bytesMitAnteil } from '../kern/oberflaeche/warten.mjs';
+import { wartenEinrichten, bytesMitAnteil } from '../kern/oberflaeche/warten.mjs';
 import { tresor } from '../kern/speicher/tresor.mjs';
 import { zusatz } from './zusatz.mjs';
 import { spracherkennung, WEITER_SCHLUESSEL } from './spracherkennung.mjs';
@@ -34,7 +34,7 @@ import { weiterNachStart } from '../kern/oberflaeche/modellablage.mjs';
 import { zine } from './zine.mjs';
 import { kreativbuch } from './kreativbuch.mjs';
 import { notizbuch } from './notizbuch.mjs';
-import { ladeBausteine, korpus as semKorpus, sucheBedeutungStufen, passage as semPassage, frischLaden as semFrisch, mitWaechter as semWaechter } from '../kern/suche/bedeutung.mjs';
+import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage, nachPassung } from '../kern/suche/bedeutung.mjs';
 import { woche, planen, ausAltemMenu, tagIso, portionenIm, portionenSetzen, entplanenMit, planAufraeumen } from '../kern/modell/plan.mjs';
 import { text as spText, fuelle, sprache as sprWahl, kennt as sprKennt, sprachName, SPRACHEN, gebiet, ladeTabelle } from '../kern/oberflaeche/sprache.mjs';
 import { schluessel as schluesselLager, ANBIETER, erklaerung as schlErklaerung, formPasst, pruefeSchluessel, schluesselAdresse } from '../kern/ki/schluessel.mjs';
@@ -49,7 +49,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.43.0';
+const FASSUNG = '0.44.0';
 const breit = () => matchMedia('(min-width:1000px)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -268,7 +268,8 @@ function startHtml() {
 /* Statuszeile und Bedeutungstreffer unter den Worttreffern; mit Worttreffern heißt die Überschrift „Passt auch nach Bedeutung“. */
 function sinnTeil(tr, katVon = new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, c]))) {
   const k = (r) => karte(r, katVon.get(katVonRezept(r)), true);
-  return (E.sinn ? `<p class="sinn-status" id="sinn-status" role="status">${semStatusHtml()}</p>` : '') + ZU.sinnBlock(sinnTreffer(tr), k, sinnWeniger(tr), tr.length ? L('Passt auch nach Bedeutung', 'Also fits by meaning') : '');
+  const st = sinnTreffer(tr), passt = E.sinn && !st.length && istPasstFrage(s.frage) ? `<p class="sinn-hinweis" id="sinn-passt">${ic('funken')}${esc(L('Ob etwas wirklich dazu passt, kann „KI prüft“ beurteilen – die Suche nach Bedeutung findet nur Ähnliches.', 'Whether something really goes with it can be judged by “AI check” – the meaning search only finds similar things.'))}</p>` : '';   /* „passt zu …“: der Hinweis steht schon, während gesucht wird (Klaus 26.12.2026) */
+  return (E.sinn ? `<p class="sinn-status" id="sinn-status" role="status">${semStatusHtml()}</p>` : '') + passt + ZU.sinnBlock(st, k, sinnWeniger(tr), tr.length ? L('Passt auch nach Bedeutung', 'Also fits by meaning') : '');
 }
 function startRest() {
   const alle = Z.rezepte.filter(istInhalt), kats = alleKategorien(Z.rezepte, Z.kategorien).filter((c) => anzahl(Z.rezepte, c.id) > 0);
@@ -277,7 +278,7 @@ function startRest() {
   let h = ersteHtml();
   if (!alle.length) return h + leerHtml();
   if (s.frage.trim()) {
-    const tr = finde(s.frage);
+    const tr = wortFolge(finde(s.frage));
     const sinn = sinnTreffer(tr);
     return `<div class="ueber"><h2>${L('Treffer', 'Results')}</h2><small>${fuelle(L('{0} von {1}', '{0} of {1}'), tr.length, alle.length)}</small></div>` + (tr.length ? `<div class="gitter" id="wort-treffer">${tr.map((r) => karte(r, katVon.get(katVonRezept(r)), true)).join('')}</div>` : sinn.length ? '' : `<div class="leer"><p>${fuelle(L('Nichts gefunden für „{0}“.', 'Nothing found for “{0}”.'), esc(s.frage))}</p></div>`)
       + `<div id="sinn-teil">${sinnTeil(tr, katVon)}</div>`;
@@ -362,7 +363,7 @@ async function paketLaden(id) {
 }
 
 /* ---------- Sinn-Suche: Modul 03 und 04 der bisherigen App, erst beim Einschalten geladen ---------- */
-const sem = { ids: [], weniger: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '', erneut: false, laden: null, nochmal: 0 };
+const sem = { kos: null, ids: [], weniger: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '', erneut: false, laden: null, nochmal: 0, teil: '', ohneOrdner: false, geheilt: false };
 /* Hängt das Laden (Klaus 22.12.2026: Handy kurz zu, danach tot bis zum Neustart), endet es über den Wächter (SEM_FRIST ohne Fortschritt) oder bei der
    Rückkehr in den Vordergrund, wenn seitdem nichts mehr kam. Dann wird Modul 03 frisch geladen, einmal von selbst neu versucht, sonst steht in der
    Statuszeile „Erneut versuchen“. globalThis.__semFrist: kürzere Frist nur für Proben. */
@@ -374,50 +375,60 @@ const semFrist = () => +globalThis.__semFrist || SEM_FRIST;
 function sinnTreffer(wort = finde(s.frage), welche = sem.ids) { const da = new Set(wort.map((r) => r.uid)); return E.sinn && sem.fuer === s.frage.trim().toLowerCase() ? welche.filter((u) => !da.has(u)).map(rezept).filter((r) => r && istInhalt(r)) : []; }
 /* Die übrigen in Rangfolge, eingeklappt unter „Weniger passend“ (Hauptsitzung 22.12.2026: nichts verschwindet still). */
 const sinnWeniger = (wort = finde(s.frage)) => sinnTreffer(wort, sem.weniger);
+/* „Nach Passung“ (Klaus 26.12.2026): Sinn-Suche an und Index gelesen → Worttreffer nach Kosinus; sonst die eigene Reihenfolge. Ausnahme vom
+   „nichts springt“ aus R7: umsortiert wird nur innerhalb der Worttreffer, dieselben Elemente, die Scrollposition bleibt. */
+const wortFolge = (tr) => (E.sinn && sem.korpus?.length && sem.kos && sem.fuer === s.frage.trim().toLowerCase() ? nachPassung(tr, sem.kos) : tr);
+function wortUmsortieren() {
+  const g = $('wort-treffer'); if (!g) return;
+  const y = scrollY, el = new Map([...g.children].map((e) => [e.dataset.uid, e]));
+  for (const r of wortFolge(finde(s.frage))) { const e = el.get(String(r.uid)); if (e) g.appendChild(e); }
+  if (scrollY !== y) scrollTo(0, y);
+}
 const semStatusHtml = () => esc(sem.status) + (sem.erneut ? ` <button class="knopf klein" data-a="sinn-erneut">${esc(L('Erneut versuchen', 'Try again'))}</button>` : '');
 const semStatus = (t, erneut = false) => { sem.status = t; sem.erneut = erneut; const el = $('sinn-status'); if (el) el.innerHTML = semStatusHtml(); };
 /* Ladebalken (Klaus 23.11.): das Sprachmodell (beim ersten Mal rund 120 MB) und das Einlesen der Rezepte zeigen ihren Stand. */
 const W = wartenEinrichten(document);
-function semBereit() {
-  return W.mit(L('Sinn-Suche: Sprachmodell wird geladen …', 'Meaning search: loading the language model …'), async (w) => {
-    const ab = modellFortschritt((a, g, t) => { w.anteil(a); if (t) w.text(fuelle(L('Sprachmodell wird geladen: {0} von {1} MB', 'Loading the language model: {0} of {1} MB'), g, t)); });
-    try { await SR.bedeutungBereit((a, g, t) => { w.anteil(a); w.text(fuelle(L('Sprachmodell wird geladen: {0} von {1} MB', 'Loading the language model: {0} of {1} MB'), Math.round(g / 1e6), Math.round(t / 1e6))); }); }
-    catch (e) { console.warn('Ablage der Sinn-Suche:', (e && e.message) || e); }   /* APK mit Ablage: Bedeutungsmodell aus KI-Modelle/Bedeutungsmodelle; ohne Ablage lädt Modul 03 wie bisher */
-    try { await ladeBausteine('../sbkim/'); sem.laden = semWaechter(window.SbkimEmbedding.init(), { frist: semFrist() }); await sem.laden.zusage; } finally { ab(); sem.laden = null; }
-    w.anteil(null); w.text(L('Sinn-Suche wird vorbereitet …', 'Preparing meaning search …'));
-    const rs = Z.rezepte.filter(istInhalt), namen = new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), sig = rs.map((r) => r.uid + '\u0001' + semPassage(r, namen.get(katVonRezept(r)) || '')).join('\u0002');   /* ändert sich ein Rezept (oder kommt eine andere Sammlung herein), wird neu gerechnet; unveränderte Rezepte behält der Kern */
-    if (!sem.korpus || sem.sig !== sig) { sem.korpus = await semKorpus(rs, (r) => namen.get(katVonRezept(r)) || '', { einbetten: (t) => window.SbkimEmbedding.embedPassage(t), fortschritt: (i, n) => { const t = fuelle(L('Sinn-Suche wird vorbereitet: {0} von {1} Rezepten', 'Preparing meaning search: {0} of {1} recipes'), i, n); semStatus(t); w.text(t); w.anteil(n ? i / n : null); } }); sem.sig = sig; }
-    return sem.korpus;
-  });
-}
-/* Einschalten ohne Frage: vorbereiten; scheitert es, bietet die Meldung „Erneut versuchen“. */
-function semVorbereiten() { semBereit().then(() => melde(L('Sinn-Suche bereit', 'Meaning search ready'))).catch(async (f) => { await semFrischNachFehler(f); melde(L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'), L('Erneut versuchen', 'Try again'), () => A['sinn-erneut']()); }); }
+/* Lesen, Selbstheilung, Lesen beim Start (R8, CLAUDE.md): neu/sinn-lesen.mjs, erst geladen, wenn die Sinn-Suche gebraucht wird. */
+let semMod = null;
+const semUi = () => (semMod ||= import('./sinn-lesen.mjs').then((m) => m.sinnLesen({ L, sem, W, SR, melde, semStatus, an: () => !!E.sinn, rezepte: () => Z.rezepte.filter(istInhalt),
+  katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept, frist: semFrist, erneut: () => A['sinn-erneut'](), frischNachFehler: semFrischNachFehler, vektorDb: 'KuechenKern-vektoren-' + ausgabe.name })).catch((f) => { semMod = null; throw f; }));
+const semBereit = (o) => semUi().then((u) => u.bereit(o));
+function semVorbereiten() { semUi().then((u) => u.vorbereiten()).catch(() => melde(L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'))); }
+const semBeimStart = () => semUi().then((u) => u.beimStart()).catch(() => {});
 function semPlanen() { clearTimeout(sem.uhr); if (!E.sinn) return; const f = s.frage.trim().toLowerCase(); if (!f) { sem.ids = []; sem.weniger = []; sem.fuer = ''; return; }
-  if (finde(s.frage).length && !sem.korpus) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }   /* Worttreffer und kein Modell geladen: nichts laden, nichts melden */
+  if (finde(s.frage).length && !sem.korpus?.length) { sem.ids = []; sem.weniger = []; sem.fuer = ''; semStatus(''); return; }   /* Worttreffer und kein Modell geladen: nichts laden, nichts melden */
   sem.uhr = setTimeout(() => semLauf(f), 350); }
 async function semLauf(f) {
   const f0 = f;
   if (!E.sinn) return; if (sem.laeuft) { sem.uhr = setTimeout(() => semLauf(f), 300); return; }
-  if (finde(s.frage).length && !sem.korpus) return;   /* inzwischen Worttreffer, und das Modell ist nicht da: kein Download */
-  sem.laeuft = true; denkt('#suchfeld', sem.korpus ? L('Modell sucht …', 'Model is searching …') : L('Modell lädt …', 'Model is loading …')); semStatus(sem.korpus ? L('sucht nach Bedeutung …', 'searching by meaning …') : L('Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …', 'Preparing meaning search (the language model loads the first time) …'));
+  if (finde(s.frage).length && !sem.korpus?.length) return;   /* inzwischen Worttreffer, und das Modell ist nicht da: kein Download */
+  sem.laeuft = true; const da = !!sem.korpus?.length;   /* ein leerer Index gilt nie als geladen (Klaus 26.12.: „sucht nach Bedeutung …“ blieb stehen) */
+  denkt('#suchfeld', da ? L('Modell sucht …', 'Model is searching …') : L('Modell lädt …', 'Model is loading …')); semStatus(da ? L('sucht nach Bedeutung …', 'searching by meaning …') : L('Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …', 'Preparing meaning search (the language model loads the first time) …'));
   try {
-    const c = await semBereit(); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
+    const c = await semBereit({ suche: true }); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
     sem.nochmal = 0; sem.erneut = false;
     const wort = finde(s.frage);
-    const st = await sucheBedeutungStufen(window.SbkimMatch, f, c, { ohne: wort.map((r) => r.uid) }); sem.ids = st.oben; sem.weniger = st.weniger; sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
+    const st = await semMitFrist(sucheBedeutungStufen(window.SbkimMatch, f, c, { ohne: wort.map((r) => r.uid) })); sem.ids = st.oben; sem.weniger = st.weniger; sem.kos = st.kos; sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
     const nWort = finde(s.frage).length, dazu = sinnTreffer().length, rest = sinnWeniger().length;
     sem.status = (nWort ? fuelle(L('{0} nach Wort', '{0} by word'), nWort) + ' · ' + (dazu ? fuelle(L('{0} nach Bedeutung', '{0} by meaning'), dazu) : L('nach Bedeutung nichts dazu', 'nothing more by meaning'))
       : dazu ? fuelle(L('Nach Wort nichts gefunden · {0} nach Bedeutung', 'Nothing found by word · {0} by meaning'), dazu) : L('Auch nach Bedeutung nichts gefunden', 'Nothing found by meaning either'))
-      + (rest ? ' · ' + fuelle(L('{0} weniger passend', '{0} less fitting'), rest) : '');
+      + (rest ? ' · ' + fuelle(L('{0} weniger passend', '{0} less fitting'), rest) : '') + (sem.teil ? ' · ' + sem.teil : ''); sem.erneut = !!sem.teil;
     /* Mit Worttreffern wird NUR der Teil darunter neu gezeichnet: die Worttreffer bleiben dieselben Elemente an derselben Stelle, die Liste springt nicht. */
-    if (s.ansicht === 'start' && nWort && $('sinn-teil')) $('sinn-teil').innerHTML = sinnTeil(finde(s.frage));
+    if (s.ansicht === 'start' && nWort && $('sinn-teil')) { wortUmsortieren(); $('sinn-teil').innerHTML = sinnTeil(finde(s.frage)); }
     else if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest();
   } catch (f) { console.warn('Sinn-Suche:', f?.message || f); await semFrischNachFehler(f);
     if (f?.art && sem.nochmal < 1 && s.frage.trim().toLowerCase() === f0) { sem.nochmal++; setTimeout(() => semLauf(f0), 0); return; }   /* nach dem finally, das sem.laeuft freigibt */   /* unterbrochen oder hängend: einmal von selbst neu */
-    semStatus(f?.art ? L('Das Laden des Sprachmodells wurde unterbrochen.', 'Loading the language model was interrupted.') : L('Die Sinn-Suche ist gerade nicht verfügbar. Die Wortsuche läuft weiter.', 'Meaning search is not available right now. Word search keeps working.'), true);
+    semStatus(f?.lesen || f?.frist ? f.message : f?.art ? L('Das Laden des Sprachmodells wurde unterbrochen.', 'Loading the language model was interrupted.') : L('Die Sinn-Suche ist gerade nicht verfügbar. Die Wortsuche läuft weiter.', 'Meaning search is not available right now. Word search keeps working.'), true);
  } finally { sem.laeuft = false; denkt('#suchfeld', ''); }
 }
 /* Nach einem Fehler oder Abbruch Modul 03 frisch laden: die alte Ladung bliebe sonst offen, und jeder neue Versuch wartete auf sie. */
+/* Jede Suche endet mit einem Ergebnis oder einer Meldung (Klaus 26.12.2026: „sucht nach Bedeutung …“ blieb stehen): nach SEM_SUCHFRIST ohne Antwort
+   eine Meldung mit „Erneut versuchen“. globalThis.__semSuchFrist: kürzer nur für Proben. */
+const SEM_SUCHFRIST = 30000;
+function semMitFrist(zusage) {
+  let uhr; const frist = +globalThis.__semSuchFrist || SEM_SUCHFRIST;
+  return Promise.race([zusage, new Promise((_, nein) => { uhr = setTimeout(() => nein(Object.assign(new Error(L('Die Suche nach Bedeutung kam nicht zum Ende. Die Wortsuche läuft weiter.', 'The meaning search did not finish. Word search keeps working.')), { frist: true })), frist); })]).finally(() => clearTimeout(uhr));
+}
 async function semFrischNachFehler() { sem.korpus = null; sem.sig = ''; try { await semFrisch('../sbkim/'); } catch (e) { console.warn('Sinn-Suche neu laden:', e?.message || e); } }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !sem.laden) return;
@@ -2569,6 +2580,7 @@ async function start() {
   ZU.altTresor().catch(() => {});   /* Tresor-Stände der bisherigen App, einmal */
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});   // Offline-Vorrat; ohne ihn läuft die App genauso, nur nicht ohne Netz
   bilderNachladenPlanen();
+  if (E.sinn) setTimeout(() => (globalThis.requestIdleCallback || ((f) => setTimeout(f, 50)))(() => semBeimStart(), { timeout: 10000 }), 2500);   /* Sinn-Suche an: im Leerlauf lesen */
   tresorAutoPlanen();   /* Tresor-Ordner: höchstens einmal am Tag, im Leerlauf nach dem Start – nur wenn einer gewählt ist */
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { tresorAutoOrdner(); if (E.buch) bibUi().then((u) => u.speichern()).catch(() => {}); } else if (E.tresorOrdner) setTimeout(bonsPruefen, 1500); });
   addEventListener('pagehide', () => { if (E.buch && BIB.ui) BIB.ui.speichern(); });   /* Bibliothek: das offene Buch beim Verlassen in seine Datei */
