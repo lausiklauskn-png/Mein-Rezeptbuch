@@ -2764,7 +2764,7 @@ danach trotzdem geöffnet, und es schloss nie; die Aufnahme-Zusage hing. **Ursac
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das Testfeld (UI) ist nicht geprobt (braucht eine geladene Whisper-Stufe) · die zwei Riegel gegen einen
   zweiten Strom (in `aufnehmen` und in `start()`) decken einander und haben einen gemeinsamen Gegenprobe-Fall · Mixarium nicht nachgezogen (Briefkasten Runde AU).
 
-## 🔎 Bedeutungssuche auch neben Worttreffern (Auftrag R7, Klaus 25.12.2026, ENTWURF Draft #606, keine neue Fassung)
+## 🔎 Bedeutungssuche auch neben Worttreffern (Auftrag R7, Klaus 25.12.2026, PWA 0.43.0, Kern 0.56.0)
 
 Klaus (Fund der Workflow-Hauptsitzung): *„bricht ja die Bedeutungssuche ab, weil sie schon etwas gefunden hat. Also würde sie nie die Bedeutungssuche
 anspringen.“* **Ersetzt** ist die Regel vom 24.11. („nach Bedeutung nur, wenn die Wortsuche nichts findet“): ein ungefährer Worttreffer verhinderte sie ganz.
@@ -2783,5 +2783,5 @@ anspringen.“* **Ersetzt** ist die Regel vom 24.11. („nach Bedeutung nur, wen
   Gegenprobe `tests/gegenprobe_sinn_wort.mjs` **10 gefangen · 0 · 0 · 0** (benannte Grenzen: Kern- und App-Filter oben decken einander, ebenso die Riegel in
   `semPlanen`/`semLauf`; je ein gemeinsamer Fall). `npm test` 624 · 0; `smoke_neu_sinn_vollbild` 31, `smoke_neu` 188; `gegenprobe_sinn_vollbild` 25 · 0 · 0 · 0
   (ein Anker nachgezogen). Lighthouse (Handy, je 5 abwechselnd, Median): main 68 · FCP 3,303 s · LCP 10,068 s · TBT 52 ms → 68 · 3,302 s · 10,059 s · 45 ms.
-- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das echte Modell lief nur in Node · `KERN.json` neu geschrieben, Kern-Fassung bleibt bis zum Release
-  0.55.1 · mit geladenem Modell läuft jetzt bei jeder Wortsuche eine Bedeutungssuche mit (350 ms nach dem Tippen; am Tablet nicht gemessen).
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das echte Modell lief nur in Node · Kern 0.56.0 (Option `ohne`) · mit geladenem Modell läuft jetzt bei jeder Wortsuche eine Bedeutungssuche mit (350 ms nach dem Tippen; am Tablet nicht gemessen).
+- Veröffentlicht 26.12.2026 nach Klaus' Ja („Ja, du kannst beide herausgeben“); Mixarium zieht Kern 0.56.0 nach (10.0.88).

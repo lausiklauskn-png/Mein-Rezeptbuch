@@ -14,12 +14,12 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
-## Runde AV · 25.12.2026 · Entwurf R7 (Draft #606, NICHT gemergt, keine neue Fassung): Bedeutungssuche auch neben Worttreffern
+## Runde AV · 25.12.2026 · Kern 0.55.1 → 0.56.0, PWA 0.43.0 (#606): Bedeutungssuche auch neben Worttreffern
 
 - **Klaus über die Hauptsitzung:** „bricht ja die Bedeutungssuche ab, weil sie schon etwas gefunden hat.“ Ersetzt ist die Regel vom 24.11.
   „nach Bedeutung nur, wenn die Wortsuche nichts findet“ – ein ungefährer Worttreffer verhinderte sonst die Bedeutungssuche ganz.
 - **Kern (zum Nachziehen, sobald gemergt), `kern/suche/bedeutung.mjs`:** `sucheBedeutungStufen(…, { ohne: [ids] })` – die Worttreffer fallen aus
-  oben UND unten heraus, die Schwelle misst weiter am besten Treffer ÜBERHAUPT, unten wird bis `SINN_BIS` aufgefüllt. Kern-Fassung bleibt bis zum Release 0.55.1.
+  oben UND unten heraus, die Schwelle misst weiter am besten Treffer ÜBERHAUPT, unten wird bis `SINN_BIS` aufgefüllt. Kern-Fassung 0.56.0.
 - **App-seitig (bitte bei euch genauso):** Worttreffer sofort; Bedeutung nur, wenn Sinn-Suche an UND das Modell schon da ist (hier `sem.korpus`);
   mit Worttreffern und ohne Modell kein Laden, keine Meldung. Überschrift „Passt auch nach Bedeutung“, Statuszeile „{0} nach Wort · {0} nach Bedeutung“
   bzw. „nach Bedeutung nichts dazu“ (sechs Sprachen maschinell). Neu gezeichnet wird nur der Teil darunter (`#sinn-teil`), damit nichts springt.
