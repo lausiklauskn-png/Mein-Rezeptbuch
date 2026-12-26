@@ -42,17 +42,39 @@ export function passage(r, katName = '') {
   return [String(r.name), ...(Array.isArray(r.flavors) ? r.flavors : []), ...(Array.isArray(r.ings) ? r.ings.map((z) => (z && (z.name || z.origName)) || '') : []), katName, ...merkmaleVon(r).flatMap((m) => [merkmalName(m, 'de'), merkmalName(m, 'en')])].filter(Boolean).join(', ');   // Merkmale nur, wo gesetzt: sonst bleibt der Text gleich und nichts wird neu eingelesen
 }
 const gemerkt = new Map();   // uid → { text, vec }
-/** Baut den Korpus für alle Rezepte. Ein Rezept, dessen Suchtext sich nicht geändert hat, wird nicht neu eingebettet. */
-export async function korpus(rezepte, katNameVon, { einbetten, fortschritt } = {}) {
-  const aus = [], da = new Set();
+/* Kein stilles Scheitern (Klaus 26.12.2026; bis Kern 0.56 `catch { continue; }`): Fehlschläge zählen, Grund und Fortschritt auch beim Scheitern. */
+/** Baut den Korpus für alle Rezepte. Ein Rezept, dessen Suchtext sich nicht geändert hat, wird nicht neu eingebettet.
+ *  o: { einbetten, fortschritt(i, n, { fehler }), fehlschlag(f, r) }. Am Array (nicht aufzählbar): fehler, fehlerText, gesamt. */
+export async function korpus(rezepte, katNameVon, { einbetten, fortschritt, fehlschlag } = {}) {
+  const aus = [], da = new Set(); let fehler = 0, fehlerText = '';
   for (let i = 0; i < rezepte.length; i++) {
     const r = rezepte[i], text = passage(r, katNameVon(r)); da.add(r.uid);
     let g = gemerkt.get(r.uid);
-    if (!g || g.text !== text) { let roh; try { roh = await einbetten(text); } catch { continue; } g = { text, vec: roh instanceof Float32Array ? roh : new Float32Array(roh) }; gemerkt.set(r.uid, g); fortschritt?.(i + 1, rezepte.length); }
+    if (!g || g.text !== text) {
+      let roh;
+      try { roh = await einbetten(text); if (!roh || !(roh.length > 0)) throw new Error('leerer Vektor'); }
+      catch (f) { fehler++; if (!fehlerText) fehlerText = String((f && f.message) || f || 'unbekannt'); try { fehlschlag?.(f, r); } catch { /* Anzeige */ } fortschritt?.(i + 1, rezepte.length, { fehler }); continue; }
+      g = { text, vec: roh instanceof Float32Array ? roh : new Float32Array(roh) }; gemerkt.set(r.uid, g); fortschritt?.(i + 1, rezepte.length, { fehler });
+    }
     aus.push({ label: String(r.name), anchorId: String(r.uid), passageVec: g.vec, text });
   }
   for (const k of gemerkt.keys()) if (!da.has(k)) gemerkt.delete(k);
+  Object.defineProperties(aus, { fehler: { value: fehler }, fehlerText: { value: fehlerText }, gesamt: { value: rezepte.length } });
   return aus;
+}
+/** Vergisst alle gemerkten Vektoren (nach einem Modellwechsel). */
+export function korpusVergessen() { gemerkt.clear(); }
+/* Lesen beim Start nur, wenn das Modell sicher da ist: transformers.js 2.17.2 legt es im Cache „transformers-cache“ unter der Adresse bei Hugging Face ab. */
+export const MODELL_CACHE = 'transformers-cache';
+export const MODELL_DATEIEN = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'];
+/** Liegt das Modell vollständig im Cache? Ohne Abruf, ohne einen leeren Cache anzulegen; im Zweifel false. */
+export async function modellImCache({ caches = globalThis.caches, modell = 'Xenova/multilingual-e5-small', host = 'https://huggingface.co/' } = {}) {
+  try {
+    if (!caches || typeof caches.has !== 'function' || !(await caches.has(MODELL_CACHE))) return false;
+    const c = await caches.open(MODELL_CACHE);
+    for (const d of MODELL_DATEIEN) if (!(await c.match(`${host}${modell}/resolve/main/${d}`))) return false;
+    return true;
+  } catch { return false; }
 }
 /* Schwelle der Bedeutungssuche (Hauptsitzung 22.12.2026, Klaus: „Irgendwas mit Kaffee“ ergab 12 von 13 Treffern, „passendes Getränk zu Gulasch“
    12 bunt gemischte). Bis hier gab sucheBedeutung immer die besten 12 zurück und warf den Wert weg. Gemessen mit dem echten Modell

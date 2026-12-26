@@ -2785,3 +2785,43 @@ anspringen.“* **Ersetzt** ist die Regel vom 24.11. („nach Bedeutung nur, wen
   (ein Anker nachgezogen). Lighthouse (Handy, je 5 abwechselnd, Median): main 68 · FCP 3,303 s · LCP 10,068 s · TBT 52 ms → 68 · 3,302 s · 10,059 s · 45 ms.
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · das echte Modell lief nur in Node · Kern 0.56.0 (Option `ohne`) · mit geladenem Modell läuft jetzt bei jeder Wortsuche eine Bedeutungssuche mit (350 ms nach dem Tippen; am Tablet nicht gemessen).
 - Veröffentlicht 26.12.2026 nach Klaus' Ja („Ja, du kannst beide herausgeben“); Mixarium zieht Kern 0.56.0 nach (10.0.88).
+
+## 🔎 Sinn-Suche liest sichtbar und verlässlich (Auftrag R8, Klaus 26.12.2026, PWA 0.44.0, Kern 0.57.0)
+
+Klaus (Rezeptbuch-APK 0.43.0): schaltet er die Sinn-Suche ein, sieht er im Mixarium und in der Rezeptbuch-PWA das Lesen („x von y“), in der
+Rezeptbuch-APK nicht; neue Rezepte findet er dort nur nach Wort. Erwartung: ist die Sinn-Suche an, wird der Inhalt einmal gelesen, danach sind auch neue
+Rezepte nach Sinn zu finden.
+- **Befund:** `korpus()` (`kern/suche/bedeutung.mjs`) hatte beim Fehlschlag von `einbetten` ein `catch { continue; }` – das Rezept fiel still heraus,
+  ohne Fortschritt (der kam nur bei Erfolg), und mit leerem Korpus stand trotzdem „Sinn-Suche bereit“ da. Auf main mit gestelltem Modul 03 nachgestellt:
+  genau Klaus' Bild. ⚠ **Die Ursache in seiner APK ist nicht belegt** (Vermutung der Hauptsitzung: das Modell aus dem Ordner „KI-Modelle“ startet,
+  aber das Einbetten wirft). Das hier ist die Absicherung, nicht der Nachweis.
+- **Ersetzt:** das stille `continue` (jetzt gezählt: `fehler`, `fehlerText`, `gesamt` am Array, nicht aufzählbar; Fortschritt auch beim Scheitern,
+  `fortschritt(i, n, { fehler })`); „Sinn-Suche bereit“ nach einem leeren Korpus; die Regel „gelesen wird nur beim Einschalten und bei einer Suche“;
+  `SR.bedeutungBereit` und `init` bei JEDER Suche (jetzt einmal je Ladung, `isReady`; die Prüfsumme der 118-MB-Datei lief sonst jedes Mal).
+- **Einige gescheitert:** „n von m Rezepten konnten nicht gelesen werden (Grund)“ mit „Erneut versuchen“, die übrigen sind suchbar; ohne Signatur,
+  also versucht die nächste Suche die fehlenden noch einmal. **Alle gescheitert:** Fehler (`f.lesen`), kein „bereit“, Statuszeile und Meldung mit Zahl.
+- **Selbstheilung:** kam das Modell aus dem Ordner (`SBKIM_MODEL_ROOT`, Modul 03 nicht schon selbst auf Hugging Face zurückgefallen), wird EINMAL ohne
+  den Ordner frisch geladen (`frischLaden`, aus dem Netz wie in der PWA), die App sagt es, der Ordner wird nicht gelöscht (`sem.geheilt`,
+  `sem.ohneOrdner`, je Sitzung). Beim Lesen nach dem Start geschieht das nie von selbst: dann „„Erneut versuchen“ lädt es neu aus dem Netz“.
+- **Lesen beim Start:** Sinn-Suche an UND Modell sicher auf dem Gerät → 2,5 s nach dem Start im Leerlauf lesen, Ladebalken „Sinn-Suche liest: x von y
+  Rezepten“, danach „Sinn-Suche bereit · n Rezepte gelesen“. „Auf dem Gerät“ = Ablage gewählt und das Modell liegt dort (Kern `liegtDa`: Namen und
+  Größen, ohne Prüfsumme) ODER die vier Dateien liegen im Cache Storage „transformers-cache“ unter ihrer Adresse bei Hugging Face (Kern
+  `modellImCache`, ohne Abruf, ohne einen leeren Cache anzulegen). Sonst liest die App beim Start nicht.
+- **Bauart:** Lesen, Selbstheilung und Lesen beim Start stehen in `neu/sinn-lesen.mjs` und laden erst, wenn die Sinn-Suche gebraucht wird
+  (Einschalten, Suche, Start mit eingeschalteter Sinn-Suche); `neu/app.mjs` ist dadurch kleiner als auf main. Im Vorrat des Service Workers.
+- **Proben:** `tests/smoke_neu_sinn_lesen.mjs` (5 Teile, Modul 03/04 gestellt, `NUR=1…5`) **31 grün · 0 ROT**; auf main Teil 1 0 grün · 7 ROT (Absturz
+  am fehlenden „Erneut versuchen“; die Meldung war „Sinn-Suche bereit“), Teil 2 0 · 7, Teil 3 2 · 3, Teil 5 3 · 1, Teil 4 grün (dort geschieht nichts).
+  `test/kern-sinn-lesen.test.js` 6 · Gegenprobe `tests/gegenprobe_sinn_lesen.mjs` (`NUR_ANKER=1`, `NUR_FALL=…`) **22 gefangen · 0 durchgerutscht · 0 aus
+  falschem Grund · 0 tote Anker**. ⚠ Der erste volle Lauf meldete **19 · 1 · 1**, beide im Prüfwerkzeug: die Statuszeile wurde gemessen, bevor die Suche
+  neu gelesen hatte (der alte Text stand noch da), und „alle gescheitert: trotzdem bereit“ hält auch der Teil-Riegel („42 von 42“), die rote Zeile trug
+  die Zahl. Eine Regel ist raus: `gemerkt.delete` beim Fehlschlag – ein geänderter Text wird ohnehin neu versucht. `npm test` 630 · 0; Nachbarn grün:
+  `smoke_neu` 188, `smoke_neu_sinn_wort` 22, `smoke_neu_sinn_vollbild` 31.
+- **Lighthouse** (lokal, python http.server, Handy-Profil, je 5 Läufe abwechselnd, Median, zwei Runden): FCP 3,35/3,35 s und 3,30/3,30 s, LCP
+  9,96 → 10,07 s und 10,07 → 10,15 s. ⚠ LCP lag beide Male etwa 0,1 s höher; die Kontrolle **main gegen main** auf zwei Servern ergab 9,98 gegen 10,08 s –
+  derselbe Abstand, also Streuung. Startweg roh +1,5 KB (bedeutung.mjs +1,8, modellablage.mjs +0,5, spracherkennung.mjs +0,4, app.mjs −1,1).
+  Eine erste Fassung mit allem in `app.mjs` (roh +9,6 KB) lag bei FCP 3,31 → 3,45 s; darum das eigene Modul.
+- ⚠ **Benannte Grenzen:** am Gerät nichts gemessen; die Ursache in Klaus' APK nicht belegt · die Bibliothek transformers.js (jsDelivr) liegt nicht im
+  Vorrat des Service Workers; beim Lesen nach dem Start kann sie also aus dem Netz kommen (das Modell nicht) · `modellImCache` kennt nur die Adresse
+  „main“ bei Hugging Face (wie Modul 03 lädt); liegt das Modell anders im Cache, liest die App beim Start nicht · die Selbstheilung gilt je Sitzung: nach
+  einem Neustart wird der Ordner wieder versucht und scheitert wieder sichtbar · die Rezeptbuch-Probe stellt `SBKIM_MODEL_ROOT` vor dem Start, nicht über
+  die echte Ablage (`SR.bedeutungBereit` braucht die APK).
