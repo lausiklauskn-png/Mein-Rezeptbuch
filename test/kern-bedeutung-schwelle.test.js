@@ -1,7 +1,7 @@
 // Bedeutungssuche mit Schwelle (Runde 4c, Klaus 22.12.2026: „Irgendwas mit Kaffee“ gab 12 von 13 Treffern). Die Kosinusse in tests/sinn_messwerte.json
 // sind mit dem echten Modell (multilingual-e5-small, quantisiert) an den 42 Startrezepten gemessen: der rohe Kosinus JEDES Rezepts (tools/sinn-messen.mjs, CLAUDE.md).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { sinnAuswahl, sucheBedeutung, sucheBedeutungStufen, istPasstFrage, mitWaechter, SINN_MIN, SINN_ABSTAND, SINN_HOECHSTENS, SINN_BIS, SINN_BODEN, SINN_WENIGER_WORT } from '../kern/suche/bedeutung.mjs';
+import { sinnAuswahl, sucheBedeutung, sucheBedeutungStufen, istPasstFrage, mitWaechter, SINN_MIN, SINN_ABSTAND, SINN_HOECHSTENS, SINN_BIS, SINN_BODEN, SINN_WENIGER_WORT, nachPassung } from '../kern/suche/bedeutung.mjs';
 const MESS = JSON.parse(readFileSync(new URL('../tests/sinn_messwerte.json', import.meta.url), 'utf8'));
 /* wie queryLocal: nur ab dem Boden 0,80 von Modul 04 */
 const als = (f) => MESS[f].map((x, i) => ({ label: x.l, score: x.c, anchorId: 'u' + i })).filter((t) => t.score >= 0.80);
@@ -112,4 +112,16 @@ test('mit Worttreffern höchstens SINN_WENIGER_WORT unten, auch wenn mehr über 
   const match = { queryLocal: async () => c.map((x, i) => ({ anchorId: x.anchorId, label: x.label, score: kos(i) })), match: (q, p) => kos(p[0]) };
   const st = await sucheBedeutungStufen(match, 'x', c, { embedding: { embedQuery: async () => Float32Array.of(0) }, ohne: ['v9'] });
   assert.deepEqual(st.oben, []); assert.equal(st.weniger.length, SINN_WENIGER_WORT); assert.deepEqual(st.weniger, ['v0', 'v1', 'v2', 'v3', 'v4']);
+});
+test('nachPassung: Kosinus absteigend, ohne Wert ans Ende in eigener Reihenfolge, Gleichstand behält die Reihenfolge', () => {
+  const l = ['a', 'b', 'c', 'd', 'e'].map((uid) => ({ uid }));
+  const kos = { a: 0.81, b: 0.84, d: 0.84, e: 0.83 };   /* c ohne Vektor */
+  assert.deepEqual(nachPassung(l, kos).map((r) => r.uid), ['b', 'd', 'e', 'a', 'c']);
+  assert.deepEqual(nachPassung(l, null).map((r) => r.uid), ['a', 'b', 'c', 'd', 'e'], 'ohne Werte: die eigene Reihenfolge');
+  assert.deepEqual(nachPassung([{ uid: 'x' }, { uid: 'y' }], { y: NaN, x: 0.8 }).map((r) => r.uid), ['x', 'y'], 'NaN zählt als ohne Wert');
+});
+test('sucheBedeutungStufen gibt den Kosinus jedes Rezepts mit (kos), auch der Worttreffer', async () => {
+  const f = 'mango', { korpus, match, embedding } = gestellt(f);
+  const st = await sucheBedeutungStufen(match, f, korpus, { embedding, ohne: ['u0'] });
+  assert.equal(Object.keys(st.kos).length, MESS[f].length); assert.equal(st.kos.u0, MESS[f][0].c);
 });

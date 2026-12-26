@@ -34,7 +34,7 @@ import { weiterNachStart } from '../kern/oberflaeche/modellablage.mjs';
 import { zine } from './zine.mjs';
 import { kreativbuch } from './kreativbuch.mjs';
 import { notizbuch } from './notizbuch.mjs';
-import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage } from '../kern/suche/bedeutung.mjs';
+import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage, nachPassung } from '../kern/suche/bedeutung.mjs';
 import { woche, planen, ausAltemMenu, tagIso, portionenIm, portionenSetzen, entplanenMit, planAufraeumen } from '../kern/modell/plan.mjs';
 import { text as spText, fuelle, sprache as sprWahl, kennt as sprKennt, sprachName, SPRACHEN, gebiet, ladeTabelle } from '../kern/oberflaeche/sprache.mjs';
 import { schluessel as schluesselLager, ANBIETER, erklaerung as schlErklaerung, formPasst, pruefeSchluessel, schluesselAdresse } from '../kern/ki/schluessel.mjs';
@@ -278,7 +278,7 @@ function startRest() {
   let h = ersteHtml();
   if (!alle.length) return h + leerHtml();
   if (s.frage.trim()) {
-    const tr = finde(s.frage);
+    const tr = wortFolge(finde(s.frage));
     const sinn = sinnTreffer(tr);
     return `<div class="ueber"><h2>${L('Treffer', 'Results')}</h2><small>${fuelle(L('{0} von {1}', '{0} of {1}'), tr.length, alle.length)}</small></div>` + (tr.length ? `<div class="gitter" id="wort-treffer">${tr.map((r) => karte(r, katVon.get(katVonRezept(r)), true)).join('')}</div>` : sinn.length ? '' : `<div class="leer"><p>${fuelle(L('Nichts gefunden für „{0}“.', 'Nothing found for “{0}”.'), esc(s.frage))}</p></div>`)
       + `<div id="sinn-teil">${sinnTeil(tr, katVon)}</div>`;
@@ -363,7 +363,7 @@ async function paketLaden(id) {
 }
 
 /* ---------- Sinn-Suche: Modul 03 und 04 der bisherigen App, erst beim Einschalten geladen ---------- */
-const sem = { ids: [], weniger: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '', erneut: false, laden: null, nochmal: 0, teil: '', ohneOrdner: false, geheilt: false };
+const sem = { kos: null, ids: [], weniger: [], fuer: '', status: '', uhr: null, laeuft: false, korpus: null, sig: '', erneut: false, laden: null, nochmal: 0, teil: '', ohneOrdner: false, geheilt: false };
 /* Hängt das Laden (Klaus 22.12.2026: Handy kurz zu, danach tot bis zum Neustart), endet es über den Wächter (SEM_FRIST ohne Fortschritt) oder bei der
    Rückkehr in den Vordergrund, wenn seitdem nichts mehr kam. Dann wird Modul 03 frisch geladen, einmal von selbst neu versucht, sonst steht in der
    Statuszeile „Erneut versuchen“. globalThis.__semFrist: kürzere Frist nur für Proben. */
@@ -375,6 +375,15 @@ const semFrist = () => +globalThis.__semFrist || SEM_FRIST;
 function sinnTreffer(wort = finde(s.frage), welche = sem.ids) { const da = new Set(wort.map((r) => r.uid)); return E.sinn && sem.fuer === s.frage.trim().toLowerCase() ? welche.filter((u) => !da.has(u)).map(rezept).filter((r) => r && istInhalt(r)) : []; }
 /* Die übrigen in Rangfolge, eingeklappt unter „Weniger passend“ (Hauptsitzung 22.12.2026: nichts verschwindet still). */
 const sinnWeniger = (wort = finde(s.frage)) => sinnTreffer(wort, sem.weniger);
+/* „Nach Passung“ (Klaus 26.12.2026): Sinn-Suche an und Index gelesen → Worttreffer nach Kosinus; sonst die eigene Reihenfolge. Ausnahme vom
+   „nichts springt“ aus R7: umsortiert wird nur innerhalb der Worttreffer, dieselben Elemente, die Scrollposition bleibt. */
+const wortFolge = (tr) => (E.sinn && sem.korpus?.length && sem.kos && sem.fuer === s.frage.trim().toLowerCase() ? nachPassung(tr, sem.kos) : tr);
+function wortUmsortieren() {
+  const g = $('wort-treffer'); if (!g) return;
+  const y = scrollY, el = new Map([...g.children].map((e) => [e.dataset.uid, e]));
+  for (const r of wortFolge(finde(s.frage))) { const e = el.get(String(r.uid)); if (e) g.appendChild(e); }
+  if (scrollY !== y) scrollTo(0, y);
+}
 const semStatusHtml = () => esc(sem.status) + (sem.erneut ? ` <button class="knopf klein" data-a="sinn-erneut">${esc(L('Erneut versuchen', 'Try again'))}</button>` : '');
 const semStatus = (t, erneut = false) => { sem.status = t; sem.erneut = erneut; const el = $('sinn-status'); if (el) el.innerHTML = semStatusHtml(); };
 /* Ladebalken (Klaus 23.11.): das Sprachmodell (beim ersten Mal rund 120 MB) und das Einlesen der Rezepte zeigen ihren Stand. */
@@ -399,13 +408,13 @@ async function semLauf(f) {
     const c = await semBereit(); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
     sem.nochmal = 0; sem.erneut = false;
     const wort = finde(s.frage);
-    const st = await semMitFrist(sucheBedeutungStufen(window.SbkimMatch, f, c, { ohne: wort.map((r) => r.uid) })); sem.ids = st.oben; sem.weniger = st.weniger; sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
+    const st = await semMitFrist(sucheBedeutungStufen(window.SbkimMatch, f, c, { ohne: wort.map((r) => r.uid) })); sem.ids = st.oben; sem.weniger = st.weniger; sem.kos = st.kos; sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;
     const nWort = finde(s.frage).length, dazu = sinnTreffer().length, rest = sinnWeniger().length;
     sem.status = (nWort ? fuelle(L('{0} nach Wort', '{0} by word'), nWort) + ' · ' + (dazu ? fuelle(L('{0} nach Bedeutung', '{0} by meaning'), dazu) : L('nach Bedeutung nichts dazu', 'nothing more by meaning'))
       : dazu ? fuelle(L('Nach Wort nichts gefunden · {0} nach Bedeutung', 'Nothing found by word · {0} by meaning'), dazu) : L('Auch nach Bedeutung nichts gefunden', 'Nothing found by meaning either'))
       + (rest ? ' · ' + fuelle(L('{0} weniger passend', '{0} less fitting'), rest) : '') + (sem.teil ? ' · ' + sem.teil : ''); sem.erneut = !!sem.teil;
     /* Mit Worttreffern wird NUR der Teil darunter neu gezeichnet: die Worttreffer bleiben dieselben Elemente an derselben Stelle, die Liste springt nicht. */
-    if (s.ansicht === 'start' && nWort && $('sinn-teil')) $('sinn-teil').innerHTML = sinnTeil(finde(s.frage));
+    if (s.ansicht === 'start' && nWort && $('sinn-teil')) { wortUmsortieren(); $('sinn-teil').innerHTML = sinnTeil(finde(s.frage)); }
     else if (s.ansicht === 'start' && $('start-rest')) $('start-rest').innerHTML = startRest();
   } catch (f) { console.warn('Sinn-Suche:', f?.message || f); await semFrischNachFehler(f);
     if (f?.art && sem.nochmal < 1 && s.frage.trim().toLowerCase() === f0) { sem.nochmal++; setTimeout(() => semLauf(f0), 0); return; }   /* nach dem finally, das sem.laeuft freigibt */   /* unterbrochen oder hängend: einmal von selbst neu */

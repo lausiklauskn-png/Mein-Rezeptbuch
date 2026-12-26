@@ -2861,3 +2861,17 @@ Rezepte nach Sinn zu finden.
   - ⚠ Nach meinem ersten Commit hatte `gegenprobe_sinn_vollbild` **drei tote Anker**, weil Code in `neu/sinn-lesen.mjs` gewandert war. Gemeldet hatte ich sie nicht; jetzt sind sie nachgezogen.
   - `npm test` 634 · 0. Nachbarn: `smoke_neu_sinn_vollbild` 31, `smoke_neu_sinn_wort` 22, `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main).
 - **Lighthouse** (5 Läufe abwechselnd, Median): FCP 3,35 / 3,35 s, LCP main 10,14 / Zweig 10,07 s. Der Startweg ist roh um 3,6 KB gewachsen.
+
+### „Nach Passung“: Worttreffer nach Kosinus (Klaus 26.12.2026, über die Hauptsitzung)
+
+- **Was gilt:** Ist die Sinn-Suche an und der Index gelesen, stehen die Worttreffer nach Kosinus absteigend. Ist die Sinn-Suche aus oder kein Index da, bleibt die eigene Reihenfolge.
+  - Ein Worttreffer ohne Vektor (sein Einbetten scheiterte) kommt ans Ende, in eigener Reihenfolge.
+  - Bei gleichem Wert bleibt die eigene Reihenfolge.
+  - Umgesetzt in Kern `nachPassung(liste, kos)`. `sucheBedeutungStufen` gibt dazu `kos` mit, den Kosinus jedes Rezepts.
+- ⚠ **Ausnahme vom „nichts springt“ aus R7, von Klaus so gewählt:** Ist die Bedeutungssuche fertig, stellt `wortUmsortieren()` die Worttreffer einmal um. Es sind dieselben Elemente, nur verschoben; die Scrollposition bleibt.
+- **Gemessen** mit dem echten Modell, „ananas“ neu in `tests/sinn_messwerte.json`: Bora Bora 0,8413 · Tropical-Sunrise-Bowle 0,8376 · Tropical Creamwave 0,833 · Tropische Kokostraum-Bowle 0,816. Vorher stand Sunrise an vierter Stelle.
+- **Proben:** `smoke_neu_sinn_wort` Teil 4 mit **10 grün**; auf main rot (2 ROT, Sunrise steht hinten).
+  - In Teil 1 ist eine Zusicherung benannt ersetzt: Statt „das erste Element ist dasselbe“ gilt jetzt „dieselben Elemente“.
+  - Kern-Tests +2. Gegenprobe `gegenprobe_sinn_wort` **14 gefangen · 0 · 0 · 0**.
+  - ⚠ Zuerst rutschten zwei Fälle durch, weil die Probe zwei Wege nicht ging: neu Zeichnen bei derselben Frage und Ausschalten nach dem Sortieren.
+  - ⚠ **Benannte Grenze:** `E.sinn` in `wortFolge` und das Zurücksetzen von `sem.fuer` beim Ausschalten decken einander; dafür gibt es einen gemeinsamen Fall.

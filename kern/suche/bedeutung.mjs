@@ -126,7 +126,16 @@ export async function sucheBedeutungStufen(match, anfrage, corpus, o = {}) {
   }
   const mitWort = weg.size > 0, platz = mitWort ? Math.min(SINN_WENIGER_WORT, Math.max(0, bis - oben.length)) : Math.max(0, bis - oben.length);
   const weniger = rang.filter((t) => t.id && !da.has(t.id) && Number.isFinite(t.kos) && (!mitWort || t.kos >= SINN_BODEN)).sort((a, b) => b.kos - a.kos).slice(0, platz).map((t) => t.id);
-  return { oben, weniger };
+  return { oben, weniger, kos: Object.fromEntries(rang.filter((t) => t.id && Number.isFinite(t.kos)).map((t) => [t.id, t.kos])) };
+}
+/* „Nach Passung“ (Klaus 26.12.2026): ist die Sinn-Suche an und der Index gelesen, stehen die Worttreffer nach Kosinus absteigend. Ein Treffer ohne
+   Wert (sein Einbetten scheiterte) kommt ans Ende, in eigener Reihenfolge; Gleichstand behält die eigene Reihenfolge. */
+/** Ordnet eine Liste nach kos (Kennung → Kosinus, aus sucheBedeutungStufen). id(r): Kennung eines Eintrags. */
+export function nachPassung(liste, kos, id = (r) => r.uid) {
+  const mit = [], ohne = [];
+  (liste || []).forEach((r, i) => { const k = kos ? kos[id(r)] : undefined; (Number.isFinite(k) ? mit : ohne).push({ r, i, k }); });
+  mit.sort((a, b) => b.k - a.k || a.i - b.i);
+  return [...mit, ...ohne].map((x) => x.r);
 }
 /** Fragt die Frage nach „passt zu …“? Dann sagt die App unter den Treffern, dass „KI prüft“ so etwas beurteilen kann. */
 export const istPasstFrage = (f) => /\b(passt|passen|passend\w*|dazu|harmonier\w*)\b|\bzu\s+(dem|der|den|einem|einer)?\s*\S{3,}/i.test(String(f || ''));

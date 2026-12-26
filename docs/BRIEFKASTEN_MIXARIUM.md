@@ -40,7 +40,7 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   - „bereit“ kommt immer mit Zahl;
   - der „KI prüft“-Hinweis bei „passt zu“ steht auch ohne Treffer;
   - bei Worttreffern zeigt „Weniger passend“ nur Einträge ab `SINN_BODEN` 0,80 und höchstens `SINN_WENIGER_WORT` 5 (Kern);
-  - die Folge der Worttreffer ist gemessen, aber nicht geändert; die Frage liegt bei Klaus.
+  - „Nach Passung“ (Klaus' Wahl): Ist die Sinn-Suche an und der Index da, stehen die Worttreffer nach Kosinus (Kern `nachPassung`, `kos` aus `sucheBedeutungStufen`); Treffer ohne Vektor kommen ans Ende; umsortiert wird mit denselben Elementen, die Scrollposition bleibt.
 - Gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (siehe Mixarium-PR).
 
 ## Runde AV · 25.12.2026 · Kern 0.55.1 → 0.56.0, PWA 0.43.0 (#606): Bedeutungssuche auch neben Worttreffern
