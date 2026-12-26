@@ -68,6 +68,7 @@ const VORRAT = [
  "../kern/sicherung/sicherung.mjs",
  "../kern/speicher/speicher.mjs",
  "../kern/suche/bedeutung.mjs",
+ "../kern/suche/vektorspeicher.mjs",
  "../kern/suche/richter.mjs",
  "../sbkim/03_embedding.js",
  "../sbkim/04_match.js",

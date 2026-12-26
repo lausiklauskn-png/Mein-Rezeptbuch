@@ -391,7 +391,7 @@ const W = wartenEinrichten(document);
 /* Lesen, Selbstheilung, Lesen beim Start (R8, CLAUDE.md): neu/sinn-lesen.mjs, erst geladen, wenn die Sinn-Suche gebraucht wird. */
 let semMod = null;
 const semUi = () => (semMod ||= import('./sinn-lesen.mjs').then((m) => m.sinnLesen({ L, sem, W, SR, melde, semStatus, an: () => !!E.sinn, rezepte: () => Z.rezepte.filter(istInhalt),
-  katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept, frist: semFrist, erneut: () => A['sinn-erneut'](), frischNachFehler: semFrischNachFehler })).catch((f) => { semMod = null; throw f; }));
+  katNamen: () => new Map(alleKategorien(Z.rezepte, Z.kategorien).map((c) => [c.id, katName(c)])), katVon: katVonRezept, frist: semFrist, erneut: () => A['sinn-erneut'](), frischNachFehler: semFrischNachFehler, vektorDb: 'KuechenKern-vektoren-' + ausgabe.name })).catch((f) => { semMod = null; throw f; }));
 const semBereit = (o) => semUi().then((u) => u.bereit(o));
 function semVorbereiten() { semUi().then((u) => u.vorbereiten()).catch(() => melde(L('Die Sinn-Suche ließ sich nicht laden.', 'The meaning search could not be loaded.'))); }
 const semBeimStart = () => semUi().then((u) => u.beimStart()).catch(() => {});
@@ -405,7 +405,7 @@ async function semLauf(f) {
   sem.laeuft = true; const da = !!sem.korpus?.length;   /* ein leerer Index gilt nie als geladen (Klaus 26.12.: „sucht nach Bedeutung …“ blieb stehen) */
   denkt('#suchfeld', da ? L('Modell sucht …', 'Model is searching …') : L('Modell lädt …', 'Model is loading …')); semStatus(da ? L('sucht nach Bedeutung …', 'searching by meaning …') : L('Sinn-Suche wird vorbereitet (beim ersten Mal lädt das Sprachmodell) …', 'Preparing meaning search (the language model loads the first time) …'));
   try {
-    const c = await semBereit(); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
+    const c = await semBereit({ suche: true }); if (s.frage.trim().toLowerCase() !== f) return;   // es wurde schon weitergetippt
     sem.nochmal = 0; sem.erneut = false;
     const wort = finde(s.frage);
     const st = await semMitFrist(sucheBedeutungStufen(window.SbkimMatch, f, c, { ohne: wort.map((r) => r.uid) })); sem.ids = st.oben; sem.weniger = st.weniger; sem.kos = st.kos; sem.fuer = f; if (s.frage.trim().toLowerCase() !== f) return;

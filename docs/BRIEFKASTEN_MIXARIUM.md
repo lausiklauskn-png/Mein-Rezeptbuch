@@ -41,6 +41,10 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   - der „KI prüft“-Hinweis bei „passt zu“ steht auch ohne Treffer;
   - bei Worttreffern zeigt „Weniger passend“ nur Einträge ab `SINN_BODEN` 0,80 und höchstens `SINN_WENIGER_WORT` 5 (Kern);
   - „Nach Passung“ (Klaus' Wahl): Ist die Sinn-Suche an und der Index da, stehen die Worttreffer nach Kosinus (Kern `nachPassung`, `kos` aus `sucheBedeutungStufen`); Treffer ohne Vektor kommen ans Ende; umsortiert wird mit denselben Elementen, die Scrollposition bleibt.
+- **Vektorspeicher** (Klaus: „Es muss funktionieren“): Kern `kern/suche/vektorspeicher.mjs`, Bauregel `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`.
+  - IndexedDB je App (`KuechenKern-vektoren-mixarium`); nachgelesen wird nur der Unterschied.
+  - Ist alles aktuell, lädt kein Modell und kein Ladebalken erscheint.
+  - In `sinn-lesen.mjs`: `vektorDb` mitgeben, und `semLauf` ruft `semBereit({ suche: true })` auf.
 - Gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (siehe Mixarium-PR).
 
 ## Runde AV · 25.12.2026 · Kern 0.55.1 → 0.56.0, PWA 0.43.0 (#606): Bedeutungssuche auch neben Worttreffern

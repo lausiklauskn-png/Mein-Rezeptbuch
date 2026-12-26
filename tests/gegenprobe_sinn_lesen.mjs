@@ -20,22 +20,22 @@ const FAELLE = [
   { teil: 'kern', name: 'Cache-Nachschau ohne has (legt den Cache an)', datei: KERN, alt: "typeof caches.has !== 'function' || !(await caches.has(MODELL_CACHE))", neu: "typeof caches.open !== 'function'", rot: 'modellImCache' },
   { teil: 'kern', name: 'Cache-Nachschau prüft nur die erste Datei', datei: KERN, alt: 'for (const d of MODELL_DATEIEN) if', neu: 'for (const d of MODELL_DATEIEN.slice(0, 1)) if', rot: 'modellImCache' },
   { teil: 'kern', name: 'liegtDa ohne Größe', datei: ABL, alt: "if (!i || !i.da || Number(i.groesse) !== n) return false;", neu: 'if (!i || !i.da) return false;', rot: 'liegtDa' },
-  { teil: '1', name: 'alle gescheitert: trotzdem bereit', datei: LES, alt: "      if (k.gesamt && k.fehler >= k.gesamt) { sem.korpus = null; sem.sig = ''; throw semLesenFehler(k); }\n", neu: '', rot: 'Keines von 42' },   /* „kein bereit“ hält auch der Teil-Riegel (42 von 42); gefallen ist die Zahl */
+  { teil: '1', name: 'alle gescheitert: trotzdem bereit', datei: LES, alt: "    if (k.gesamt && k.fehler >= k.gesamt) { sem.korpus = null; sem.sig = ''; throw semLesenFehler(k); }\n", neu: '', rot: 'Keines von 42' },   /* „kein bereit“ hält auch der Teil-Riegel (42 von 42); gefallen ist die Zahl */
   { teil: '1', name: 'einige gescheitert: nicht gemeldet', datei: LES, alt: "sem.teil = k.fehler ? semTeilText(k) : '';", neu: "sem.teil = '';", rot: 'scheitern einige' },
   { teil: '1', name: 'mit Fehlschlägen trotzdem eine Signatur', datei: LES, alt: "sem.sig = k.fehler ? '' : sig;", neu: 'sem.sig = sig;', rot: 'die nächste Suche versucht' },
   { teil: '1', name: 'Meldung ohne Grund', datei: LES, alt: "const semGrund = (k) => String(k.fehlerText || '').slice(0, 160);", neu: "const semGrund = () => '';", rot: 'den Grund' },
   { teil: '1', name: 'Statuszeile der Suche ohne Lesefehler', datei: APP, alt: 'semStatus(f?.lesen || f?.frist ? f.message : f?.art ?', neu: 'semStatus(f?.frist ? f.message : f?.art ?', rot: 'Statuszeile mit Zahl' },
-  { teil: '1', name: 'beim Scheitern kein Lesen zu sehen', datei: LES, alt: "semStatus(t); w.text(t); w.anteil(n ? i / n : null); } });", neu: "semStatus(t); w.anteil(n ? i / n : null); } });", rot: 'das Lesen ist sichtbar' },
+  { teil: '1', name: 'beim Scheitern kein Lesen zu sehen', datei: LES, alt: "semStatus(t); w?.text(t); w?.anteil(", neu: "semStatus(t); w?.anteil(", rot: 'das Lesen ist sichtbar' },
   { teil: '2', name: 'keine Selbstheilung', datei: LES, alt: 'if (!heilen || sem.geheilt) {', neu: 'if (true) {', rot: 'die App sagt, dass das Modell im Ordner' },
   { teil: '2', name: 'Heilung behält den Ordner', datei: LES, alt: "          try { delete globalThis.SBKIM_MODEL_ROOT; } catch { globalThis.SBKIM_MODEL_ROOT = undefined; }\n          korpusVergessen();", neu: '          korpusVergessen();', rot: 'ohne SBKIM_MODEL_ROOT' },
-  { teil: '2', name: 'Heilung auch beim Start', datei: LES, alt: 'await semBereit({ heilen: false });', neu: 'await semBereit();', rot: 'Start: kein Neustart' },
+  { teil: '2', name: 'Heilung auch beim Start', datei: LES, alt: 'await semBereit({ heilen: false, vorbereitet: vor });', neu: 'await semBereit({ vorbereitet: vor });', rot: 'Start: kein Neustart' },
   { teil: '1', name: 'das Lese-Modul liegt auf dem Startweg', datei: APP, alt: "import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage, nachPassung } from '../kern/suche/bedeutung.mjs';", neu: "import { sucheBedeutungStufen, frischLaden as semFrisch, istPasstFrage, nachPassung } from '../kern/suche/bedeutung.mjs'; import './sinn-lesen.mjs';", rot: 'beim Start nicht geladen' },
   { teil: '3', name: 'kein Lesen beim Start', datei: APP, alt: "  if (E.sinn) setTimeout(() => (globalThis.requestIdleCallback", neu: "  if (false) setTimeout(() => (globalThis.requestIdleCallback", rot: 'nach dem Start, ohne Tipp' },
   { teil: '3', name: 'der Cache zählt nicht als „auf dem Gerät“', datei: LES, alt: 'return modellImCache(); }', neu: 'return false; }', rot: 'nach dem Start, ohne Tipp' },
-  { teil: '3', name: 'Lesen beim Start ohne Fortschritt im Balken', datei: LES, alt: "semStatus(t); w.text(t); w.anteil(n ? i / n : null); } });", neu: "semStatus(t); } });", rot: 'Fortschritt ist sichtbar' },
-  { teil: '4', name: 'Start liest auch ohne Modell', datei: LES, alt: '    if (!(await semModellDa())) return;\n', neu: '', rot: 'Modul 03 wird nicht geholt' },
-  { teil: '5', name: 'das Modell startet bei jeder Suche neu', datei: LES, alt: 'if (!window.SbkimEmbedding?.isReady?.()) {', neu: 'if (true) {', rot: 'nicht bei jeder Suche neu gestartet' },
-  { teil: '5', name: 'die Suche rechnet nach einer Änderung nicht nach', datei: LES, alt: 'if (sem.korpus && sem.sig === sig) return sem.korpus;', neu: 'if (sem.korpus) return sem.korpus;', rot: 'das neue Rezept steht unter den Treffern' },
+  { teil: '3', name: 'Lesen beim Start ohne Fortschritt im Balken', datei: LES, alt: "semStatus(t); w?.text(t); w?.anteil(o.zuLesen < n ? (o.gelesen + (o.fehler || 0)) / o.zuLesen : (n ? i / n : null)); } });", neu: "semStatus(t); } });", rot: 'Fortschritt ist sichtbar' },
+  { teil: '4', name: 'Start liest auch ohne Modell', datei: LES, alt: '      if (vor.zuLesen && !(await semModellDa())) return;\n', neu: '', rot: 'Modul 03 wird nicht geholt' },
+  { teil: '5', name: 'das Modell startet bei jeder Suche neu', datei: LES, alt: 'if (window.SbkimEmbedding?.isReady?.()) return;   /* einmal je Ladung', neu: 'if (false) return;   /* einmal je Ladung', rot: 'nicht bei jeder Suche neu gestartet' },
+  { teil: '5', name: 'die Suche rechnet nach einer Änderung nicht nach', datei: LES, alt: 'if (sem.korpus?.length && sem.sig === sig && (!suche ||', neu: 'if (sem.korpus?.length && (!suche ||', rot: 'das neue Rezept steht unter den Treffern' },
 ];
 const nur = process.env.NUR_FALL || '', faelle = FAELLE.filter((f) => !nur || f.name.includes(nur));
 const stellen = (f) => f.stellen || [{ datei: f.datei, alt: f.alt, neu: f.neu }];

@@ -2875,3 +2875,42 @@ Rezepte nach Sinn zu finden.
   - Kern-Tests +2. Gegenprobe `gegenprobe_sinn_wort` **14 gefangen · 0 · 0 · 0**.
   - ⚠ Zuerst rutschten zwei Fälle durch, weil die Probe zwei Wege nicht ging: neu Zeichnen bei derselben Frage und Ausschalten nach dem Sortieren.
   - ⚠ **Benannte Grenze:** `E.sinn` in `wortFolge` und das Zurücksetzen von `sem.fuer` beim Ausschalten decken einander; dafür gibt es einen gemeinsamen Fall.
+
+## 💾 Vektoren der Sinn-Suche überleben den Neustart, gelesen wird nur der Unterschied (Klaus 26.12.2026: „Es muss funktionieren.“)
+
+Bauregel für alle Apps mit Bedeutungssuche: **[`docs/BAUREGEL_VEKTOREN_NACHLESEN.md`](docs/BAUREGEL_VEKTOREN_NACHLESEN.md)**.
+- **Kern `kern/suche/vektorspeicher.mjs`:** lädt erst mit der Sinn-Suche, über `neu/sinn-lesen.mjs`.
+  - **Ablage:** IndexedDB `KuechenKern-vektoren-<ausgabe>`, also je Ausgabe getrennt: Rezeptbuch, Muttis, Mixarium.
+  - **Je Eintrag:** uid, SHA-256 über `passage()`, `Float32Array(384)` und die Modellkennung.
+  - **Modellkennung** `MODELL_KENNUNG`: Modell, Revision und SHA der ONNX-Datei aus dem Pin der Ablage, dazu `transformers-2.17.2` und `passage`.
+    Eine Probe besteht darauf, dass die Fassung dieselbe ist wie in `sbkim/03_embedding.js`.
+  - **Abgleich:** `abgleichVorbereiten` rechnet nur Fingerabdrücke. `korpusAbgleichen` legt die gespeicherten Vektoren in den Merker des Kerns (`korpusMerken`), bettet nur Neues und Geändertes ein, speichert blockweise (`BLOCK` = 25, Rückruf `gelungen` aus `korpus()`) und löscht, was es nicht mehr gibt.
+- **Anzeige:**
+  - Ist alles aktuell, lädt **kein Modell** und es gibt **keinen Ladebalken**, nur „Sinn-Suche bereit · 42 Rezepte gelesen“. Das Modell kommt erst mit der ersten Suche (`semBereit({ suche: true })`).
+  - Gibt es einen Unterschied, steht dort „n neue/geänderte Rezepte werden gelesen: x“.
+  - Bei neuer Kennung: „Neues Sprachmodell – alle Rezepte werden einmal neu gelesen“.
+  - Bei vollem Speicher sagt die App es einmal und läuft im Arbeitsspeicher weiter.
+- **Beim Start** liest die App auch ohne Modell auf dem Gerät, wenn alles im Speicher liegt. Ist etwas zu lesen, liest sie nur, wenn das Modell schon da ist.
+- **Ersetzt:**
+  - Bis hier rechnete jeder Neustart alle Rezepte neu.
+  - `semBereit` lud das Modell immer, auch ohne Unterschied.
+  - „Einschalten liest neu“ heißt jetzt Abgleich, nicht alles neu einbetten.
+- **Sicherung und Tresor tragen die Vektoren NICHT.** Sie werden auf jedem Gerät selbst gerechnet. Die Probe prüft, dass im Zustand der App kein Vektor liegt.
+- **Robustheit:**
+  - Eine fremd angelegte Datenbank ohne Tabelle wird nachgerüstet; auf diesen Fall hat die Probe die eigene Probe-Hilfe gebracht.
+  - Kaputte Einträge (Länge, NaN, Typ, Fingerabdruck) werden verworfen.
+  - Ein gescheiterter Eintrag wird nicht gespeichert.
+- **Gemessen:** Abgleich von **2800 gestellten Einträgen beim Start: 313 ms bzw. 256 ms**, in zwei Läufen im Browser des Testbehälters.
+- **Lighthouse** (Handy-Profil, 5 Läufe abwechselnd, Median): FCP 3,35 / 3,35 s; LCP main 9,97 s, Zweig 10,06 s (Spannen 9,96–10,16 und 9,97–10,15 s; main gegen main ergab früher denselben Abstand). Der Startweg ist roh um 5,6 KB gewachsen; der Vektorspeicher selbst liegt nicht darauf.
+- **Proben:**
+  - `tests/smoke_neu_vektoren.mjs` (Teile A–L) **42 grün · 0 ROT**. Auf dem Stand davor rot: 42 statt 0 Einbettungen beim Neustart, 0 Einträge im Speicher.
+  - `test/kern-vektorspeicher.test.js` 6.
+  - Gegenprobe `tests/gegenprobe_vektoren.mjs`: **15 gefangen · 0 · 0 · 0**.
+  - Ebenfalls voll gefahren: `gegenprobe_sinn_lesen` 29, `sinn_wort` 14, `sinn_vollbild` 25 (Anker nachgezogen).
+  - `npm test` 642 · 0. Nachbarn: `smoke_neu_sinn_lesen` 43, `sinn_wort` 32, `sinn_vollbild` 31, `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main).
+  - ⚠ Der erste Lauf meldete 13 · 0 · 1. Die Hilfe der Probe öffnete die Datenbank ohne Fassung und legte sie damit leer an; die App hielt das für „Speicher voll“. Daraus wurde der Riegel „nachrüsten“ samt eigenem Fall.
+- ⚠ **Benannte Grenzen:**
+  - Am Gerät ist nichts gemessen.
+  - Ohne Ablage lädt Modul 03 vom Stand „main“; ändert sich die Datei dort, merkt die Kennung das nicht.
+  - Mehrere Fenster derselben App: Das letzte Schreiben gewinnt; ein Eintrag ist danach höchstens veraltet, nie falsch.
+  - Den Workflow-PDF-Code (`vektorenNachholen`) habe ich nicht gelesen; er ist nur als Verweis genannt.

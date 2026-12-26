@@ -44,8 +44,8 @@ export function passage(r, katName = '') {
 const gemerkt = new Map();   // uid → { text, vec }
 /* Kein stilles Scheitern (Klaus 26.12.2026; bis Kern 0.56 `catch { continue; }`): Fehlschläge zählen, Grund und Fortschritt auch beim Scheitern. */
 /** Baut den Korpus für alle Rezepte. Ein Rezept, dessen Suchtext sich nicht geändert hat, wird nicht neu eingebettet.
- *  o: { einbetten, fortschritt(i, n, { fehler }), fehlschlag(f, r) }. Am Array (nicht aufzählbar): fehler, fehlerText, gesamt. */
-export async function korpus(rezepte, katNameVon, { einbetten, fortschritt, fehlschlag } = {}) {
+ *  o: { einbetten, fortschritt(i, n, { fehler }), fehlschlag(f, r), gelungen(r, vec) }. Am Array (nicht aufzählbar): fehler, fehlerText, gesamt. */
+export async function korpus(rezepte, katNameVon, { einbetten, fortschritt, fehlschlag, gelungen } = {}) {
   const aus = [], da = new Set(); let fehler = 0, fehlerText = '';
   for (let i = 0; i < rezepte.length; i++) {
     const r = rezepte[i], text = passage(r, katNameVon(r)); da.add(r.uid);
@@ -55,6 +55,7 @@ export async function korpus(rezepte, katNameVon, { einbetten, fortschritt, fehl
       try { roh = await einbetten(text); if (!roh || !(roh.length > 0)) throw new Error('leerer Vektor'); }
       catch (f) { fehler++; if (!fehlerText) fehlerText = String((f && f.message) || f || 'unbekannt'); try { fehlschlag?.(f, r); } catch { /* Anzeige */ } fortschritt?.(i + 1, rezepte.length, { fehler }); continue; }
       g = { text, vec: roh instanceof Float32Array ? roh : new Float32Array(roh) }; gemerkt.set(r.uid, g);
+      await gelungen?.(r, g.vec);   /* Vektorspeicher: blockweise ablegen */
     }
     fortschritt?.(i + 1, rezepte.length, { fehler });   /* auch für behaltene Vektoren: „x von y“ steht immer da */
     aus.push({ label: String(r.name), anchorId: String(r.uid), passageVec: g.vec, text });
@@ -63,6 +64,8 @@ export async function korpus(rezepte, katNameVon, { einbetten, fortschritt, fehl
   Object.defineProperties(aus, { fehler: { value: fehler }, fehlerText: { value: fehlerText }, gesamt: { value: rezepte.length } });
   return aus;
 }
+/** Legt einen Vektor in den Merker (aus dem Vektorspeicher, Fingerabdruck geprüft): korpus() bettet ihn dann nicht neu ein. */
+export function korpusMerken(uid, text, vec) { gemerkt.set(uid, { text, vec }); }
 /** Vergisst alle gemerkten Vektoren (nach einem Modellwechsel). */
 export function korpusVergessen() { gemerkt.clear(); }
 /* Lesen beim Start nur, wenn das Modell sicher da ist: transformers.js 2.17.2 legt es im Cache „transformers-cache“ unter der Adresse bei Hugging Face ab. */
