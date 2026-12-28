@@ -85,6 +85,7 @@ try {
     ok(kam, 'Einschalten: die Meldung nennt die Zahl („Keines von 42 Rezepten konnte gelesen werden“)', JSON.stringify(t));
     ok(t.some((x) => /Keines von 42 Rezepten/.test(x) && /gestellt: Modell kaputt/.test(x)), 'die Meldung nennt die 42 Rezepte und den Grund', JSON.stringify(t));
     ok(!t.some((x) => /Sinn-Suche bereit/.test(x)), 'kein „Sinn-Suche bereit“', JSON.stringify(t));
+    ok(!/Neu aus dem Netz laden/.test(await p.evaluate(() => document.querySelector('.fenster')?.textContent || '')), 'ohne Ordner keine Frage nach dem Netz (das Modell kommt dort ohnehin aus dem Netz)');
     ok(await p.evaluate(() => /Erneut versuchen/.test(document.querySelector('#toast [data-a=toast-tun]')?.textContent || '')), 'die Meldung bietet „Erneut versuchen“');
     ok((await p.evaluate(() => window.__zeilen || [])).some((x) => /Sinn-Suche liest: \d+ von 42 Rezepten · \d+ nicht lesbar/.test(x)), 'das Lesen ist sichtbar, auch wenn es scheitert („… von 42 · n nicht lesbar“)', JSON.stringify((await p.evaluate(() => window.__zeilen || [])).slice(-3)));
     await frage(p, 'herbstliche süße');
@@ -129,7 +130,8 @@ try {
     await p.click('.fenster [data-a=fenster-zu]');
     ok(await warteAuf(p, () => (window.__toasts || []).some((t) => /auf dem Gerät antwortet nicht/.test(t))), 'Meldung „Das Sprachmodell auf dem Gerät antwortet nicht …“', JSON.stringify(await toasts(p)));
     const ab = await p.evaluate(() => ({ lad: window.__lad.length, root: globalThis.SBKIM_MODEL_ROOT ?? null }));
-    ok(ab.lad === 2 && ab.root !== null && p.draussen.length === 0, 'kein dritter Ladeversuch, der Ordner bleibt, kein Abruf nach draußen', JSON.stringify(ab));
+    // Nach dem Fehler wird Modul 03 lokal neu eingebunden (frischNachFehler, ../sbkim/), damit „Erneut versuchen“ sauber beginnt – kein Netz.
+    ok(ab.lad <= 3 && ab.root !== null && p.draussen.length === 0 && !(await p.$('.fenster [data-a=ja]')), 'nach „Abbrechen“: der Ordner bleibt die Quelle, kein Abruf nach draußen, keine zweite Frage', JSON.stringify(ab));
     await p.context().close();
 
     console.log('   … beim Start: vom Gerät ja, aus dem Netz nie, keine Frage');
@@ -158,7 +160,7 @@ try {
     await p.context().close();
 
     console.log('   … hängt es auch nach dem Neuladen: Frage; „Abbrechen“ → Meldung');
-    p = await seite({ art: 'haengt2', sinn: false, vorher: () => { globalThis.__semEinbettFrist = 600; } });
+    p = await seite({ art: 'haengt2', sinn: false, ordner: true, vorher: () => { globalThis.__semEinbettFrist = 600; } });
     await einschalten(p);
     ok(await warteAuf(p, () => /Neu aus dem Netz laden \(ca\. 120 MB\)/.test(document.querySelector('.fenster')?.textContent || ''), 15000), 'die Frage „Neu aus dem Netz laden (ca. 120 MB)?“');
     await p.click('.fenster [data-a=fenster-zu]');

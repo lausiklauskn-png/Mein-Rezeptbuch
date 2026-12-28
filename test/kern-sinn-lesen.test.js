@@ -65,3 +65,27 @@ test('liegtDa: Namen und Größen, ohne Prüfsumme; eine falsche Größe oder L�
   assert.equal(await liegtDa(nativ(n, 'tokenizer.json'), p), false);
   assert.equal(await liegtDa({ info: async () => { throw new Error('weg'); } }, p), false);
 });
+
+// Frist je Einbettung in Wachzeit (Klaus 26.12.2026, Fund Workflow PDF): die Uhr ruht, solange die Seite verborgen ist; ein Hängen bricht das Lesen ab.
+import { mitWachfrist } from '../kern/suche/bedeutung.mjs';
+function fakeDoc() { const h = new Set(); return { visibilityState: 'visible', addEventListener: (_, f) => h.add(f), removeEventListener: (_, f) => h.delete(f), setze(v) { this.visibilityState = v; for (const f of h) f(); }, h }; }
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+test('mitWachfrist: läuft die Frist ab, kommt der Fehler; eine Antwort davor gewinnt; die Hörer sind danach weg', async () => {
+  const d = fakeDoc();
+  await assert.rejects(mitWachfrist(new Promise(() => {}), 40, { doc: d, fehler: () => Object.assign(new Error('x'), { haengt: true }) }), (f) => f.haengt === true);
+  assert.equal(await mitWachfrist(Promise.resolve(7), 40, { doc: d }), 7);
+  assert.equal(d.h.size, 0);
+});
+test('mitWachfrist zählt nur Wachzeit: verborgen ruht die Uhr', async () => {
+  const d = fakeDoc(); let aus = false;
+  const z = mitWachfrist(new Promise(() => {}), 80, { doc: d }).catch(() => { aus = true; });
+  await schlaf(20); d.setze('hidden'); await schlaf(150);
+  assert.equal(aus, false, 'verborgen darf die Frist nicht ablaufen');
+  d.setze('visible'); await schlaf(120); await z;
+  assert.equal(aus, true, 'sichtbar läuft der Rest ab');
+});
+test('korpus: ein Fehler mit abbruch bricht das Lesen ab, statt nur zu zählen', async () => {
+  korpusVergessen(); let n = 0;
+  await assert.rejects(korpus(rz(5), () => '', { einbetten: async () => { n++; throw Object.assign(new Error('hängt'), { abbruch: true }); } }), (f) => f.abbruch === true);
+  assert.equal(n, 1);
+});

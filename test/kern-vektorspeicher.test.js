@@ -58,3 +58,10 @@ test('andere Modellkennung: alles neu, neuesModell gemeldet', async () => {
   const k = await korpusAbgleichen(rz(4), kat, s, MODELL_KENNUNG, { vorbereitet: v, einbetten: async () => { n++; return vek(); } });
   assert.equal(n, 4); assert.equal(k.neuesModell, true);
 });
+
+test('Kennung trägt Länge und Präfix-Fassung; ein Eintrag ohne Kennung gilt als heutiges Modell (Bestand), eine andere Länge nie', () => {
+  assert.match(MODELL_KENNUNG, /\|dim384\|/); assert.match(MODELL_KENNUNG, /\|praefix-e5-1\|/);
+  assert.match(MODELL_KENNUNG, /^Xenova\/multilingual-e5-small@761b726dd34f#f80102d3f2a1229f\|/);
+  const src = readFileSync(new URL('../kern/suche/vektorspeicher.mjs', import.meta.url), 'utf8');
+  assert.match(src, /\(e\.m \?\? MODELL_KENNUNG\) !== kennung/);
+});

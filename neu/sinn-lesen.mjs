@@ -69,7 +69,8 @@ export function sinnLesen(c) {
         r = await neuVom(false);
       }
       if (r.haengt || r.kaputt) {
-        const netz = heilen && !sem.geheilt && await c.frage(L('Sprachmodell antwortet nicht', 'Language model does not respond'), L('Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (ca. 120 MB)?', 'The model on the device does not respond. Download it again (about 120 MB)?'), L('Neu aus dem Netz laden', 'Download again'));
+        const ausOrdner = !!globalThis.SBKIM_MODEL_ROOT && !sem.ohneOrdner;   /* ohne Ordner kommt das Modell ohnehin aus dem Netz: dann nichts zu fragen */
+        const netz = heilen && ausOrdner && !sem.geheilt && await c.frage(L('Sprachmodell antwortet nicht', 'Language model does not respond'), L('Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (ca. 120 MB)?', 'The model on the device does not respond. Download it again (about 120 MB)?'), L('Neu aus dem Netz laden', 'Download again'));
         if (netz) { sem.geheilt = true; r = await neuVom(true); }
         if (r.haengt || r.kaputt) { sem.korpus = null; sem.sig = ''; throw semLesenFehler(r.k || { gesamt: rs.length, fehler: rs.length, fehlerText: L('Das Sprachmodell antwortet nicht.', 'The language model does not respond.') }, true); }
       }

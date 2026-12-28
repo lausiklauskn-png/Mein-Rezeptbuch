@@ -45,6 +45,9 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   - IndexedDB je App (`KuechenKern-vektoren-mixarium`); nachgelesen wird nur der Unterschied.
   - Ist alles aktuell, lädt kein Modell und kein Ladebalken erscheint.
   - In `sinn-lesen.mjs`: `vektorDb` mitgeben, und `semLauf` ruft `semBereit({ suche: true })` auf.
+- **Frist je Einbettung** (Klaus 26.12.): Kern `mitWachfrist` (Wachzeit), `alteWorkerBeenden` in `frischLaden`, `korpus` bricht bei `f.abbruch` ab; Kennung mit `dim384|q8|praefix-e5-1`, Bestand ohne Kennung = heutiges Modell.
+  - In `sinn-lesen.mjs`: `einbetten` mit Frist 20 s; Hängen → vom Gerät neu → nur mit Ordner die Frage „Neu aus dem Netz laden (ca. 120 MB)?“ (`c.frage`); die alte Selbstheilung ist ersetzt.
+  - In `app.mjs`: `frage` an `semUi` mitgeben, `semMitFrist` über `mitWachfrist`.
 - Gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (siehe Mixarium-PR).
 
 ## Runde AV · 25.12.2026 · Kern 0.55.1 → 0.56.0, PWA 0.43.0 (#606): Bedeutungssuche auch neben Worttreffern

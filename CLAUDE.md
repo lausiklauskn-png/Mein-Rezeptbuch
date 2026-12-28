@@ -2914,3 +2914,17 @@ Bauregel für alle Apps mit Bedeutungssuche: **[`docs/BAUREGEL_VEKTOREN_NACHLESE
   - Ohne Ablage lädt Modul 03 vom Stand „main“; ändert sich die Datei dort, merkt die Kennung das nicht.
   - Mehrere Fenster derselben App: Das letzte Schreiben gewinnt; ein Eintrag ist danach höchstens veraltet, nie falsch.
   - Den Workflow-PDF-Code (`vektorenNachholen`) habe ich nicht gelesen; er ist nur als Verweis genannt.
+
+## ⏳ Frist je Einbettung in Wachzeit · vom Gerät neu laden · Netz nur nach Frage (Klaus 26.12.2026, über die Hauptsitzung; Funde aus Workflow PDF)
+
+Bauregel: [`docs/BAUREGEL_VEKTOREN_NACHLESEN.md`](docs/BAUREGEL_VEKTOREN_NACHLESEN.md), Abschnitte 4, 10 und 11 (Kennung, Fristen, sieben Funde).
+- **Jede Einbettung hat eine Frist von 20 s** (`EINBETT_FRIST`, `mitWachfrist` im Kern), gezählt nur, solange die Seite sichtbar ist. Das Lesen des Bestands
+  hat nie eine Gesamtfrist. Die Suchfrist 30 s (`semMitFrist`) gilt nur für eine Suche und zählt jetzt ebenfalls in Wachzeit.
+- **Hängt es:** alter Worker beendet (`alteWorkerBeenden` in `frischLaden`), Modul 03 vom Gerät neu, gleiche Quelle, weiterlesen. Hängt es wieder und kam das
+  Modell aus dem Ordner: Frage „Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (ca. 120 MB)?“. Nie ungefragt, nie beim Start.
+  ⚠ **Ersetzt** die Selbstheilung „einmal ohne den Ordner aus dem Netz“ vom selben Tag (sie lud ungefragt ~120 MB).
+- **Kennung:** `…|dim384|q8|praefix-e5-1|transformers-2.17.2`; ein Eintrag ohne Kennung gilt als heutiges Modell. Mit Ablage genau Revision 761b726d
+  (SHA geprüft), ohne Ablage lädt Modul 03 „main“ von Hugging Face (benannte Grenze).
+- Gemessen (Node, echtes Modell): Einbettung Median 17,9 ms, Frage gegen 2800 Vektoren 6,77 ms. Modul 03 aus Sage (#1226) wird erst nachgezogen, wenn es auf Sage main ist.
+- Proben: `smoke_neu_sinn_lesen` Teile 2 (neu), 9 (Hängen), 10 (Wachzeit); `test/kern-sinn-lesen.test.js` (+3), `test/kern-vektorspeicher.test.js` (+1);
+  Gegenprobe `gegenprobe_sinn_lesen` (Fälle für Teil 2 ersetzt, 9/10 neu). ⚠ Am Gerät nicht gemessen; ob das Hängen in Klaus' APK von Modul 03 kommt, ist nicht belegt.
