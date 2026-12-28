@@ -157,6 +157,7 @@ try {
     const z = await p.evaluate(() => ({ lad: window.__lad.length, haengt: window.__haengt || 0, beendet: window.__beendet || 0, texte: (window.__texte || []).length, t: window.__toasts || [], fenster: !!document.querySelector('.fenster [data-a=ja]') }));
     ok(z.haengt >= 1 && z.lad === 2, 'Selbst-Riegel: die erste Ladung hing, Modul 03 wurde einmal frisch geladen', JSON.stringify(z));
     ok(z.beendet >= 1, 'der alte Worker wurde beendet', JSON.stringify(z));
+    ok(z.haengt === 1, 'das Lesen bricht beim ersten Hängen ab (nicht jedes Element wartet seine Frist)', JSON.stringify(z));
     ok(z.t.some((x) => /vom Gerät neu geladen/.test(x)) && !z.fenster, 'die App sagt es; keine Frage nach dem Netz', JSON.stringify(z.t));
     ok(z.texte === 42 && p.draussen.length === 0, 'alle 42 gelesen, kein Abruf nach draußen', JSON.stringify(z));
     await p.context().close();
