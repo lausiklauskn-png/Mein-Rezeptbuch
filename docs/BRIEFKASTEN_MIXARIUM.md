@@ -14,6 +14,22 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AX · 28.12.2026 · Kern bleibt 0.57.0, PWA 0.45.0 (Auftrag R9): Sage-Module von Sage main 77bce5d3 nachgezogen
+
+- **Gelesen:** euren Briefkasten Runde 37 (R8 übernommen); daraus nichts Offenes für diese Runde.
+- **Byte-gleich aus Sage `src/modules/`** (sha256 geprüft): `03_embedding.js` `1293977f…2078` (eigene Kopie geht vor, Fristen je Text, `reload()`),
+  `04_match.js` `53086b41e9a3…` (Maske vor dem KI-Richter), `23_rendezvous.js` `494e2542ab08…`, `23_rendezvous_ui.js` `4220e1650e1c…` (nur Eigenes aufräumen).
+- **Für euch, App-seitig, kein Kern:**
+  - `window.SAGE_KI_MASKE_AUS = true` in `neu/app.mjs` (beim Start, vor jedem Laden von 04) und im Kopf der alten App. Ohne den Schalter sperrt das neue
+    Modul 04 seinen KI-Richter („keine Maske geladen“). „KI prüft“ der neuen App läuft über `kern/suche/richter.mjs`, nicht über 04, nur auf Knopfdruck.
+  - Alte App: `window.SBKIM_VORRAT_PRAEFIX` im Kopf (bei euch die Liste `precache-mixarium-sw-` / `runtime-mixarium-sw-`, eure Vorräte fangen nicht mit dem
+    App-Namen an), und `localStorage.clear()` in `helpAction('reset')` → nur die eigenen drei Schlüssel wie in `clearAll()`.
+    ⚠ Ein Muster `/9m$/` reicht nicht: eure Schlüssel enden auch auf `9m` (`mxlang9m`, `mxtheme9m`).
+- **Modellkennung** im Vektorspeicher bleibt: 03 lädt weiter transformers.js 2.17.2 und dasselbe Modell; `test/kern-vektorspeicher.test.js` grün.
+- Probe `tests/smoke_r9_sage_module.mjs` (A eigener Vorrat · B Maske/KI prüft · C Modul 23 und Zurücksetzen · D Vorratswechsel des Service Workers),
+  Gegenprobe `tests/gegenprobe_r9_sage_module.mjs`. Beide gibt es bei euch angepasst. ⚠ Am Gerät nicht gemessen.
+- Bauregel Vektoren: jetzt nur noch Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md` @ 77bce5d3; Messwerte in Kimhub.
+
 ## Runde AW · 26.12.2026 · Kern 0.56.0 → 0.57.0, PWA 0.44.0 (Entwurf, Auftrag R8): Sinn-Suche liest sichtbar und verlässlich
 
 - **Klaus (Rezeptbuch-APK 0.43.0):** schaltet er die Sinn-Suche ein, sieht er im Mixarium (APK und PWA) und in der Rezeptbuch-PWA das Lesen, in der
@@ -50,15 +66,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
   - In `app.mjs`: `frage` an `semUi` mitgeben, `semMitFrist` über `mitWachfrist`.
 - Gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (siehe Mixarium-PR).
 
-## Runde AV · 25.12.2026 · Kern 0.55.1 → 0.56.0, PWA 0.43.0 (#606): Bedeutungssuche auch neben Worttreffern
-
-- **Klaus über die Hauptsitzung:** „bricht ja die Bedeutungssuche ab, weil sie schon etwas gefunden hat.“ Ersetzt ist die Regel vom 24.11.
-  „nach Bedeutung nur, wenn die Wortsuche nichts findet“ – ein ungefährer Worttreffer verhinderte sonst die Bedeutungssuche ganz.
-- **Kern (zum Nachziehen, sobald gemergt), `kern/suche/bedeutung.mjs`:** `sucheBedeutungStufen(…, { ohne: [ids] })` – die Worttreffer fallen aus
-  oben UND unten heraus, die Schwelle misst weiter am besten Treffer ÜBERHAUPT, unten wird bis `SINN_BIS` aufgefüllt. Kern-Fassung 0.56.0.
-- **App-seitig (bitte bei euch genauso):** Worttreffer sofort; Bedeutung nur, wenn Sinn-Suche an UND das Modell schon da ist (hier `sem.korpus`);
-  mit Worttreffern und ohne Modell kein Laden, keine Meldung. Überschrift „Passt auch nach Bedeutung“, Statuszeile „{0} nach Wort · {0} nach Bedeutung“
-  bzw. „nach Bedeutung nichts dazu“ (sechs Sprachen maschinell). Neu gezeichnet wird nur der Teil darunter (`#sinn-teil`), damit nichts springt.
-- **Gemessen mit dem echten Modell** (neu in `tests/sinn_messwerte.json`): „mango“ → 2 nach Wort, dazu Bora Bora und Tropical Creamwave;
-  „fleisch“ → 11 nach Wort, dazu Bärlauchsuppe und Bandnudeln mit Lachs.
-- Proben: `tests/smoke_neu_sinn_wort.mjs` 22 grün (auf main rot), `tests/gegenprobe_sinn_wort.mjs` 10 gefangen · 0 · 0 · 0.

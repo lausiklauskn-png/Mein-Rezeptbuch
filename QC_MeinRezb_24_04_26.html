@@ -2,6 +2,9 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<script>/* Vor den SBKIM-Modulen (Sage 77bce5d3): Rezepte sind keine persönlichen Inhalte, der KI-Richter (Modul 04) braucht keine Maske;
+   Modul 23 räumt beim Neu-Laden nur Vorräte mit diesem Namensanfang weg (BAUREGELN § 5a). */
+window.SAGE_KI_MASKE_AUS=true;window.SBKIM_VORRAT_PRAEFIX="meinrezeptbuch-";</script>
 <!-- Zoomen ausdruecklich ERLAUBT (Lighthouse-Befund 2026-08-01): maximum-scale=1
      sperrte das Vergroessern. Wer schlecht sieht, konnte die Schrift nicht
      aufziehen - fuer eine Rezept-App am Herd genau die falsche Einschraenkung. -->
@@ -16735,7 +16738,7 @@ function helpAction(type){
     } else if(type==='reset'){
       if(confirm(T('hlpResetMsg')||'⚠️ Alle Rezepte und Einstellungen werden gelöscht.\n\nHast du ein Backup erstellt?\n\nFortsetzen und alle Daten löschen?')){
         if(typeof clearAll==='function') clearAll();
-        else { localStorage.clear(); location.reload(); }
+        else { ['mrz9m','mms9m','mfd9m'].forEach(function(k){localStorage.removeItem(k);}); location.reload(); }   /* nur die EIGENEN Schlüssel: alle Apps unter github.io teilen sich den localStorage (Sage BAUREGELN § 5a) */
       }
     }
   }, 150);
