@@ -20,7 +20,6 @@ const FAELLE = [
   { teil: 'kern', name: 'Cache-Nachschau ohne has (legt den Cache an)', datei: KERN, alt: "typeof caches.has !== 'function' || !(await caches.has(MODELL_CACHE))", neu: "typeof caches.open !== 'function'", rot: 'modellImCache' },
   { teil: 'kern', name: 'Cache-Nachschau prüft nur die erste Datei', datei: KERN, alt: 'for (const d of MODELL_DATEIEN) if', neu: 'for (const d of MODELL_DATEIEN.slice(0, 1)) if', rot: 'modellImCache' },
   { teil: 'kern', name: 'liegtDa ohne Größe', datei: ABL, alt: "if (!i || !i.da || Number(i.groesse) !== n) return false;", neu: 'if (!i || !i.da) return false;', rot: 'liegtDa' },
-  { teil: '1', name: 'alle gescheitert: trotzdem bereit', datei: LES, alt: "    if (k.gesamt && k.fehler >= k.gesamt) { sem.korpus = null; sem.sig = ''; throw semLesenFehler(k); }\n", neu: '', rot: 'Keines von 42' },   /* „kein bereit“ hält auch der Teil-Riegel (42 von 42); gefallen ist die Zahl */
   { teil: '1', name: 'einige gescheitert: nicht gemeldet', datei: LES, alt: "sem.teil = k.fehler ? semTeilText(k) : '';", neu: "sem.teil = '';", rot: 'scheitern einige' },
   { teil: '1', name: 'mit Fehlschlägen trotzdem eine Signatur', datei: LES, alt: "sem.sig = k.fehler ? '' : sig;", neu: 'sem.sig = sig;', rot: 'die nächste Suche versucht' },
   { teil: '1', name: 'Meldung ohne Grund', datei: LES, alt: "const semGrund = (k) => String(k.fehlerText || '').slice(0, 160);", neu: "const semGrund = () => '';", rot: 'den Grund' },
@@ -28,7 +27,8 @@ const FAELLE = [
   { teil: '1', name: 'beim Scheitern kein Lesen zu sehen', datei: LES, alt: "semStatus(t); w?.text(t); w?.anteil(", neu: "semStatus(t); w?.anteil(", rot: 'das Lesen ist sichtbar' },
   { teil: '2', name: 'kein Neuladen vom Gerät', datei: LES, alt: '        r = await neuVom(false);\n', neu: '', rot: 'vom Gerät' },
   { teil: '2', name: 'Netz ohne Frage', datei: LES, alt: "!sem.geheilt && await c.frage(", neu: "!sem.geheilt && await (async () => true)(", rot: 'Frage' },
-  { teil: '2', name: 'Netz behält den Ordner', datei: LES, alt: "if (netz) { sem.ohneOrdner = true; try { delete globalThis.SBKIM_MODEL_ROOT; } catch { globalThis.SBKIM_MODEL_ROOT = undefined; } }", neu: 'if (netz) { sem.ohneOrdner = true; }', rot: 'ohne Ordner geladen' },
+  { teil: '2', name: 'Netz behält den Ordner', datei: LES, alt: "if (sem.ohneOrdner) { try { delete globalThis.SBKIM_MODEL_ROOT; }", neu: "if (false) { try { delete globalThis.SBKIM_MODEL_ROOT; }", rot: 'ohne Ordner geladen' },
+  { teil: '1', name: 'Meldung bietet das Netz auch ohne Ordner an', datei: LES, alt: ", ausOrdner && !sem.geheilt); }", neu: ", true); }", rot: 'ohne Ordner kein Angebot' },
   { teil: '2', name: 'Frage auch beim Start', datei: LES, alt: 'await semBereit({ heilen: false, vorbereitet: vor });', neu: 'await semBereit({ vorbereitet: vor });', rot: 'Start: keine Frage' },
   { teil: '1', name: 'Frage auch ohne Ordner', datei: LES, alt: 'const netz = heilen && ausOrdner && !sem.geheilt', neu: 'const netz = heilen && !sem.geheilt', rot: 'ohne Ordner keine Frage' },
   { teil: '9', name: 'keine Frist je Einbettung', datei: LES, alt: 'const einbetten = (t) => mitWachfrist(window.SbkimEmbedding.embedPassage(t), einbettFrist(), { fehler: haengt });', neu: 'const einbetten = (t) => window.SbkimEmbedding.embedPassage(t);', rot: 'Hängen' },

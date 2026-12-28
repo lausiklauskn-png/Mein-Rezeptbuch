@@ -10,7 +10,7 @@
 import { createRequire } from 'node:module';
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const WURZEL = process.env.WURZEL || process.cwd(), NUR = (process.env.NUR || 'A,B,C,D,E,F,G,H,I,J,K,L').split(',');
+const WURZEL = process.env.WURZEL || process.cwd(), NUR = (process.env.NUR || 'A,B,C,D,E,M,F,G,H,I,J,K,L').split(',');
 const TYP = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer(async (q, a) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; try { const d = await readFile(join(WURZEL, p)); a.writeHead(200, { 'content-type': TYP[extname(p)] || 'application/octet-stream' }); a.end(d); } catch { a.writeHead(404); a.end(); } });
 await new Promise((r) => srv.listen(0, r));
@@ -102,6 +102,15 @@ try {
     const s = await p.stand(); ok(s.n === 42, 'alle 42 neu eingebettet', String(s.n));
     ok(s.toasts.some((t) => /Neues Sprachmodell – alle Rezepte werden einmal neu gelesen/.test(t)), 'Meldung „Neues Sprachmodell – alle Rezepte werden einmal neu gelesen“', JSON.stringify(s.toasts));
     ok((await p.evaluate(`${VEKTOREN}()`)).every((e) => e.m !== 'altes-modell'), 'kein Eintrag mit der alten Kennung bleibt');
+  }
+  if (NUR.includes('M')) {
+    console.log('M · Bestand ohne Kennung gilt als heutiges Modell (e5-small 761b726d, 384): nichts neu, nichts verworfen');
+    await p.bereit();
+    await p.evaluate(`${VEKTOREN}((alle) => alle.map(({ m, ...e }) => e))`);
+    ok((await p.evaluate(`${VEKTOREN}()`)).every((e) => e.m === undefined), 'Selbst-Riegel: kein Eintrag trägt eine Kennung');
+    await p.neustart(); ok(await p.bereit(), 'bereit');
+    const s = await p.stand(); ok(s.n === 0, 'ohne Kennung: kein Rezept neu eingebettet', String(s.n));
+    ok(!s.toasts.some((t) => /Neues Sprachmodell/.test(t)), 'keine Meldung „Neues Sprachmodell“', JSON.stringify(s.toasts));
   }
   if (NUR.includes('G')) {
     console.log('G · kaputter Speicher wird verworfen');

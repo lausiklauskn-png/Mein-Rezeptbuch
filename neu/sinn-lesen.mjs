@@ -58,7 +58,7 @@ export function sinnLesen(c) {
       const versuch = async (v) => { try { const k = await lesen(w, v); return k.gesamt && k.fehler >= k.gesamt ? { k, kaputt: true } : { k }; } catch (f) { if (f?.haengt) return { haengt: true }; throw f; } };
       const neuVom = async (netz) => {
         korpusVergessen(); await frischLaden('../sbkim/');
-        if (netz) { sem.ohneOrdner = true; try { delete globalThis.SBKIM_MODEL_ROOT; } catch { globalThis.SBKIM_MODEL_ROOT = undefined; } }
+        if (netz) sem.ohneOrdner = true;   /* modellLaden nimmt dann SBKIM_MODEL_ROOT weg */
         const ab2 = modellFortschritt((a, g, t) => { w.anteil(a); if (t) w.text(fuelle(L('Sprachmodell wird neu geladen: {0} von {1} MB', 'Downloading the language model again: {0} of {1} MB'), g, t)); });
         try { await modellLaden(w); } finally { ab2(); }
         return versuch(await abgleichVorbereiten(rs, kat, vs, MODELL_KENNUNG));
@@ -72,13 +72,12 @@ export function sinnLesen(c) {
         const ausOrdner = !!globalThis.SBKIM_MODEL_ROOT && !sem.ohneOrdner;   /* ohne Ordner kommt das Modell ohnehin aus dem Netz: dann nichts zu fragen */
         const netz = heilen && ausOrdner && !sem.geheilt && await c.frage(L('Sprachmodell antwortet nicht', 'Language model does not respond'), L('Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (ca. 120 MB)?', 'The model on the device does not respond. Download it again (about 120 MB)?'), L('Neu aus dem Netz laden', 'Download again'));
         if (netz) { sem.geheilt = true; r = await neuVom(true); }
-        if (r.haengt || r.kaputt) { sem.korpus = null; sem.sig = ''; throw semLesenFehler(r.k || { gesamt: rs.length, fehler: rs.length, fehlerText: L('Das Sprachmodell antwortet nicht.', 'The language model does not respond.') }, true); }
+        if (r.haengt || r.kaputt) { sem.korpus = null; sem.sig = ''; throw semLesenFehler(r.k || { gesamt: rs.length, fehler: rs.length, fehlerText: L('Das Sprachmodell antwortet nicht.', 'The language model does not respond.') }, ausOrdner && !sem.geheilt); }
       }
       const k1 = r.k;
       return k1;
     });
     if (vs.nurArbeitsspeicher && !sem.speicherGesagt) { sem.speicherGesagt = true; sem.hinweis = L('Der Speicher des Geräts nimmt die Sinn-Suche nicht auf – sie merkt sich das Gelesene nur bis zum Schließen der App.', 'The device storage does not take the meaning search – it keeps what it read only until the app is closed.'); }
-    if (k.gesamt && k.fehler >= k.gesamt) { sem.korpus = null; sem.sig = ''; throw semLesenFehler(k); }
     sem.korpus = k; sem.teil = k.fehler ? semTeilText(k) : ''; sem.sig = k.fehler ? '' : sig;   /* mit Fehlschlägen: die nächste Suche versucht sie noch einmal */
     return sem.korpus;
   }

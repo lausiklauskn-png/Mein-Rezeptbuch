@@ -72,7 +72,7 @@ const frage = async (p, t) => { await p.fill('#suchfeld', ''); await p.fill('#su
 const status = (p) => p.evaluate(() => document.getElementById('sinn-status')?.textContent.trim() || '');
 const toasts = (p) => p.evaluate(() => window.__toasts || []);
 const aus = async (p) => { await p.click('[data-a=sinn]'); await warte(300); };
-async function warteAuf(p, fn, ms = 10000) { const bis = Date.now() + ms; while (Date.now() < bis) { if (await p.evaluate(fn)) return true; await warte(120); } return false; }
+async function warteAuf(p, fn, ms = 10000, arg) { const bis = Date.now() + ms; while (Date.now() < bis) { if (await p.evaluate(fn, arg)) return true; await warte(120); } return false; }
 
 try {
   if (NUR.includes('1')) {
@@ -86,15 +86,17 @@ try {
     ok(t.some((x) => /Keines von 42 Rezepten/.test(x) && /gestellt: Modell kaputt/.test(x)), 'die Meldung nennt die 42 Rezepte und den Grund', JSON.stringify(t));
     ok(!t.some((x) => /Sinn-Suche bereit/.test(x)), 'kein „Sinn-Suche bereit“', JSON.stringify(t));
     ok(!/Neu aus dem Netz laden/.test(await p.evaluate(() => document.querySelector('.fenster')?.textContent || '')), 'ohne Ordner keine Frage nach dem Netz (das Modell kommt dort ohnehin aus dem Netz)');
+    ok(!t.some((x) => /aus dem Netz geladen wird/.test(x)), 'ohne Ordner kein Angebot „Erneut versuchen fragt … Netz“ in der Meldung', JSON.stringify(t));
     ok(await p.evaluate(() => /Erneut versuchen/.test(document.querySelector('#toast [data-a=toast-tun]')?.textContent || '')), 'die Meldung bietet „Erneut versuchen“');
     ok((await p.evaluate(() => window.__zeilen || [])).some((x) => /Sinn-Suche liest: \d+ von 42 Rezepten · \d+ nicht lesbar/.test(x)), 'das Lesen ist sichtbar, auch wenn es scheitert („… von 42 · n nicht lesbar“)', JSON.stringify((await p.evaluate(() => window.__zeilen || [])).slice(-3)));
+    const f1 = await p.evaluate(() => window.__fehl || 0);   /* das Einschalten las zweimal (einmal nach dem Neuladen vom Gerät) */
     await frage(p, 'herbstliche süße');
-    ok(await warteAuf(p, () => (window.__fehl || 0) >= 84), 'Selbst-Riegel: die Suche hat noch einmal gelesen', String(await p.evaluate(() => window.__fehl || 0)));
+    ok(await warteAuf(p, (n) => (window.__fehl || 0) >= n + 42 && !/vorbereitet|liest|sucht/.test(document.getElementById('sinn-status')?.textContent || ''), 15000, f1), 'Selbst-Riegel: die Suche hat noch einmal gelesen und ist fertig', `${f1} → ${await p.evaluate(() => window.__fehl || 0)}`);
     await warte(300);
     ok(/Keines von 42 Rezepten/.test(await status(p)) && await p.locator('#sinn-status [data-a=sinn-erneut]').count() === 1, 'bei einer Suche: Statuszeile mit Zahl und „Erneut versuchen“', await status(p));
     const vorher = await p.evaluate(() => window.__fehl || 0);
     await p.click('#sinn-status [data-a=sinn-erneut]');
-    ok(await warteAuf(p, () => (window.__fehl || 0) >= 126), '„Erneut versuchen“ liest wirklich noch einmal', String(vorher) + ' → ' + await p.evaluate(() => window.__fehl || 0));
+    ok(await warteAuf(p, (n) => (window.__fehl || 0) >= n + 42, 10000, vorher), '„Erneut versuchen“ liest wirklich noch einmal', String(vorher) + ' → ' + await p.evaluate(() => window.__fehl || 0));
     await p.context().close();
 
     p = await seite({ art: 'teil', sinn: false });
