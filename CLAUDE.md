@@ -2904,7 +2904,8 @@ Byte-gleich aus Sage `src/modules/` @ `77bce5d3`, sha256 geprüft: `03_embedding
 - Proben: `tests/smoke_r9_sage_module.mjs` **33 grün · 0 ROT** (auf main A 4 ROT, B 5 ROT, C 3 ROT, D 1 ROT), Gegenprobe `tests/gegenprobe_r9_sage_module.mjs`
   (`NUR_ANKER=1`, `NUR_FALL=…`) **10 gefangen · 0 · 0 · 0**, Rückgabewerte direkt gelesen. `npm test` 646 · 0. Nachbarn grün: zusatz 107, sinn_lesen 61,
   vektoren 46, sinn_wort 32, sinn_vollbild 31, a5_suchfeld 8, rollout_a1a4 13. ⚠ `smoke_schluessel_loeschen` hier nicht lauffähig (playwright-core fehlt, auf main genauso).
-- Lighthouse (Handy, je 5 Läufe abwechselnd, Median): neue App 68/68 · FCP 3,31/3,31 s · LCP 10,06/10,07 s · TBT 48/53 ms; alte App 54/55 · FCP 7,70/7,78 s
-  (Spannen 7,70–7,77 / 7,70–7,81 s) · LCP 9,61/9,61 s · TBT 211/171 ms.
+- Lighthouse (Handy, Median, vorher/nachher): neue App (5 Läufe abwechselnd) 68/68 · FCP 3,31/3,31 s · LCP 10,06/10,07 s · TBT 48/53 ms; alte App
+  (10 Läufe, zwei Runden mit getauschter Reihenfolge) 55/55 · FCP 7,75/7,78 s · LCP 9,68/9,68 s · TBT 170/166 ms. Die Module sind zusammen +31 KB
+  größer; sie laden in der alten App erst nach dem Laden der Seite (Kette mit requestIdleCallback).
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · transformers.js ist in der Probe gestellt (jsDelivr gesperrt), das echte Laden aus dem Vorrat ist nicht
   gemessen · die neue App nutzt `reload()` und die eigenen Fristen von 03 noch nicht; der Kern fängt das Hängen weiter selbst ab (`frischLaden`, 20 s je Einbettung).
