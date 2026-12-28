@@ -105,6 +105,14 @@ export async function vorhanden(nativ, p, wo = ziel(p)) {
   for (const [d, [sha]] of Object.entries(p.gross)) if ((await nativ.pruefsumme(pfad(wo, d))) !== sha) { await nativ.loeschen(wo); return 'falsch'; }
   return 'ja';
 }
+/** Wie vorhanden(), aber nur Namen und Größen, ohne Prüfsumme (schnelle Frage beim Start). Im Zweifel false. */
+export async function liegtDa(nativ, p, wo = ziel(p)) {
+  try {
+    for (const [d, [, n]] of Object.entries(p.gross)) { const i = await nativ.info(pfad(wo, d)); if (!i || !i.da || Number(i.groesse) !== n) return false; }
+    for (const d of p.klein) { const i = await nativ.info(pfad(wo, d)); if (!i || !i.da) return false; }
+    return true;
+  } catch { return false; }
+}
 export class PinFehler extends Error { constructor(d) { super('Prüfsumme stimmt nicht: ' + d); this.name = 'PinFehler'; } }
 
 /** Schreibt einen Datenstrom (Response) in eine Datei der Ablage. Bündelt kleine Stücke auf ~1 MB. */
