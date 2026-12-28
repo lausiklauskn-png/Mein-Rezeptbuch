@@ -2876,55 +2876,35 @@ Rezepte nach Sinn zu finden.
   - ⚠ Zuerst rutschten zwei Fälle durch, weil die Probe zwei Wege nicht ging: neu Zeichnen bei derselben Frage und Ausschalten nach dem Sortieren.
   - ⚠ **Benannte Grenze:** `E.sinn` in `wortFolge` und das Zurücksetzen von `sem.fuer` beim Ausschalten decken einander; dafür gibt es einen gemeinsamen Fall.
 
-## 💾 Vektoren der Sinn-Suche überleben den Neustart, gelesen wird nur der Unterschied (Klaus 26.12.2026: „Es muss funktionieren.“)
+## 💾 Vektoren der Sinn-Suche behalten, nur den Unterschied nachlesen · ⏳ Fristen in Wachzeit (26.12.2026, Bauregel jetzt in Sage)
 
-Bauregel für alle Apps mit Bedeutungssuche: **[`docs/BAUREGEL_VEKTOREN_NACHLESEN.md`](docs/BAUREGEL_VEKTOREN_NACHLESEN.md)**.
-- **Kern `kern/suche/vektorspeicher.mjs`:** lädt erst mit der Sinn-Suche, über `neu/sinn-lesen.mjs`.
-  - **Ablage:** IndexedDB `KuechenKern-vektoren-<ausgabe>`, also je Ausgabe getrennt: Rezeptbuch, Muttis, Mixarium.
-  - **Je Eintrag:** uid, SHA-256 über `passage()`, `Float32Array(384)` und die Modellkennung.
-  - **Modellkennung** `MODELL_KENNUNG`: Modell, Revision und SHA der ONNX-Datei aus dem Pin der Ablage, dazu `transformers-2.17.2` und `passage`.
-    Eine Probe besteht darauf, dass die Fassung dieselbe ist wie in `sbkim/03_embedding.js`.
-  - **Abgleich:** `abgleichVorbereiten` rechnet nur Fingerabdrücke. `korpusAbgleichen` legt die gespeicherten Vektoren in den Merker des Kerns (`korpusMerken`), bettet nur Neues und Geändertes ein, speichert blockweise (`BLOCK` = 25, Rückruf `gelungen` aus `korpus()`) und löscht, was es nicht mehr gibt.
-- **Anzeige:**
-  - Ist alles aktuell, lädt **kein Modell** und es gibt **keinen Ladebalken**, nur „Sinn-Suche bereit · 42 Rezepte gelesen“. Das Modell kommt erst mit der ersten Suche (`semBereit({ suche: true })`).
-  - Gibt es einen Unterschied, steht dort „n neue/geänderte Rezepte werden gelesen: x“.
-  - Bei neuer Kennung: „Neues Sprachmodell – alle Rezepte werden einmal neu gelesen“.
-  - Bei vollem Speicher sagt die App es einmal und läuft im Arbeitsspeicher weiter.
-- **Beim Start** liest die App auch ohne Modell auf dem Gerät, wenn alles im Speicher liegt. Ist etwas zu lesen, liest sie nur, wenn das Modell schon da ist.
-- **Ersetzt:**
-  - Bis hier rechnete jeder Neustart alle Rezepte neu.
-  - `semBereit` lud das Modell immer, auch ohne Unterschied.
-  - „Einschalten liest neu“ heißt jetzt Abgleich, nicht alles neu einbetten.
-- **Sicherung und Tresor tragen die Vektoren NICHT.** Sie werden auf jedem Gerät selbst gerechnet. Die Probe prüft, dass im Zustand der App kein Vektor liegt.
-- **Robustheit:**
-  - Eine fremd angelegte Datenbank ohne Tabelle wird nachgerüstet; auf diesen Fall hat die Probe die eigene Probe-Hilfe gebracht.
-  - Kaputte Einträge (Länge, NaN, Typ, Fingerabdruck) werden verworfen.
-  - Ein gescheiterter Eintrag wird nicht gespeichert.
-- **Gemessen:** Abgleich von **2800 gestellten Einträgen beim Start: 313 ms bzw. 256 ms**, in zwei Läufen im Browser des Testbehälters.
-- **Lighthouse** (Handy-Profil, 5 Läufe abwechselnd, Median): FCP 3,35 / 3,35 s; LCP main 9,97 s, Zweig 10,06 s (Spannen 9,96–10,16 und 9,97–10,15 s; main gegen main ergab früher denselben Abstand). Der Startweg ist roh um 5,6 KB gewachsen; der Vektorspeicher selbst liegt nicht darauf.
-- **Proben:**
-  - `tests/smoke_neu_vektoren.mjs` (Teile A–L) **42 grün · 0 ROT**. Auf dem Stand davor rot: 42 statt 0 Einbettungen beim Neustart, 0 Einträge im Speicher.
-  - `test/kern-vektorspeicher.test.js` 6.
-  - Gegenprobe `tests/gegenprobe_vektoren.mjs`: **15 gefangen · 0 · 0 · 0**.
-  - Ebenfalls voll gefahren: `gegenprobe_sinn_lesen` 29, `sinn_wort` 14, `sinn_vollbild` 25 (Anker nachgezogen).
-  - `npm test` 642 · 0. Nachbarn: `smoke_neu_sinn_lesen` 43, `sinn_wort` 32, `sinn_vollbild` 31, `smoke_neu` 187 · 1 („Vorschaubilder“, wackelt wie auf main).
-  - ⚠ Der erste Lauf meldete 13 · 0 · 1. Die Hilfe der Probe öffnete die Datenbank ohne Fassung und legte sie damit leer an; die App hielt das für „Speicher voll“. Daraus wurde der Riegel „nachrüsten“ samt eigenem Fall.
-- ⚠ **Benannte Grenzen:**
-  - Am Gerät ist nichts gemessen.
-  - Ohne Ablage lädt Modul 03 vom Stand „main“; ändert sich die Datei dort, merkt die Kennung das nicht.
-  - Mehrere Fenster derselben App: Das letzte Schreiben gewinnt; ein Eintrag ist danach höchstens veraltet, nie falsch.
-  - Den Workflow-PDF-Code (`vektorenNachholen`) habe ich nicht gelesen; er ist nur als Verweis genannt.
+**Bauregel: Sage [`docs/BAUREGEL_BEDEUTUNGSSUCHE.md` @ `77bce5d3`](https://github.com/lausiklauskn-png/Sage-Protokol/blob/77bce5d360a0dee95245acdb76709a285a3b55b3/docs/BAUREGEL_BEDEUTUNGSSUCHE.md)**
+(einzige Quelle; `docs/BAUREGEL_VEKTOREN_NACHLESEN.md` ist nur noch ein Verweis). Messwerte: Kimhub `forschung/messungen/kuechenkern-bedeutungssuche-2026-12.md`.
+- Hier: Kern `kern/suche/vektorspeicher.mjs` (IndexedDB `KuechenKern-vektoren-<ausgabe>`, Kennung `MODELL_KENNUNG`), App `neu/sinn-lesen.mjs`
+  (Frist je Einbettung 20 s in Wachzeit, hängt es: vom Gerät neu, dann nur mit Ordner die Frage nach dem Netz). Sicherung und Tresor tragen keine Vektoren.
+- Proben: `tests/smoke_neu_vektoren.mjs`, `smoke_neu_sinn_lesen` Teile 2/9/10, `test/kern-vektorspeicher.test.js`, `test/kern-sinn-lesen.test.js`,
+  Gegenproben `gegenprobe_vektoren`, `gegenprobe_sinn_lesen`. ⚠ Am Gerät nicht gemessen.
 
-## ⏳ Frist je Einbettung in Wachzeit · vom Gerät neu laden · Netz nur nach Frage (Klaus 26.12.2026, über die Hauptsitzung; Funde aus Workflow PDF)
+## 🧩 Sage-Module nachgezogen: 03 eigener Vorrat · 04 Maske · 23 nur Eigenes (Auftrag R9, 28.12.2026, PWA 0.45.0, Kern bleibt 0.57.0)
 
-Bauregel: [`docs/BAUREGEL_VEKTOREN_NACHLESEN.md`](docs/BAUREGEL_VEKTOREN_NACHLESEN.md), Abschnitte 4, 10 und 11 (Kennung, Fristen, sieben Funde).
-- **Jede Einbettung hat eine Frist von 20 s** (`EINBETT_FRIST`, `mitWachfrist` im Kern), gezählt nur, solange die Seite sichtbar ist. Das Lesen des Bestands
-  hat nie eine Gesamtfrist. Die Suchfrist 30 s (`semMitFrist`) gilt nur für eine Suche und zählt jetzt ebenfalls in Wachzeit.
-- **Hängt es:** alter Worker beendet (`alteWorkerBeenden` in `frischLaden`), Modul 03 vom Gerät neu, gleiche Quelle, weiterlesen. Hängt es wieder und kam das
-  Modell aus dem Ordner: Frage „Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (ca. 120 MB)?“. Nie ungefragt, nie beim Start.
-  ⚠ **Ersetzt** die Selbstheilung „einmal ohne den Ordner aus dem Netz“ vom selben Tag (sie lud ungefragt ~120 MB).
-- **Kennung:** `…|dim384|q8|praefix-e5-1|transformers-2.17.2`; ein Eintrag ohne Kennung gilt als heutiges Modell. Mit Ablage genau Revision 761b726d
-  (SHA geprüft), ohne Ablage lädt Modul 03 „main“ von Hugging Face (benannte Grenze).
-- Gemessen (Node, echtes Modell): Einbettung Median 17,9 ms, Frage gegen 2800 Vektoren 6,77 ms. Modul 03 aus Sage (#1226) wird erst nachgezogen, wenn es auf Sage main ist.
-- Proben: `smoke_neu_sinn_lesen` Teile 2 (neu), 9 (Hängen), 10 (Wachzeit); `test/kern-sinn-lesen.test.js` (+3), `test/kern-vektorspeicher.test.js` (+1);
-  Gegenprobe `gegenprobe_sinn_lesen` (Fälle für Teil 2 ersetzt, 9/10 neu). ⚠ Am Gerät nicht gemessen; ob das Hängen in Klaus' APK von Modul 03 kommt, ist nicht belegt.
+Byte-gleich aus Sage `src/modules/` @ `77bce5d3`, sha256 geprüft: `03_embedding.js` `1293977f…2078` (f172cde5) · `04_match.js` `53086b41e9a3…`
+(f2f465e0) · `23_rendezvous.js` `494e2542ab08…` (a759d243) · `23_rendezvous_ui.js` `4220e1650e1c…` (ad3b2f69). Nicht mitgenommen: Sage-Entwürfe #1222–#1224.
+- **03, eigener Vorrat:** antwortet die Modell-Wurzel nicht, aber eine vollständige Kopie liegt im „transformers-cache“, wird sie genommen (kein Download, 118 MB);
+  beim Rückfall wird nur die EIGENE Kopie gelöscht (Wurzel im Ordner der Seite), eine geteilte bleibt. In der APK liegt die Ablage nicht im Ordner von `neu/`
+  und gilt damit als geteilt. Die Modellkennung im Vektorspeicher bleibt (gleiches Modell, transformers.js 2.17.2).
+- **04, Maske:** ohne `window.SAGE_KI_MASKE_AUS = true` sperrt 04 seinen KI-Richter („keine Maske geladen“). Gesetzt in `neu/app.mjs` beim Start und im
+  Kopf der alten App (vor der SBKIM-Kette). „KI prüft“ der neuen App läuft über `kern/suche/richter.mjs`, weiter nur auf Knopfdruck; die alte App ruft
+  den Richter wie bisher nur mit eingeschaltetem Schalter in den Einstellungen.
+- **23, nur Eigenes:** Kopf der alten App `window.SBKIM_VORRAT_PRAEFIX = "meinrezeptbuch-"`; `localStorage.clear()` in `helpAction('reset')` ersetzt durch
+  die drei eigenen Schlüssel wie `clearAll()` (`mrz9m`, `mms9m`, `mfd9m`). ⚠ Ein Muster `/9m$/` trifft auch das Mixarium (`mxlang9m`, `mxtheme9m`).
+  `app-sw.js` Cache v113 → v114.
+- **Texte:** „Netz nur auf Knopfdruck“ stand im Kopfkommentar von `neu/app.mjs` und stimmte nicht (Update-Fähnchen, KATALOG.json beim Start) – berichtigt.
+  ⚠ Benannt, nicht geändert: Modul 23 sagt „Verbunden wird erst auf deinen Knopfdruck“, während `sbkim/sbkim-init.js` in der alten App beim Öffnen am
+  Relais lauscht (`listenNostr`). Beides ist Sage-Code; Meldung an die Hauptsitzung.
+- Proben: `tests/smoke_r9_sage_module.mjs` **33 grün · 0 ROT** (auf main A 4 ROT, B 5 ROT, C 3 ROT, D 1 ROT), Gegenprobe `tests/gegenprobe_r9_sage_module.mjs`
+  (`NUR_ANKER=1`, `NUR_FALL=…`) **10 gefangen · 0 · 0 · 0**, Rückgabewerte direkt gelesen. `npm test` 646 · 0. Nachbarn grün: zusatz 107, sinn_lesen 61,
+  vektoren 46, sinn_wort 32, sinn_vollbild 31, a5_suchfeld 8, rollout_a1a4 13. ⚠ `smoke_schluessel_loeschen` hier nicht lauffähig (playwright-core fehlt, auf main genauso).
+- Lighthouse (Handy, je 5 Läufe abwechselnd, Median): neue App 68/68 · FCP 3,31/3,31 s · LCP 10,06/10,07 s · TBT 48/53 ms; alte App 54/55 · FCP 7,70/7,78 s
+  (Spannen 7,70–7,77 / 7,70–7,81 s) · LCP 9,61/9,61 s · TBT 211/171 ms.
+- ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · transformers.js ist in der Probe gestellt (jsDelivr gesperrt), das echte Laden aus dem Vorrat ist nicht
+  gemessen · die neue App nutzt `reload()` und die eigenen Fristen von 03 noch nicht; der Kern fängt das Hängen weiter selbst ab (`frischLaden`, 20 s je Einbettung).
