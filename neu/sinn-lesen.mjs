@@ -1,7 +1,7 @@
 // Sinn-Suche: Lesen des Inhalts (Auftrag R8, Klaus 26.12.2026, Rezeptbuch-APK 0.43.0: „kein Lesen zu sehen, neue Rezepte nur nach Wort“).
 // Lädt erst, wenn die Sinn-Suche gebraucht wird (Einschalten, Suche, Lesen beim Start mit eingeschalteter Sinn-Suche): der Start bleibt, wie er war.
 //  · kein stilles Scheitern: einige gescheitert → „n von m Rezepten konnten nicht gelesen werden“ mit Grund und „Erneut versuchen“; alle → Fehler, kein „bereit“
-//  · Selbstheilung: kam das Modell aus dem Ordner „KI-Modelle“ (SBKIM_MODEL_ROOT), einmal ohne den Ordner frisch laden – nie beim Lesen nach dem Start
+//  · Frist je Einbettung (20 s Wachzeit); hängt es: Modul 03 vom Gerät neu, dann nur mit Ordner die Frage, ob aus dem Netz – nie ungefragt, nie beim Start
 //  · Lesen beim Start: nur mit Modell in der Ablage (liegtDa) oder im Cache (modellImCache), nie ein Download
 import { ladeBausteine, passage, frischLaden, mitWaechter, mitWachfrist, korpusVergessen, modellImCache } from '../kern/suche/bedeutung.mjs';
 import { vektorspeicher, abgleichVorbereiten, korpusAbgleichen, MODELL_KENNUNG } from '../kern/suche/vektorspeicher.mjs';
@@ -69,7 +69,7 @@ export function sinnLesen(c) {
         r = await neuVom(false);
       }
       if (r.haengt || r.kaputt) {
-        const ausOrdner = !!globalThis.SBKIM_MODEL_ROOT && !sem.ohneOrdner;   /* ohne Ordner kommt das Modell ohnehin aus dem Netz: dann nichts zu fragen */
+        const ausOrdner = !sem.ohneOrdner && !!globalThis.SBKIM_MODEL_ROOT && window.SbkimEmbedding?.getModelSource?.() !== 'remote';   /* ohne Ordner kommt das Modell ohnehin aus dem Netz: dann nichts zu fragen */
         const netz = heilen && ausOrdner && !sem.geheilt && await c.frage(L('Sprachmodell antwortet nicht', 'Language model does not respond'), L('Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (ca. 120 MB)?', 'The model on the device does not respond. Download it again (about 120 MB)?'), L('Neu aus dem Netz laden', 'Download again'));
         if (netz) { sem.geheilt = true; r = await neuVom(true); }
         if (r.haengt || r.kaputt) { sem.korpus = null; sem.sig = ''; throw semLesenFehler(r.k || { gesamt: rs.length, fehler: rs.length, fehlerText: L('Das Sprachmodell antwortet nicht.', 'The language model does not respond.') }, ausOrdner && !sem.geheilt); }
