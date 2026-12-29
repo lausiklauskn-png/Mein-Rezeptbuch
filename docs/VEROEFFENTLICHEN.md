@@ -20,6 +20,7 @@ steht gleichlautend in Mein Rezeptbuch und Mein Mixarium; was je App verschieden
 - `.github/workflows/veroeffentlichen.yml`: baut über `paket/zusammenstellen.mjs` die Release-APK (`assembleRelease`), signiert sie mit der
   dauerhaften Identität und baut das Windows-Setup. Mit **veroeffentlichen = ja** zusätzlich das Release `v<Fassung>` mit APK, Setup und
   `SHA256SUMS`, danach von außen gegengeprüft. Eine Fassung nur einmal.
+  Fiel nur der Update-Server aus: noch einmal starten mit **veroeffentlichen = nur-update-server** (baut nichts, nimmt die APK aus dem Release).
 - `paket/release-fassung.mjs`: Release-Fassung aus `FASSUNG` in `neu/app.mjs`. `X.Y.Z` bleibt; `X.Y.0-vorN` wird `X.Y.N`
   (Mixarium 10.0.0-vor43 → 10.0.43). versionCode = X·1 000 000 + Y·1 000 + Z, steigt also mit jeder Fassung.
 - Der Server-Spiegel (`family-project/server/spezial/spiegeln.mjs`, `rezeptbuch-pro` / `mixarium-pro`) holt die neueste `.apk` und `.exe`
