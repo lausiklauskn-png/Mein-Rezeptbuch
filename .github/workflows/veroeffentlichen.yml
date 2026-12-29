@@ -6,6 +6,8 @@
 #                              die APK mit unterschriebenem Feed auf family-projekt.de/updates/<app>/ (Job update-server; ohne
 #                              öffentlichen Schlüssel in paket/android/update-ziel.json übersprungen). Feste Links:
 #                              https://github.com/<repo>/releases/download/v<Fassung>/<Datei>. Eine Fassung nur einmal.
+#   veroeffentlichen = nur-update-server → baut nichts: holt die APK aus dem schon vorhandenen Release der Fassung von main und trägt nur sie auf dem
+#                              Update-Server nach (falls der Schritt beim Ausgeben ausgefallen ist).
 # Die Release-Fassung kommt aus paket/release-fassung.mjs (Regel dort). Der Update-Feed (Fähnchen in der App, family-projekt.de/updates/)
 # ist hier NICHT gebaut: er braucht den Update-Baustein in der App und zwei Geheimnisse (siehe docs/VEROEFFENTLICHEN.md).
 # Je App verschieden sind nur der env-Block und der Name der Freigabe (RB_SIGNING_UNLOCK / MX_SIGNING_UNLOCK).
@@ -20,7 +22,7 @@ on:
         type: choice
         required: true
         default: nein
-        options: [nein, ja]
+        options: [nein, ja, nur-update-server]
 
 permissions:
   contents: read
@@ -62,6 +64,7 @@ jobs:
           if gh release view "v$v" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "::error::v$v ist schon veröffentlicht – erst die FASSUNG in neu/app.mjs erhöhen"; exit 1; fi
 
   android:
+    if: inputs.veroeffentlichen != 'nur-update-server'
     needs: fassung
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -151,6 +154,7 @@ jobs:
           retention-days: 14
 
   windows:
+    if: inputs.veroeffentlichen != 'nur-update-server'
     needs: fassung
     runs-on: windows-latest
     timeout-minutes: 45
@@ -222,12 +226,14 @@ jobs:
           gh release create "v$V" "$A" "$W" SHA256SUMS -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TITEL $V" \
             --notes "Android-App (signiert) und Windows-Setup (ohne Signatur: SmartScreen › Weitere Informationen › Trotzdem ausführen). Eine neue signierte APK installiert sich über die vorige, die Daten bleiben. Von der Probe-APK (Debug) vorher in der App „Sicherung speichern“, die Probe deinstallieren, diese installieren, Sicherung einspielen."
           for f in "$A" "$W" SHA256SUMS; do
-            curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/$f" | cmp - "$f"
+            # GitHub liefert eine eben angelegte Datei manchmal erst nach einigen Sekunden aus (404, 29.12.2026): bis zu zwei Minuten nachfragen, dann erst rot
+            for n in $(seq 1 24); do curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/$f" -o "$RUNNER_TEMP/gegen" && break; [ "$n" = 24 ] && exit 1; sleep 5; done
+            cmp "$RUNNER_TEMP/gegen" "$f"
             echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/$f"
           done
 
   update-server:
-    if: inputs.veroeffentlichen == 'ja'
+    if: ${{ !cancelled() && needs.fassung.result == 'success' && (needs.release.result == 'success' || inputs.veroeffentlichen == 'nur-update-server') }}
     needs: [fassung, signieren, release]
     runs-on: ubuntu-24.04
     environment: android-production
@@ -238,10 +244,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - if: inputs.veroeffentlichen == 'ja'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: android-signiert
           path: ausgabe
+      - name: APK aus dem vorhandenen Release holen und nachrechnen
+        if: inputs.veroeffentlichen == 'nur-update-server'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.fassung.outputs.release }}
+        run: |
+          set -euo pipefail
+          gh release download "v$V" -R "$GITHUB_REPOSITORY" -D ausgabe -p "$DATEI-$V.apk" -p SHA256SUMS
+          cd ausgabe && grep -F "  $DATEI-$V.apk" SHA256SUMS | sha256sum -c -
       - name: Update-Datei bauen, unterschreiben, gegen den Schlüssel in update-ziel.json prüfen, hochladen und von außen prüfen
         env:
           SIGNIERSCHLUESSEL: ${{ secrets.UPDATE_SIGNING_KEY }}
