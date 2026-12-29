@@ -9,11 +9,12 @@ import { fest, merken, mischen, wegNehmen, schlank, wert, lebt } from './gleich.
 import { liste, buch, geloescht, teilVon, bilderIn, markenIn } from './kueche.mjs';
 import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
 
-const ARTEN = { liste, buch }, SCHL = (art) => 'abgleich:' + art, TAG = 86400000, WAISE_TAGE = 14, BILD_MAX = 4000000;
+const SCHL = (art) => 'abgleich:' + art, TAG = 86400000, WAISE_TAGE = 14, BILD_MAX = 4000000;
 export const VIELE_AB = 5;
 
-/** app: { lager, zustand(), setze(z, { art, kopien, weg }), schreibe(dazu) → Zusage (Zustand und `dazu` in einem Schreiben), siegel { liste, buch }, buchName(), kopieName(name, geraet), gemeldet(lage), server?: Vorgabe-Adresse, sperre?: Name } */
+/** app: { lager, zustand(), setze(z, { art, kopien, weg }), schreibe(dazu) → Zusage (Zustand und `dazu` in einem Schreiben), siegel { liste, buch }, buchName(), kopieName(name, geraet), gemeldet(lage), arten?: { liste, buch } einer App mit anderer Datenform (Mixarium), server?: Vorgabe-Adresse, sperre?: Name } */
 export function abgleich(app) {
+  const ARTEN = app.arten || { liste, buch };
   const netze = {}, netzVon = (server) => (netze[server] ||= netz(server)), VORGABE = app.server || SERVER, abl = { liste: null, buch: null }, buende = {}, frage = {}, offen = { liste: 1, buch: 1 };   /* nach dem Start einmal nachsehen, was sich hier geändert hat */
   let geladen = false, laeuft = null, nochmal = false, verbindung = null, bilderLauf = null, bilderStand = null;
 
@@ -76,7 +77,7 @@ export function abgleich(app) {
         await gleichzeitig(Object.entries(da).filter(([n, s]) => namen.has(n) && bekannt[n]?.stand !== s), 4, async ([n]) => { const r = await N.holen(b, n); if (!r) return; try { const t = await auspacken(b, n, r.bytes), h = JSON.parse(t); if (!h || typeof h !== 'object') throw 0; geholt[n] = { stand: r.stand, inhalt: await sha(t) }; fern.push(h); } catch { geholt[n] = { stand: r.stand, inhalt: '' }; kaputt.push(n); } });
         if (fern.length) {
           do await hashen(); while (!alleGehasht());
-          if (a.erst && art === 'buch') { const z = app.zustand(), g = buch.angleichen(z, Object.assign({}, ...fern)); if (g !== z) { app.setze(g, { art, kopien: [], weg: [], still: true, vorher: z }); a.heft = {}; a.hier = []; } }
+          if (a.erst && art === 'buch') { const z = app.zustand(), g = ARTEN.buch.angleichen(z, Object.assign({}, ...fern)); if (g !== z) { app.setze(g, { art, kopien: [], weg: [], still: true, vorher: z }); a.heft = {}; a.hier = []; } }
           if (lokal(art, a, entscheidung) === null) return a;
           const kopien = [], wer = (g) => [a.heft, ...fern].map((h) => wert(h[`g:${g}`], 'name')).find(Boolean) || ''; for (const h of fern) kopien.push(...mischen(a.heft, h, { kopieName: (n, g) => app.kopieName(n, wer(g)) }).kopien);
           anders = anwenden(art, a, kopien) || anders;
