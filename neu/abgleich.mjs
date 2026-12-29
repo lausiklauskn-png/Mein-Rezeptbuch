@@ -14,7 +14,7 @@ export function abgleichUi(app) {
 
   // ---------- Verbindung zum Kern ----------
   const x = abgleich({
-    lager: app.lager(), zustand: app.Z, siegel: app.siegel, buchName: () => E().buch?.name || '', sperre: 'rezeptbuch', server: globalThis.__abgleichServer, takt: globalThis.__abgleichTakt,
+    lager: app.lager(), zustand: app.Z, siegel: app.siegel, buchName: () => E().buch?.name || '', sperre: 'rezeptbuch', server: globalThis.__abgleichServer, teilTage: 15 /* Klaus 29.12.2026; steht so in der Datenschutzerklärung, Abschnitt 3a */, takt: globalThis.__abgleichTakt,
     schreibe: (dazu) => app.lager().schreibeMit({ fassung: 1, zustand: app.Z(), einstellungen: E(), siegel: app.siegel }, dazu),
     kopieName: (name, geraet) => `${name} (${geraet || L('anderes Gerät', 'other device')})`,
     setze(z, { art, kopien = [], weg = [], still, erst, vorher }) {
@@ -124,6 +124,8 @@ export function abgleichUi(app) {
   return { auf, start, geaendert, vorWechsel: x.vorWechsel, geoeffnet: x.geoeffnet, umbenannt: x.umbenannt, lage: () => ({ ...x.lage(), stand: kurzStand(), schlecht: schlecht(), dreht }),
     /** Für „Rückgängig“ (`seit`: wann die Meldung kam): trägt danach ein, was seitdem von anderen Geräten kam (true = es war etwas dabei). Der alte Stand kann etwas älter sein als die Meldung: was bis zu fünf Sekunden davor kam, zählt mit, aber nur wo hier seitdem nichts geändert wurde. */
     nachtragen(seit) { let z = app.Z(); for (const y of fremdes) if (y.zeit >= seit - 5000) z = nachtragen(z, y.vor, y.nach, false, y.zeit < seit); if (z === app.Z()) return false; app.setzeZ(z); return true; },
+    /** „Aktualisieren“ oben: gleicht mit ab, ohne etwas zu sagen. */
+    nebenbei() { if (an) void jetzt(); },
     /** Von Hand (⟳): sagt danach, was war. */
     async jetzt() { const l = await jetzt(), f = l?.liste ? l.liste.fehler : 'listeaus'; if (l?.buch?.frage && !document.querySelector('#fensterort .abg-frage')) auf(); else if (f) melde(fehlerSatz(f)); else if (!imFenster && l?.liste) { const n = Object.keys(E().ekNeu || {}).length; melde(n ? fuelle(L('Abgeglichen · {0} neu auf der Liste', 'Synced · {0} new on the list'), n) : L('Abgeglichen', 'Synced')); } } };
 }

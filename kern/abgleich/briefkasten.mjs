@@ -52,7 +52,8 @@ export function netz(server = SERVER) {
   const lies = (r) => { let d = {}; try { d = JSON.parse(dec.decode(r.bytes)); } catch { /* kein JSON */ } if (!r.ok) throw new AbgleichFehler(typeof d.fehler === 'string' ? d.fehler : String(r.status)); return d; };
   const mit = (b) => ({ 'x-fach-token': b.token });
   return {
-    anlegen: async (kennung, b) => lies(await ruf('/faecher', { method: 'POST', json: { kennung, fach: b.fach, token: b.token } })),
+    /** `tage`: wie lange ein Teil liegen bleibt (höchstens 15; ohne Angabe die Vorgabe des Servers, 7). Die Datenschutzerklärung der App nennt dieselbe Zahl. */
+    anlegen: async (kennung, b, tage) => lies(await ruf('/faecher', { method: 'POST', json: { kennung, fach: b.fach, token: b.token, ...(tage ? { teilTage: tage } : {}) } })),
     liste: async (b) => lies(await ruf(`/${b.fach}`, { kopf: mit(b) })).teile || {},
     /** { stand, bytes } oder null, wenn es den Teil nicht gibt. */
     holen: async (b, name) => { const r = await ruf(`/${b.fach}/teil/${name}`, { kopf: mit(b), frist: 120000 }); if (r.status === 404) return null; if (!r.ok) lies(r); return { stand: r.stand, bytes: r.bytes }; },

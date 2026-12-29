@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { briefkastenStarten } from '../tests/briefkasten/server.mjs';
 import { abgleich } from '../kern/abgleich/abgleich.mjs';
 import { dazugekommen } from '../kern/abgleich/kueche.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
+import { netz, bund, codeForm, codeKennung, zufall as zufallBytes } from '../kern/abgleich/briefkasten.mjs';
 import { mischen, merken, schlank, lebt, fest, nachtragen } from '../kern/abgleich/gleich.mjs';
 import { normalisiere } from '../kern/modell/rezept.mjs';
 import { leererZustand } from '../kern/modell/zustand.mjs';
@@ -241,4 +243,10 @@ test('„Rückgängig“ bei Listen mit Zahlen als Kennung (Mixarium): Stück f�
   const p = (id, wert, von) => ({ id, name: 'N' + id, wert, ...(von ? { von } : {}) }), A = 1766000000001.5, B = 1766000000002.5, vor = [p(A, 2)], nach = [p(A, 2), p(B, 1, { h: 1 })]; assert.deepEqual(nachtragen([p(A, 2), p(9e12, 1)], vor, nach).map((x) => x.id), [A, 9e12, B]);
   assert.deepEqual(nachtragen([p(A, 2)], [p(A, 4)], [p(A, 7, { h: 3 })]), [p(A, 5, { h: 3 })]);
   const k = (l) => [{ id: 1766000000009, titel: 'Fest', posten: l }]; assert.deepEqual(nachtragen(k([p(A, null)]), k([]), k([p(B, null)]))[0].posten.map((x) => x.id), [A, B]);
+});
+test('Wie lange ein Teil liegt: die Zahl der App geht an den Server, und die Datenschutzerklärung nennt dieselbe', async () => {
+  const lies = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), tage = Number(lies('neu/abgleich.mjs').match(/teilTage: (\d+)/)[1]); assert.equal(tage, 15);
+  const texte = [...lies('impressum.html').matchAll(/<h3>3a\. [^\n]*<\/h3>\n<p>([^\n]*)<\/p>/g)].map((m) => m[1]); assert.equal(texte.length, 8); for (const t of texte) assert.match(t, new RegExp(`(^|\\D)${tage} ?(Tage|days|дней|天|días|jours|giorni|dias)`), t.slice(0, 60));
+  const N = netz(S.adresse), k = await codeKennung(codeForm(ZUGANG)), meta = (b) => JSON.parse(fs.readFileSync(path.join(S.daten, 'briefkasten', crypto.createHash('sha256').update(b.fach).digest('hex'), 'meta.json'), 'utf8')).teilTage;
+  const a = await bund(zufallBytes(32)), b = await bund(zufallBytes(32)); await N.anlegen(k, a, tage); await N.anlegen(k, b); assert.equal(meta(a), 15); assert.equal(meta(b), undefined); await assert.rejects(N.anlegen(k, await bund(zufallBytes(32)), 16), (e) => e.art === 'tage');
 });

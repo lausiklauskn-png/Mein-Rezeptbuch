@@ -2182,6 +2182,7 @@ const A = {
   installieren: async () => { if (INST.kannFragen()) await INST.fragen(); else melde(istApple() ? L('Teilen → „Zum Home-Bildschirm“', 'Share → “Add to Home Screen”') : L('Browser-Menü ⋮ → „App installieren“', 'Browser menu ⋮ → “Install app”')); kopfZeichnen(); if (s.ansicht === 'werkstatt') zeichne(); },
   'update-laden': () => UPD.laden(),
   aktualisieren: async () => {
+    ABG.ui?.nebenbei();   /* Klaus 29.12.2026: „oben drücke ich auf Aktualisieren“ holt auch, was andere Geräte geändert haben */
     /* In der APK und unter Windows gibt es keinen Service Worker: eine neue Fassung ist eine neue App-Datei (Klaus 26.11.2026:
        „Update zeigt ‚ohne Netz‘“). Mein Rezeptbuch öffnet die Seite mit der neuesten Fassung; andere Ausgaben haben keine. */
     if (UPD.da()) { await UPD.pruefen(true); if (UPD.text()) UPD.laden(); return; }   /* Android-App mit Update-Weg: Fähnchen statt Release-Seite */

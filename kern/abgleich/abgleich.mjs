@@ -194,8 +194,8 @@ export function abgleich(app) {
     /** Erstes Gerät: mit dem Zugangscode beide Fächer anlegen. */
     async beginnen(code, name, server = VORGABE) {
       const N = netzVon(server);
-      const c = codeForm(code); if (!c) nein('codeform'); const k = await codeKennung(c), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(k, bl);
-      try { await N.anlegen(k, await bund(g.buch)); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; }
+      const c = codeForm(code); if (!c) nein('codeform'); const k = await codeKennung(c), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(k, bl, app.teilTage);
+      try { await N.anlegen(k, await bund(g.buch), app.teilTage); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; }
       await allein(() => annehmen(g, name, server)); return jetzt();
     },
     /** Weiteres Gerät dazuholen. nur: 'liste' gibt nur die Einkaufsliste weiter. */
