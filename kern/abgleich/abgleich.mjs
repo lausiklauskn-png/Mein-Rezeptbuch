@@ -10,7 +10,7 @@
 //  - Der Abgleich gehört zu EINEM Buch der Bibliothek. Ist ein anderes offen, ruht er für die Rezepte; die Liste läuft weiter.
 import { fest, merken, mischen, wegNehmen, schlank, wert, lebt, nachholen, grundlage } from './gleich.mjs';
 import { liste, buch, geloescht, teilVon, bilderIn, markenIn, grundAus } from './kueche.mjs';
-import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, zugangLesen, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
+import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, zugangLesen, serverForm, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
 
 const SCHL = (art) => 'abgleich:' + art, TAG = 86400000, BILD_MAX = 4000000, KORB = SCHL('korb'), NACHTRAG = SCHL('nachtrag'), RUHE_SCHREIBEN = 10 * 60000, BITTE_GILT = 28 * TAG, WECHSEL_WARTET = 2500;
 export const VIELE_AB = 5;
@@ -208,6 +208,17 @@ export function abgleich(app) {
       const N = netzVon(server), v = (verbindung = { ende: false }), d = await trittBei(N, nummer, { frage: fragen, v, takt: app.takt }); if (!d) return null;
       if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.liste) || (d.buch && !/^[0-9a-f]{64}$/.test(d.buch))) nein('fassung');
       await allein(() => annehmen({ liste: unhex(d.liste), ...(d.buch ? { buch: unhex(d.buch) } : {}) }, name, server, true)); return jetzt();
+    },
+    /** Auf demselben Gerät an eine andere App: nur die Einkaufsliste, nie der Schlüssel der Rezepte. Den Weg dorthin sichert die App (Android: Paketname und Signatur); über das Netz geht dieses Paket nie. */
+    async uebergeben() {
+      await laeuft?.catch(() => {}); alles.liste = true; await jetzt(); const l = abl.liste; if (!l) nein(abl.buch ? 'listeaus' : 'aus'); if (l.fehler) nein(l.fehler);
+      return { v: 1, liste: hex(await aufschliessen(l)), server: l.server };
+    },
+    /** Gegenstück: ein auf demselben Gerät übergebenes Paket. Ist es dieselbe Liste wie schon verbunden, ändert sich nichts. */
+    async uebernehmen(p, name) {
+      if (p?.v !== 1) nein('fassung'); const server = serverForm(p.server); if (!/^[0-9a-f]{64}$/.test(p.liste) || !server) nein('unsicher'); const g = unhex(p.liste);
+      await laden(); if (abl.liste && abl.liste.fach === (await bund(g)).fach) return jetzt();
+      await allein(() => annehmen({ liste: g }, name, server, true)); return jetzt();
     },
     abbrechen() { if (verbindung) verbindung.ende = true; },
     /** Antwort auf „viele gelöscht“ oder „Buch ersetzt“: 'hier' = so gilt es überall, 'dort' = zurückholen. */

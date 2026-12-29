@@ -1,0 +1,58 @@
+package {appId};
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.os.Build;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.security.MessageDigest;
+
+/**
+ * Einkaufsliste an das Portemonnaie der Privaten Akte auf demselben Handy (Klaus 29.12.2026: „Peer-to-Peer, da so und so alles auf dem Handy ist“). Statt vier Ziffern geht der
+ * Schlüssel der Einkaufsliste direkt von App zu App, dort ein „Ja“. ⛔ Nur an genau dieses Programm: Paketname, benannte Stelle UND Signatur werden unmittelbar vorher geprüft, sonst
+ * geht nichts hinaus. Kein Protokoll, keine Datei, kein Netz. Den Schlüssel der Rezepte bekommt dieses Plugin nie zu sehen (kern/abgleich/abgleich.mjs, uebergeben).
+ */
+@CapacitorPlugin(name = "Portemonnaie")
+public class PortemonnaiePlugin extends Plugin {
+    static final String APP = "de.familyprojekt.privateakte", STELLE = APP + ".ListeAnnehmen";
+    /** SHA-256 des Zertifikats, mit dem die Private Akte signiert ist (dort signing/android-certificate.json). */
+    static final String ZEUGNIS = "836dea0684cc055b5fa2f78d4b02db6085cf9a8dee0c733dad31caa7b4b0bf30";
+
+    private static String zeugnis(PackageManager pm, String paket) throws Exception {
+        PackageInfo p = pm.getPackageInfo(paket, Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES);
+        Signature[] s = Build.VERSION.SDK_INT >= 28 && p.signingInfo != null ? p.signingInfo.getApkContentsSigners() : p.signatures;
+        if (s == null || s.length != 1) return "";
+        StringBuilder h = new StringBuilder(); for (byte b : MessageDigest.getInstance("SHA-256").digest(s[0].toByteArray())) h.append(String.format("%02x", b)); return h.toString();
+    }
+    private boolean echt() {
+        try {
+            PackageManager pm = getContext().getPackageManager(); if (!pm.getActivityInfo(new ComponentName(APP, STELLE), 0).exported) return false;
+            String z = zeugnis(pm, APP); if (ZEUGNIS.equals(z)) return true;
+            // Nur im Prüfbau (nie in einer veröffentlichten App): beide mit demselben Prüfschlüssel signiert
+            return (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && !z.isEmpty() && z.equals(zeugnis(pm, getContext().getPackageName()));
+        } catch (Exception e) { return false; }
+    }
+
+    /** Ist die Private Akte da, und kennt sie diesen Weg? */
+    @PluginMethod public void da(PluginCall call) { call.resolve(new JSObject().put("da", echt())); }
+
+    @PluginMethod public void uebergeben(PluginCall call) {
+        String liste = call.getString("liste", ""), server = call.getString("server", "");
+        // Capacitor legt offene Aufrufe samt ihren Daten ab, solange die andere App vorn ist: der Schlüssel bleibt nicht darin
+        call.getData().remove("liste");
+        if (liste == null || !liste.matches("[0-9a-f]{64}") || server == null || server.isEmpty()) { call.reject("PORTEMONNAIE_ANGABEN"); return; }
+        if (!echt()) { call.reject("PORTEMONNAIE_FEHLT"); return; }
+        startActivityForResult(call, new Intent().setComponent(new ComponentName(APP, STELLE)).putExtra("v", 1).putExtra("liste", liste).putExtra("server", server), "fertig");
+    }
+    @ActivityCallback private void fertig(PluginCall call, ActivityResult r) { if (call != null) call.resolve(new JSObject().put("ok", r.getResultCode() == Activity.RESULT_OK)); }
+}

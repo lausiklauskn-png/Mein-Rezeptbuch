@@ -53,6 +53,15 @@ test('Einkaufsliste: zu Hause dazugesetzt, unterwegs da und als neu erkannt; abh
   a.ek((e) => ({ ...e, haken: {} })); await beide(a, b); assert.deepEqual(b.Z.einkauf.haken, {});
   b.ek((e) => ({ ...e, posten: [], eigene: [], haken: {} })); await beide(b, a); assert.deepEqual(a.zeilen(), [], 'geleert heißt überall geleert');
 });
+test('Auf demselben Gerät an eine andere App: nur die Liste, ohne Ziffern; noch einmal übergeben ändert nichts', async () => {
+  const [a] = await paar([R('r-1', 'Geheime Suppe', [['3', '', 'Karotten']])]), c = geraet('Portemonnaie'), n = S.log.length; a.ek((e) => ({ ...e, eigene: [{ id: 'k', text: 'Hefe' }] })); await a.ab();
+  const p = await a.x.uebergeben(); assert.deepEqual(Object.keys(p).sort(), ['liste', 'server', 'v'], 'der Schlüssel der Rezepte ist nicht dabei'); assert.equal(p.server, S.adresse); assert.ok(!S.log.slice(n).some((x) => /raum/.test(x)), 'kein Raum auf dem Server');
+  const l = await c.x.uebernehmen(p, 'Portemonnaie'); assert.ok(l.liste.an && !l.buch && l.liste.nurGast); assert.deepEqual(c.zeilen(), ['Hefe']); await beide(c, a); assert.deepEqual(a.x.lage().liste.geraete.map((g) => g.name).sort(), ['Handy', 'Portemonnaie', 'Tablet']);
+  await c.x.uebernehmen(p, 'Portemonnaie'); await beide(c, a); assert.equal(a.x.lage().liste.geraete.length, 3, 'dieselbe Liste noch einmal: kein zweiter Eintrag');
+  c.ek((e) => ({ ...e, haken: { 'eig:k': true } })); await beide(c, a); assert.deepEqual(a.Z.einkauf.haken, { 'eig:k': true });
+  for (const x of [null, {}, { v: 2 }, { ...p, liste: 'kurz' }, { ...p, server: 'http://fremd.example' }, { ...p, server: '' }]) await assert.rejects(geraet('x').x.uebernehmen(x, 'x'), (e) => ['fassung', 'unsicher'].includes(e.art));
+  await assert.rejects(geraet('leer').x.uebergeben(), (e) => e.art === 'aus');
+});
 test('Beide setzen ohne Netz etwas darauf: nichts geht verloren', async () => {
   const [a, b] = await paar(); S.aus = true; a.ek((e) => ({ ...e, eigene: [{ id: 'a', text: '10 Eier' }] })); b.ek((e) => ({ ...e, eigene: [{ id: 'b', text: 'Brot' }] })); assert.equal((await a.ab()).liste.fehler, 'netz'); await b.ab(); S.aus = false; await beide(a, b); assert.deepEqual(a.zeilen(), ['10 Eier', 'Brot']); assert.deepEqual(b.zeilen(), a.zeilen());
 });
