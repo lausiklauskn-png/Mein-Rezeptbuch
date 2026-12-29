@@ -2957,5 +2957,5 @@ Klaus: *„feste Rezepte, die in der Bibliothek sind … über das Plus … aus 
 - Unabhängig geprüft 29.12.2026: zwölf Funde, alle als Probe. `test/kern-regal.test.js` 31, `tests/smoke_neu_regal.mjs` 20, `tests/gegenprobe_regal.mjs` 14.
 - ⚠ **Grenzen:** nicht am Gerät und nicht über den echten Server gemessen · ändern zwei zugleich das Bild desselben Rezepts, gilt das spätere · einen Freund ausschließen geht nur mit einer neuen Bibliothek (der Link lässt sich nicht einzeln
   entziehen) · wird der Zugang dessen entzogen, der die Bibliothek angelegt hat, verschwindet sie vom Server.
-- **Datenschutz:** eigener Abschnitt 3b in `impressum.html` (acht Sprachen); Klaus' Ja dazu ist nötig, bevor diese Fassung ausgegeben wird.
+- **Datenschutz:** eigener Abschnitt 3b in `impressum.html` (acht Sprachen), von Klaus freigegeben 29.12.2026. Fristen darin nie ändern, ohne den Text zu ändern.
 
