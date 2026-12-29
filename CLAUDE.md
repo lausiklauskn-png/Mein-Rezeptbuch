@@ -2931,14 +2931,16 @@ kommt, wird rot markiert“* · *„per Sprache … Füge 10 Eier hinzu … eine
   (11) Eine offene Frage hält den Abgleich der Rezepte an: sie kommt von selbst auf den Schirm, an der Liste steht „Frage offen“. (12) Wer nur die Liste hat, kann sie nicht für die anderen beenden.
   (13) Wer löscht, vermerkt, welche Fassungen er kannte (`_s`): „Rückgängig“ behält, was inzwischen ein anderes Gerät daran geändert hat. (14) Wer ein Buch öffnet, ruft danach `ABG.ui?.geoeffnet()`,
   sonst geht eine Bearbeitung vor der ersten Runde verloren. (15) Gekürztes trägt `_k`; nie nach der eigenen Uhr allein kürzen, sonst schreiben zwei Geräte endlos hin und her.
+  (16) **Nach jedem Warten auf den Server gilt der Zustand als neu:** vor `lokal`/`anwenden` erst `bereit()`, dann `gewechselt()`. Sonst mischt ein Buchwechsel während einer Runde zwei Bücher auf allen Geräten.
+  (17) Entferntes lebt wieder auf, wenn jemand ungesehen etwas dazugetan hat (`beleben` je Art). Eine Abschrift als neues Buch ist ein eigenes Buch, der Abgleich bleibt beim bisherigen.
 - **Bilder** stehen im Heft nur als Fingerabdruck und reisen einzeln, nach den Texten, nicht über mobile Daten. Ist eines noch unterwegs, gilt es nie als gelöscht (`halb`).
 - **Rot** (`E.ekNeu`, nur auf diesem Gerät): neue Zeilen, und Zeilen, von denen mehr gebraucht wird; war so eine schon abgehakt, ist sie wieder offen. Weg beim Abhaken oder über ×. Auch die Zahl in der Navi wird rot.
 - **Sprache:** Knopf „Sprechen“ (ganze Liste) und das Mikrofon an jedem Laden (dieser Laden). Ohne KI: `kern/modell/einkauf-sprache.mjs` (dazu, neuer Laden, zuordnen, abhaken, herunternehmen; Deutsch und
   Englisch, in den übrigen Sprachen wird jeder Satz ein Posten). Immer mit „Rückgängig“. Getipptes bleibt wörtlich.
 - Takt: Liste offen 15 s, sonst 1 min, dazu beim Öffnen, Zurückkehren, nach jeder Änderung und über ⟳. **Bei geschlossener App nicht.**
-- Zweimal unabhängig geprüft 29.12.2026: 14 und noch einmal 14 Funde, die mit Datenverlust alle behoben und als Probe festgehalten (`test/kern-abgleich.test.js` 43, `tests/smoke_neu_abgleich.mjs` 72).
+- Dreimal unabhängig geprüft 29.12.2026 (zuletzt am Mixarium): 14, 14 und 9 Funde, die mit Datenverlust alle behoben und als Probe festgehalten (`test/kern-abgleich.test.js` 49, `tests/smoke_neu_abgleich.mjs` 72).
   **Grenze:** nach „Ersetzen“ und einem Neustart, bevor die Frage beantwortet ist, zählen Bearbeitungen dazwischen zum ersetzten Buch.
-- Proben: `test/kern-abgleich.test.js` 43 (zwei und drei gestellte Geräte über den echten Briefkasten, Abstürze, zwei Fenster, sieben Tage Ruhe, Zufallsläufe), `test/kern-einkauf-sprache.test.js` 9, `tests/smoke_neu_abgleich.mjs` (A Sprache, B Liste
+- Proben: `test/kern-abgleich.test.js` 49 (zwei und drei gestellte Geräte über den echten Briefkasten, Abstürze, zwei Fenster, sieben Tage Ruhe, Zufallsläufe), `test/kern-einkauf-sprache.test.js` 9, `tests/smoke_neu_abgleich.mjs` (A Sprache, B Liste
   und Rot, C nur Liste, Löschen, Beenden, D nichts geht verloren) 61.
 - ⚠ **Benannte Grenzen:** am Gerät und über den echten Server nicht gemessen · Kreativbuch und Food-Zine-Bilder, die Reihenfolge der Rezepte und Einstellungen gehen nicht mit · dasselbe Rezept mit zwei verschiedenen
   Kennungen steht danach doppelt da („Doppelte“ findet es) · Rezepte mit einer anderen Person teilen ist bei Klaus offen und nicht gebaut.

@@ -6,7 +6,8 @@
 //    Nummer je Gerät (`_da`: { geraet: nummer }), jedes Löschen nennt die Nummern, die es meint (`_weg`, ebenso). Setzt jemand dasselbe Gericht unterwegs neu auf die Liste, trifft eine
 //    Löschung von zu Hause, die er nie gesehen hat, das neue nicht. Mit Uhrzeiten allein ging das verloren (Prüfung 29.12.2026).
 //    Wer löscht, vermerkt auch, welche Fassung jedes Feldes er dabei gesehen hat (`_s`). Holt er es mit „Rückgängig“ zurück und hat ein anderes Gerät es inzwischen geändert, gilt dessen
-//    Änderung weiter: ein Feld bleibt, wie es dort ist, ein anderer Rezepttext kommt als zweite Fassung dazu.
+//    Änderung weiter: ein Feld bleibt, wie es dort ist, ein anderer Rezepttext kommt als zweite Fassung dazu. Hat jemand ungesehen etwas dazugetan (mehr vom selben Posten), lebt das Gelöschte
+//    damit wieder auf (`beleben`, je Art in kueche.mjs): sonst fehlte es beim Einkauf, ohne dass es jemand merkt.
 //  - Der Inhalt eines Rezepts (`i`: Name, Zutaten, Schritte, Portionen) wird nie gemischt. Haben ihn zwei Geräte unabhängig geändert, bleiben beide Fassungen: die ältere
 //    kommt als eigenes Rezept dazu (`kopien`). Woran man „unabhängig“ erkennt: jede Fassung kennt ihre Vorgänger (`_v`).
 const leer = (w) => w === undefined || w === null;
@@ -22,7 +23,9 @@ const VORGAENGER_MAX = 40;
 const fassung = (x) => `${x[1].toString(36)}.${x[2]}`;
 const vorgaenger = (d) => { const l = wert(d, '_v'); return Array.isArray(l) ? l.map(String) : []; };
 const gesehen = (d) => { const l = wert(d, '_s'); return Array.isArray(l) ? l.map(String) : []; };
-const sehen = (d) => Object.entries(d).filter(([f]) => f[0] !== '_').map(([f, x]) => `${f}:${fassung(x)}`);
+const marke = (f, x) => `${f}:${fassung(x)}${typeof x[0] === 'number' ? `=${x[0]}` : ''}`;   /* Zahlen stehen dabei: so lässt sich später sagen, wie viel dazukam */
+const sehen = (d) => Object.entries(d).filter(([f]) => f[0] !== '_').map(([f, x]) => marke(f, x));
+const sahZahl = (sah, f) => { let t = -1, w = 0; for (const s of sah) { const m = s.startsWith(`${f}:`) && /^([0-9a-z]+)\.[^:=]*=(.+)$/.exec(s.slice(f.length + 1)); if (m && ketteZeit(m[1]) > t) { t = ketteZeit(m[1]); w = Number(m[2]) || 0; } } return w; };
 const juenger = (a, b) => (a[1] !== b[1] ? a[1] > b[1] : a[2] !== b[2] ? a[2] > b[2] : fest(a[0]) > fest(b[0]));
 const ketteZeit = (v) => parseInt(v, 36) || 0;
 const vereint = (...l) => [...new Set(l.flat())].sort((a, b) => ketteZeit(b) - ketteZeit(a) || (a < b ? -1 : 1)).slice(0, VORGAENGER_MAX);
@@ -37,7 +40,7 @@ export function merken(heft, flach, geraet, zeit, { kopieName = (n) => `${n} (2)
     const sah = tot && alt._s ? new Set(gesehen(alt)) : null; delete alt._s;
     for (const f of felder) {
       const a = alt[f], w = leer(neu[f]) ? null : neu[f]; if (fest(a ? a[0] : null) === fest(w)) continue;
-      if (sah && a && !sah.has(`${f}:${fassung(a)}`)) { if (f !== 'i' || !w) { n++; continue; } if (!leer(a[0])) kopieDazu(heft, id, alt, {}, kopieName, kopien); }   /* gelöscht, ohne das zu kennen: es bleibt */
+      if (sah && a && !sah.has(marke(f, a))) { if (f !== 'i' || !w) { n++; continue; } if (!leer(a[0])) kopieDazu(heft, id, alt, {}, kopieName, kopien); }   /* gelöscht, ohne das zu kennen: es bleibt */
       if (f === 'i' && a) alt._v = [vereint(vorgaenger(alt), [fassung(a)]), 0, ''];
       alt[f] = [structuredClone(w), Math.max(t, a ? a[1] + 1 : 0), geraet]; n++;
     }
@@ -71,26 +74,27 @@ const sahAus = (w) => (w && typeof w === 'object' && typeof w['§sah'] === 'stri
 export const grundlage = (heft, flach, prueft) => ({ flach, fas: Object.fromEntries(Object.keys(flach).filter((id) => heft[id]?.i && (!prueft || fest(heft[id].i[0]) === fest(flach[id].i))).map((id) => [id, [fassung(heft[id].i), vorgaenger(heft[id])]])) });
 
 /** Was zwischen `vor` und `nach` geändert wurde, in einen dritten Stand (`ziel`) eintragen. Für „Rückgängig“: es setzt einen alten Stand zurück, was inzwischen von einem anderen Gerät kam,
- *  muss darin wieder stehen. `sanft`: es kam schon vor der Handlung an; was hier danach geändert wurde, geht vor. Listen mit Kennung (Rezepte, Posten, Notizen, Ordner …) werden Stück für Stück verglichen, ein Rezept Feld für Feld. */
-const kennung = (x) => (x && typeof x === 'object' ? x.uid ?? (typeof x.id === 'string' ? x.id : undefined) : undefined);
+ *  muss darin wieder stehen. `sanft`: es kam schon vor der Handlung an; was hier danach geändert wurde, geht vor. Listen mit Kennung (Rezepte, Posten, Notizen, Ordner …) werden Stück für Stück verglichen, ein Rezept Feld für Feld. Eine Menge aus Beiträgen (`wert` mit `von`) wird um das verändert, was dazukam. */
+const summe = (z, v, n, k) => k === 'wert' && [z?.wert, v?.wert, n?.wert].every(Number.isFinite) && !!(v.von || n.von);
+const kennung = (x) => (x && typeof x === 'object' ? x.uid ?? (typeof x.id === 'string' || x.id > 1e9 ? x.id : undefined) : undefined);   /* kleine Zahlen sind nur die Nummer in der Reihe (Zutat 1, 2, 3) */
 const mitKennung = (l) => Array.isArray(l) && l.every((x) => kennung(x) !== undefined);
 const dinglich = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 export function gleichWert(a, b) { if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return leer(a) && leer(b); if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => gleichWert(x, b[i])); for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!gleichWert(a[k], b[k])) return false; return true; }
 export function nachtragen(ziel, vor, nach, imDing = false, sanft = false) {
   if (vor === nach || gleichWert(vor, nach)) return ziel; if (gleichWert(ziel, vor)) return nach;
-  if (!imDing && mitKennung(vor || []) && mitKennung(nach || []) && mitKennung(ziel || []) && (vor || nach) && (Array.isArray(vor) || Array.isArray(nach))) {
+  if ((!imDing || (vor || nach || []).length) && mitKennung(vor || []) && mitKennung(nach || []) && mitKennung(ziel || []) && (vor || nach) && (Array.isArray(vor) || Array.isArray(nach))) {
     const v = new Map((vor || []).map((x) => [kennung(x), x])), n = new Map((nach || []).map((x) => [kennung(x), x])), da = new Set((ziel || []).map(kennung));
     const aus = (ziel || []).filter((x) => { const k = kennung(x); return n.has(k) || !v.has(k); }).map((x) => { const k = kennung(x); return n.has(k) ? nachtragen(x, v.get(k), n.get(k), true, sanft) : x; });
     for (const [k, x] of n) if (!da.has(k) && !v.has(k)) aus.push(x); return aus;
   }
   if (dinglich(vor || {}) && dinglich(nach || {}) && dinglich(ziel || {}) && (vor || nach)) {
-    const aus = { ...(ziel || {}) }; for (const k of new Set([...Object.keys(vor || {}), ...Object.keys(nach || {})])) { const w = imDing ? (gleichWert(vor?.[k], nach?.[k]) || (sanft && !gleichWert(aus[k], vor?.[k])) ? aus[k] : nach?.[k]) : nachtragen(aus[k], vor?.[k], nach?.[k], false, sanft); if (w === undefined) delete aus[k]; else aus[k] = w; } return aus;
+    const aus = { ...(ziel || {}) }; for (const k of new Set([...Object.keys(vor || {}), ...Object.keys(nach || {})])) { const w = imDing && summe(ziel, vor, nach, k) ? Math.max(0, Math.round((ziel.wert + nach.wert - vor.wert) * 1e4) / 1e4) : imDing && Array.isArray(vor?.[k]) && Array.isArray(nach?.[k]) && Array.isArray(aus[k]) && mitKennung([...vor[k], ...nach[k], ...aus[k]]) ? nachtragen(aus[k], vor[k], nach[k], false, sanft) : imDing ? (gleichWert(vor?.[k], nach?.[k]) || (sanft && !gleichWert(aus[k], vor?.[k])) ? aus[k] : nach?.[k]) : nachtragen(aus[k], vor?.[k], nach?.[k], false, sanft); if (w === undefined) delete aus[k]; else aus[k] = w; } return aus;
   }
   return sanft ? ziel : nach;
 }
 
 /** Das Heft eines anderen Geräts dazunehmen. Gibt { n, kopien: [{ id, name, von }] } zurück. `kopieName(name, geraet)` benennt die ältere von zwei unabhängigen Fassungen. */
-export function mischen(heft, fern, { kopieName = (n) => `${n} (2)` } = {}) {
+export function mischen(heft, fern, { kopieName = (n) => `${n} (2)`, beleben } = {}) {
   let n = 0; const kopien = [];
   const gueltig = (x) => Array.isArray(x) && Number.isFinite(x[1]) && typeof x[2] === 'string';
   for (const [id, roh] of Object.entries(fern || {})) {
@@ -117,6 +121,10 @@ export function mischen(heft, fern, { kopieName = (n) => `${n} (2)` } = {}) {
       if (!hier[f] || juenger(x, hier[f])) { hier[f] = x; n++; }
     }
     if (!leben && kurz) kuerzen(hier);
+    else if (!leben && beleben && sah.length) {   /* `neu`: [feld, wert, zuletzt gesehene Zahl]. `beleben` nennt die Felder, die dann anders gelten, oder nichts. Jedes Gerät rechnet dasselbe. */
+      const neu = Object.entries(hier).filter(([f, x]) => f[0] !== '_' && !leer(x[0]) && !sah.includes(marke(f, x))), soll = neu.length && beleben(id, offenAus(hier), neu.map(([f, x]) => [f, x[0], sahZahl(sah, f)]));
+      if (soll) { const g = neu.reduce((m, x) => (juenger(x[1], m[1]) ? x : m))[1][2], da = nummern(hier, '_da'); hier._da = [{ ...da, [g]: Math.max(da[g] || 0, nummern(hier, '_weg')[g] || 0) + 1 }, 0, '']; for (const [f, w] of Object.entries(soll)) if (hier[f] && fest(hier[f][0]) !== fest(w)) hier[f] = [w, hier[f][1] + 1, hier[f][2]]; delete hier._s; n++; }
+    }
   }
   return { n, kopien };
 }

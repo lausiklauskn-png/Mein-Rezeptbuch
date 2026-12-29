@@ -148,7 +148,7 @@ export function bibliothek(app) {
           return;
         }
         E().buch = r.merker;
-        if (leer) app.ersetzeBuch(app.lies(app.leerText()));
+        if (leer) app.ersetzeBuch(app.lies(app.leerText())); else if (offen) app.eigenesBuch?.();   /* Abgleich: eine Abschrift ist ein eigenes Buch, der Abgleich bleibt beim bisherigen */
         E().buch = { ...E().buch, pruef: await app.m().inhaltPruef(app.text()) };
         app.sichern(true); neu();
         melde(fuelle(L('Neues Buch „{0}“ angelegt und geöffnet', 'New book “{0}” created and opened'), r.name));

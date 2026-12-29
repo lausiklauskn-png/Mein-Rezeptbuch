@@ -48,6 +48,8 @@ export const liste = {
     return aus;
   },
   loeschbar: /^[pel]:/,
+  /** Heruntergenommen, und ein anderer hatte ungesehen die Portionen erhöht: es bleibt auf der Liste. */
+  beleben: (id, _d, neu) => (id.startsWith('p:') && neu.some(([f, w, sah]) => f === 'n' && w > sah) ? {} : null),
   /** Wer dazukommt (`gast`), übernimmt Läden und Reihenfolge der anderen; seine Posten kommen dazu. */
   zeit: (_z, jetzt, _heft, gast) => (id) => (gast && /^[lz]:/.test(id) ? 1 : jetzt),
   /** Heft → Zustand. Gibt den neuen Zustand zurück (denselben, wenn sich nichts ändert). `gemeinsam`: hier ist das abgeglichene Buch offen. */
@@ -101,6 +103,8 @@ export const buch = {
     return aus;
   },
   loeschbar: /^(?:[rokn]|kn):/,
+  /** Ändert sich mit, wenn Rezepte verschwinden: solange die Frage „viele gelöscht“ offen ist, zählt es nicht. */
+  nebenbei: /^t:/,
   /** Rezepte tragen ihre eigene Zeit: beim ersten Verbinden soll die spätere Änderung gewinnen, nicht das Gerät, das gerade dazukommt. */
   zeit(z, jetzt, heft, gast) { const m = new Map((z.rezepte || []).map((r) => [`r:${r.uid}`, Math.min(jetzt, Math.max(zeitVon(r.modified), zeitVon(r.created)))])); return (id) => (heft[id] ? jetzt : m.get(id) ?? (gast ? 1 : jetzt)) || 1; },
   /** Heft → Zustand. { zustand, halb, fehlt: Set der Bilder, weg: [gelöschte Rezepte] } */
@@ -114,6 +118,7 @@ export const buch = {
       if (!lebt(d)) { weg.push(r); anders = true; continue; }
       const soll = offenAus(d), ist = roh[id]; let neu = r;
       for (const f of new Set([...Object.keys(soll), ...Object.keys(ist)])) {
+        if (f === 'img' && r.bildNach && soll.img) { neu = { ...neu, img: hol(id, f, soll.img, r.img, auslagern(r.img, hash)) }; delete neu.bildNach; continue; }   /* hier steht noch die Vorschau eines Startrezepts: es gilt das gemeinsame Bild, das Nachladen entfällt */
         if (fest(soll[f]) === fest(ist[f])) continue;
         if (f === 'i') { const i = hol(id, f, soll.i, null, ist.i); if (!i) continue; const alt = r.ings || [];
           neu = { ...neu, name: i.name, servings: i.servings, ings: (i.ings || []).map((x, n) => ({ ...x, id: n + 1, ck: !!alt.find((y) => y.name === x.name)?.ck })), steps: (i.steps || []).map((x, n) => ({ ...x, id: n + 1 })) }; continue; }

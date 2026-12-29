@@ -208,3 +208,37 @@ test('Rezept von jemand anderem geändert: auch wer nur die Liste hat, sieht die
 test('„Rückgängig“: was kurz vorher von anderen kam, überschreibt hier Geändertes nicht', () => {
   const z0 = { einkauf: { posten: [{ uid: 'r-1', portionen: 4 }] } }, nach = { einkauf: { posten: [{ uid: 'r-1', portionen: 6 }] } }, hier = { einkauf: { posten: [{ uid: 'r-1', portionen: 9 }] } }; assert.equal(nachtragen(hier, z0, nach, false, true).einkauf.posten[0].portionen, 9); assert.equal(nachtragen(z0, z0, nach, false, true).einkauf.posten[0].portionen, 6); assert.equal(nachtragen(hier, z0, nach).einkauf.posten[0].portionen, 6);
 });
+
+/* ---------- Dritte unabhängige Prüfung 29.12.2026 (am Mixarium), Funde im gemeinsamen Kern ---------- */
+/** Hält Anfragen ab der `ab`-ten an, bis `los()` kommt. */
+const bremse = (ab) => { const f = globalThis.fetch; let nr = 0, los; const tor = new Promise((r) => { los = r; }); globalThis.fetch = async (...x) => { if (++nr >= ab) await tor; return f(...x); }; return { los: () => { globalThis.fetch = f; los(); } }; };
+test('Buch gewechselt, während eine Runde auf den Server wartet: die Bücher mischen sich nicht', async () => {
+  for (const ab of [1, 2, 3, 4, 5]) for (const nachher of [false, true]) {
+    const [a, b] = await paar([R('r-1', 'Alltag eins', E1), R('r-2', 'Alltag zwei', E1)]); a.app.wechselWartet = 60; text(b, 'r-1', 'vom Handy'); await b.ab(); const altes = a.Z.rezepte;
+    let lauf, t; if (nachher) { await a.x.vorWechsel(); t = bremse(ab); lauf = a.x.jetzt(); await warte(60); } else { t = bremse(ab); lauf = a.x.jetzt(); await warte(60); await a.x.vorWechsel(); }
+    a.siegel.buch = ''; a.buchName = 'Weihnachten'; a.Z = { ...a.Z, rezepte: [R('w-1', 'Plätzchen', E1)] }; a.x.geoeffnet(); a.x.geaendert(); t.los(); await lauf; await beide(a, b); await beide(b, a);
+    assert.deepEqual(a.namen(), ['Plätzchen'], `Anfrage ${ab}`); assert.deepEqual(b.namen(), ['Alltag eins', 'Alltag zwei']); assert.equal(a.x.lage().buch.ruht, true); assert.equal(a.x.lage().buch.buch, '');
+    a.siegel.buch = ''; a.buchName = ''; a.Z = { ...a.Z, rezepte: altes }; a.x.geoeffnet(); a.x.geaendert(); await beide(a, b); assert.deepEqual(a.namen(), ['Alltag eins', 'Alltag zwei']); assert.equal(schritt(a, 'r-1'), 'vom Handy');
+  }
+});
+test('Gericht heruntergenommen, zugleich mehr Portionen gewünscht: es bleibt auf der Liste', async () => {
+  const [a, b] = await paar([R('r-1', 'Suppe', KAROTTE)]); a.ek((e) => ({ ...e, posten: [{ uid: 'r-1', portionen: 4 }] })); await beide(a, b); a.ek((e) => ({ ...e, posten: [] })); b.ek((e) => ({ ...e, posten: [{ uid: 'r-1', portionen: 8 }] })); await a.ab(); await beide(b, a); for (const g of [a, b]) assert.deepEqual(g.zeilen(), ['Karotte 2']);
+  a.ek((e) => ({ ...e, posten: [] })); await beide(a, b); for (const g of [a, b]) assert.deepEqual(g.zeilen(), []);
+});
+test('Alles gelöscht, dann „Nein, zurückholen“: auch der Wochenplan ist noch da', async () => {
+  const zehn = Array.from({ length: 10 }, (_, i) => R(`r-${i}`, `Rezept ${i}`, E1)), [a, b] = await paar(zehn, [], { plan: { '2027-01-04': ['r-1'], '2027-01-05': ['r-2', 'r-3'] } }); await beide(a, b); const plan = fest(b.Z.plan); assert.match(plan, /r-3/);
+  a.tun((z) => ({ ...z, rezepte: [], plan: {} })); await beide(a, b); assert.equal(a.x.lage().buch.frage.art, 'viele'); assert.equal(fest(b.Z.plan), plan); await a.ab({ buch: 'dort' }); await beide(a, b); for (const g of [a, b]) { assert.equal(g.Z.rezepte.length, 10); assert.equal(fest(g.Z.plan), plan); }
+  a.tun((z) => ({ ...z, rezepte: [], plan: {} })); await a.ab(); await a.ab({ buch: 'hier' }); await beide(b, a); assert.equal(b.Z.rezepte.length, 0); assert.equal(fest(b.Z.plan), '{}');
+});
+test('Buch geöffnet, gleich an Ort und Stelle geändert: auch das zählt', async () => {
+  const [a, b] = await paar([R('r-1', 'Eins', E1, { img: bild(3) }), R('r-2', 'Zwei', E1)]); await a.x.vorWechsel(); const altes = structuredClone(a.Z.rezepte); a.siegel.buch = ''; a.buchName = 'W'; a.Z = { ...a.Z, rezepte: [] }; a.x.geoeffnet(); await a.ab();
+  a.siegel.buch = ''; a.buchName = ''; a.Z = { ...a.Z, rezepte: altes }; a.x.geoeffnet(); a.Z.rezepte[1].rating = { stars: 5, comment: '', imps: [] }; a.x.geaendert(); await beide(a, b); for (const g of [a, b]) assert.equal(g.rez('r-2').rating.stars, 5);
+});
+test('Startrezept mit Vorschaubild: das eigene Foto vom anderen Gerät gilt', async () => {
+  const [a, b] = await paar([R('s-1', 'Start', E1, { img: bild(3) })], [R('s-1', 'Start', E1, { img: 'data:image/webp;base64,AAAA', bildNach: 'x.webp' })]); await beide(a, b); a.tun((z) => ({ ...z, rezepte: z.rezepte.map((r) => ({ ...r, img: bild(7) })) })); await beide(a, b); await beide(b, a); for (const g of [a, b]) { assert.equal(g.rez('s-1').img, bild(7)); assert.ok(!g.rez('s-1').bildNach); }
+});
+test('„Rückgängig“ bei Listen mit Zahlen als Kennung (Mixarium): Stück für Stück, Mengen als Summe', () => {
+  const p = (id, wert, von) => ({ id, name: 'N' + id, wert, ...(von ? { von } : {}) }), A = 1766000000001.5, B = 1766000000002.5, vor = [p(A, 2)], nach = [p(A, 2), p(B, 1, { h: 1 })]; assert.deepEqual(nachtragen([p(A, 2), p(9e12, 1)], vor, nach).map((x) => x.id), [A, 9e12, B]);
+  assert.deepEqual(nachtragen([p(A, 2)], [p(A, 4)], [p(A, 7, { h: 3 })]), [p(A, 5, { h: 3 })]);
+  const k = (l) => [{ id: 1766000000009, titel: 'Fest', posten: l }]; assert.deepEqual(nachtragen(k([p(A, null)]), k([]), k([p(B, null)]))[0].posten.map((x) => x.id), [A, B]);
+});
