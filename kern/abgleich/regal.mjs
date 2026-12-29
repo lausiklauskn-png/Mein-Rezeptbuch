@@ -16,6 +16,8 @@ import { fest, mischen, wegNehmen, schlank, lebt, wert, offenAus, merken } from 
 import { buch, teilVon, bilderIn, markenIn } from './kueche.mjs';
 import { AbgleichFehler, SERVER, netz, bund, unterBund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeKennung, zugangLesen, serverForm, zufall, hex, unhex, sha } from './briefkasten.mjs';
 
+/** Festes Kennwort für alle Koch-Apps: ein Link öffnet dieselbe gemeinsame Bibliothek im Rezeptbuch und im Mixarium (Klaus 29.12.2026: „auf eine Bibliothek zugreifen“). Nie ändern. */
+const KREIS = 'kueche-abgleich-1';
 const REGAL = 'regal', LINK = (id) => 'regal:b:' + id, LISTE = 'regal:buecher', KORB = 'regal:korb', TAG = 86400000, BILD_MAX = 4000000, NAME_MAX = 80;
 const nein = (art) => { throw new AbgleichFehler(art); };
 const b64url = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -28,9 +30,9 @@ export function einladungLesen(t) {
   try { const d = JSON.parse(unb64url(m[1])), server = d.s ? serverForm(d.s) : SERVER; return d.v === 1 && /^[0-9a-f]{64}$/.test(d.k) && server ? { geheim: d.k, server, titel: String(d.t || '').slice(0, NAME_MAX) } : null; } catch { return null; }
 }
 
-/** app: { lager, zustand() (mit `regal`), setze(z, info), schreibe(dazu), buchName(), kopieName(name, von), adresse (Seite der App, für den Einladungslink), art? (Datenform, sonst Rezepte), privat: { dinge: RegExp, felder: [] }, server?, sperre? } */
+/** app: { lager, zustand() (mit `regal`), setze(z, info), schreibe(dazu), buchName(), kopieName(name, von), adresse (Seite der App, für den Einladungslink), art? (Datenform, sonst Rezepte), privat: { dinge: RegExp, felder: [] }, sorte? (Kennwort der App: in einer Bibliothek liegen Bücher mehrerer Apps, jede sieht und fasst nur ihre an; ohne = Rezeptbuch), server?, sperre? } */
 export function regal(app) {
-  const B = app.art || buch, netze = {}, netzVon = (s) => (netze[s] ||= netz(s)), privat = { dinge: app.privat?.dinge || /^(?:[tn]:|kat$)/, felder: new Set([...(app.privat?.felder || ['rating', 'kosten'])]) };
+  const sorte = app.sorte || '', meins = (d) => String(wert(d, 'f') || '') === sorte, B = app.art || buch, netze = {}, netzVon = (s) => (netze[s] ||= netz(s)), privat = { dinge: app.privat?.dinge || /^(?:[tn]:|kat$)/, felder: new Set([...(app.privat?.felder || ['rating', 'kosten'])]) };
   const hashVon = new Map(), bildVon = new Map(), hash = (t) => hashVon.get(t);
   let R = null, links = {}, korb = [], geladen = null;   /* R: der Kreis; links: { kennung: buchname } der Bücher, die es hier gibt (der Name nur für die Anzeige) */
 
@@ -41,7 +43,7 @@ export function regal(app) {
   const allein = (tun) => { const l = globalThis.navigator?.locks, k = 'kueche-regal-' + (app.sperre || ''), los = async () => { geladen = null; await laden(); return tun(); }; return l ? l.request(k, los) : (allein.kette = (allein.kette || Promise.resolve()).then(los, los)); };
   /** Die Kennung des offenen Buchs. Jeder Tipp hält sie sofort fest; ist nach einem Warten ein anderes offen, fasst niemand mehr etwas an. */
   const offenes = () => app.zustand().regal?.id || null, hier = (id) => offenes() === id;
-  let buende = {}; const kreis = async () => (buende[R.fach] ||= { geheim: await aufschliessen(R), oben: null, je: {} }), oben = async () => { const k = await kreis(); return (k.oben ||= await bund(k.geheim)); }, je = async (id) => { const k = await kreis(); return (k.je[id] ||= await unterBund(k.geheim, 'buch:' + id)); };
+  let buende = {}; const kreis = async () => (buende[R.fach] ||= { geheim: await aufschliessen(R), oben: null, je: {} }), oben = async () => { const k = await kreis(); return (k.oben ||= await bund(k.geheim, KREIS)); }, je = async (id) => { const k = await kreis(); return (k.je[id] ||= await unterBund(k.geheim, 'buch:' + id, KREIS)); };
 
   // ---------- Hier ↔ Heft ----------
   /** Kurzer Abdruck eines Werts (rechnet ohne Warten; nur zum Wiedererkennen, nicht zum Schutz). */
@@ -94,7 +96,7 @@ export function regal(app) {
   async function festhalten(id, l, vorher) { const jetzt = app.zustand(); try { await app.schreibe({ [LINK(id)]: l, [KORB]: korb }); } catch (e) { geladen = null; if (vorher && app.zustand() === jetzt) app.setze(vorher, { kopien: [], weg: [], zurueck: true }); throw e; } }
 
   // ---------- Verzeichnis ----------
-  const eintraege = () => Object.entries(R.heft).filter(([id, d]) => id.startsWith('b:') && lebt(d)).map(([id, d]) => ({ id: id.slice(2), ...offenAus(d) })).filter((x) => x.n).map((x) => ({ id: x.id, name: String(x.n), anzahl: Number(x.a) || 0, von: String(x.v || ''), zeit: Number(x.z) || 0, hier: links[x.id] || null, neu: R.gesehen[x.id] !== x.z })).sort((a, b) => a.name.localeCompare(b.name));
+  const eintraege = () => Object.entries(R.heft).filter(([id, d]) => id.startsWith('b:') && lebt(d) && meins(d)).map(([id, d]) => ({ id: id.slice(2), ...offenAus(d) })).filter((x) => x.n).map((x) => ({ id: x.id, name: String(x.n), anzahl: Number(x.a) || 0, von: String(x.v || ''), zeit: Number(x.z) || 0, hier: links[x.id] || null, neu: R.gesehen[x.id] !== x.z })).sort((a, b) => a.name.localeCompare(b.name));
   async function verzeichnisHolen(da) {
     const o = await oben(), n = await teilName(o, 'regal'); if (!da[n] || R.teil?.stand === da[n]) { if (!da[n]) R.teil = null; return n; }
     const r = await netzVon(R.server).holen(o, n); if (!r) return n; const t = await auspacken(o, n, r.bytes); mischen(R.heft, JSON.parse(t)); if (R.heft.r) R.titel = String(wert(R.heft.r, 'n') || R.titel); R.teil = { stand: r.stand, inhalt: await sha(t) }; await app.lager.setz(REGAL, R); return n;
@@ -148,12 +150,12 @@ export function regal(app) {
       }
       await app.lager.setz(LINK(id), l);
       if (streit) { if (versuch > 6) nein('streit'); await new Promise((r) => setTimeout(r, 150 + Math.random() * 400)); continue; }
-      if (hin || (hinaus && !e)) { const z = Date.now(), a = Object.entries(l.heft).filter(([d, x]) => d.startsWith('r:') && lebt(x)).length; await verzeichnis(() => { const da2 = R.heft[`b:${id}`]; if (da2 && !lebt(da2)) return; merken(R.heft, { [`b:${id}`]: { n: offenAus(da2 || {}).n || l.titel || name, a, v: R.name, z } }, R.geraet, () => z); }); }
+      if (hin || (hinaus && !e)) { const z = Date.now(), a = Object.entries(l.heft).filter(([d, x]) => d.startsWith('r:') && lebt(x)).length; await verzeichnis(() => { const da2 = R.heft[`b:${id}`]; if (da2 && !lebt(da2)) return; merken(R.heft, { [`b:${id}`]: { n: offenAus(da2 || {}).n || l.titel || name, a, v: R.name, z, ...(sorte ? { f: sorte } : {}) } }, R.geraet, () => z); }); }
       R.gesehen[id] = wert(R.heft[`b:${id}`], 'z'); await app.lager.setz(REGAL, R); aus.offen = l.offen; aus.versteckt = l.weg.filter((x) => x.startsWith('r:')).length; aufraeumen(); return aus;
     }
   }
   const linkNeu = (titel) => ({ titel, geraet: hex(zufall(8)), heft: {}, hier: [], basis: {}, privat: {}, leer: {}, fehlt: [], weg: [], bilder: {}, teile: {}, s: '', offen: true });
-  async function aufnehmen(geheim, server, titel, name, besitz) { R = { v: 1, server, fach: (await bund(geheim)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: String(name || '').trim().slice(0, 40) || '?', titel, heft: {}, gesehen: {}, teil: null, ...(besitz ? { besitz } : {}) }; links = {}; buende = {}; await app.lager.setz(REGAL, R); await app.lager.setz(LISTE, links); }
+  async function aufnehmen(geheim, server, titel, name, besitz) { R = { v: 1, server, fach: (await bund(geheim, KREIS)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: String(name || '').trim().slice(0, 40) || '?', titel, heft: {}, gesehen: {}, teil: null, ...(besitz ? { besitz } : {}) }; links = {}; buende = {}; await app.lager.setz(REGAL, R); await app.lager.setz(LISTE, links); }
   const muss = () => R || nein('keinregal');
   async function loesen(id) { if (!id || links[id] === undefined) return false; delete links[id]; await app.lager.setz(LISTE, links); await app.lager.weg(LINK(id)); if (hier(id)) { const { regal: _weg, ...z } = app.zustand(); app.setze(z, { kopien: [], weg: [], still: true }); } return true; }
   /** Eine Handlung am offenen Buch: welches gemeint ist, steht beim Tippen fest (`id`), nicht erst, wenn die Reihe drankommt. */
@@ -163,10 +165,10 @@ export function regal(app) {
     /** Gehört dieses Buch der Bibliothek zu einem auf dem Server? */
     verbunden: (name) => (String(name).toLowerCase() === String(app.buchName() || '').toLowerCase() ? passt(offenes()) : Object.values(links).some((n) => n.toLowerCase() === String(name).toLowerCase())),
     /** Ein Regal anlegen: mit dem Zugangscode (oder der Einladung) von der Datei-Post. */
-    anlegen: (eingabe, titel, name, server) => allein(async () => { if (R) nein('schonda'); const g = zugangLesen(eingabe) || nein('codeform'), s = g.server || server || app.server || SERVER, geheim = zufall(32), besitz = hex(zufall(32)), b = await bund(geheim), N = netzVon(s); await N.anlegenBleibt(await codeKennung(g.code), b, besitz); await aufnehmen(geheim, s, String(titel || '').trim().slice(0, NAME_MAX), name, besitz); await verzeichnis(() => merken(R.heft, { r: { n: R.titel } }, R.geraet, () => Date.now())); }),
+    anlegen: (eingabe, titel, name, server) => allein(async () => { if (R) nein('schonda'); const g = zugangLesen(eingabe) || nein('codeform'), s = g.server || server || app.server || SERVER, geheim = zufall(32), besitz = hex(zufall(32)), b = await bund(geheim, KREIS), N = netzVon(s); await N.anlegenBleibt(await codeKennung(g.code), b, besitz); await aufnehmen(geheim, s, String(titel || '').trim().slice(0, NAME_MAX), name, besitz); await verzeichnis(() => merken(R.heft, { r: { n: R.titel } }, R.geraet, () => Date.now())); }),
     /** Der Link für Freunde. Er trägt den Schlüssel hinter dem `#`: den bekommt kein Server zu sehen. */
     async einladung() { await laden(); muss(); const k = await kreis(); return `${app.adresse}#buecher=${b64url(JSON.stringify({ v: 1, k: hex(k.geheim), ...(R.server === SERVER ? {} : { s: R.server }), t: R.titel }))}`; },
-    beitreten: (text, name) => allein(async () => { const e = einladungLesen(text) || nein('einladung'), geheim = unhex(e.geheim), b = await bund(geheim); if (R && R.fach === b.fach) return; if (R) nein('schonda'); await netzVon(e.server).liste(b); await aufnehmen(geheim, e.server, e.titel, name); await verzeichnisHolen(await netzVon(R.server).liste(await oben())); }),
+    beitreten: (text, name) => allein(async () => { const e = einladungLesen(text) || nein('einladung'), geheim = unhex(e.geheim), b = await bund(geheim, KREIS); if (R && R.fach === b.fach) return; if (R) nein('schonda'); await netzVon(e.server).liste(b); await aufnehmen(geheim, e.server, e.titel, name); await verzeichnisHolen(await netzVon(R.server).liste(await oben())); }),
     /** Nachsehen, was auf dem Server liegt. */
     buecher: () => allein(async () => { muss(); const da = await netzVon(R.server).liste(await oben()); await verzeichnisHolen(da); await pflege(da).catch(() => {}); return eintraege(); }),
     /** Das offene Buch auf den Server legen. Es bekommt seine Marke sofort; wird gleich danach ein anderes geöffnet, geht jenes nicht mit. */
@@ -199,7 +201,7 @@ export function regal(app) {
       wegNehmen(l.heft, ids, l.geraet, Date.now()); l.weg = l.weg.filter((x) => !ids.includes(x)); l.hier = l.hier.filter((x) => !ids.includes(x)); await festhalten(id, l); return runde(id, true); }),
     /** Ein Buch vom Server nehmen: für alle, die Bücher auf den Geräten bleiben. 30 Tage lang lässt es sich zurücklegen. */
     vomServer: (id) => allein(async () => { muss(); await verzeichnis(() => wegNehmen(R.heft, [`b:${id}`], R.geraet, Date.now())); await loesen(id); }),
-    weggenommen: () => (R ? Object.entries(R.heft).filter(([x, d]) => x.startsWith('b:') && !lebt(d) && !d._k && d._weg[1] > Date.now() - 30 * TAG && wert(d, 'n')).map(([x, d]) => ({ id: x.slice(2), name: String(wert(d, 'n')), zeit: d._weg[1] })) : []),
+    weggenommen: () => (R ? Object.entries(R.heft).filter(([x, d]) => x.startsWith('b:') && !lebt(d) && !d._k && meins(d) && d._weg[1] > Date.now() - 30 * TAG && wert(d, 'n')).map(([x, d]) => ({ id: x.slice(2), name: String(wert(d, 'n')), zeit: d._weg[1] })) : []),
     zuruecklegen: (id) => allein(async () => { muss(); await verzeichnis(() => { const d = R.heft[`b:${id}`]; if (d && !lebt(d) && wert(d, 'n')) merken(R.heft, { [`b:${id}`]: { ...offenAus(d), z: Date.now() } }, R.geraet, () => Date.now()); }); }),
     /** Nur hier abmelden, oder (wer es angelegt hat) für alle beenden. Die Bücher in der Bibliothek bleiben. */
     beenden: (alle) => allein(async () => { muss(); if (alle) { if (!R.besitz) nein('besitz'); await netzVon(R.server).beenden(await oben(), R.besitz); } for (const id of Object.keys(links)) await app.lager.weg(LINK(id)); await app.lager.weg(REGAL); await app.lager.weg(LISTE); R = null; links = {}; buende = {}; }),

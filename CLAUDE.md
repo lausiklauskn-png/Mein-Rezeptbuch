@@ -2951,10 +2951,11 @@ Klaus: *„feste Rezepte, die in der Bibliothek sind … über das Plus … aus 
 - **Bedienung:** Bibliothek › „Vom Server“ oder ＋ › „Vom Server holen“ (`neu/regal.mjs`). Eine gemeinsame Bibliothek anlegen braucht einmal eine Einladung der Datei-Post; Freunde kommen über einen Link (`#buecher=…`, der Schlüssel steht hinter
   dem `#` und erreicht keinen Server). Hinaus geht nur auf „Aktualisieren“ (oben oder im Fenster des Buchs), beim Öffnen kommt nur Neues herein. Das Zeichen am Buch leuchtet, wenn dort Neues liegt.
 - **Kern `kern/abgleich/regal.mjs`:** EIN Fach je Kreis (`bleibt`), jedes Buch darin mit eigenem Schlüssel. Etwas anderes als der Abgleich eigener Geräte (`abgleich.mjs`), beide vertragen sich am selben Buch.
+- **Eine Bibliothek für beide Koch-Apps:** derselbe Link gilt im Rezeptbuch und im Mixarium. Der Kreis hat darum ein festes Kennwort (`KREIS`, nie ändern, unabhängig von `formatSetzen`); jedes Buch trägt im Verzeichnis die App (`f`, `app.sorte`, leer = Rezeptbuch), jede App sieht und nimmt nur ihre.
 - **⛔ Regeln** (stehen auch im Kopf der Datei): die Marke steht IM Buch (`zustand.regal`), nie am Namen · erst das Fremde ins Heft, dann das Hiesige vergleichen · was fehlt oder leer ist, löscht für andere nie etwas · nie nach
   Uhrzeiten entscheiden, was alt ist · nach jedem Warten prüfen, ob noch dasselbe Buch offen ist. **Wer den ganzen Stand austauscht, setzt `Z.regal.s = ''`** (Ersetzen, „Rückgängig“); eine Abschrift verliert die Marke.
 - Umbenannt oder abgeschrieben ist es ein eigenes Buch. Persönlich bleiben Sterne, Kosten, Wochenplan, Notizbuch und die Reihenfolge der Ordner und Kategorien.
-- Unabhängig geprüft 29.12.2026: zwölf Funde, alle als Probe. `test/kern-regal.test.js` 31, `tests/smoke_neu_regal.mjs` 20, `tests/gegenprobe_regal.mjs` 14.
+- Unabhängig geprüft 29.12.2026: zwölf Funde, alle als Probe. `test/kern-regal.test.js` 32, `tests/smoke_neu_regal.mjs` 20, `tests/gegenprobe_regal.mjs` 14.
 - ⚠ **Grenzen:** nicht am Gerät und nicht über den echten Server gemessen · ändern zwei zugleich das Bild desselben Rezepts, gilt das spätere · einen Freund ausschließen geht nur mit einer neuen Bibliothek (der Link lässt sich nicht einzeln
   entziehen) · wird der Zugang dessen entzogen, der die Bibliothek angelegt hat, verschwindet sie vom Server.
 - **Datenschutz:** eigener Abschnitt 3b in `impressum.html` (acht Sprachen), von Klaus freigegeben 29.12.2026. Fristen darin nie ändern, ohne den Text zu ändern.

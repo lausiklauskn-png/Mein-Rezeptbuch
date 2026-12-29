@@ -1622,6 +1622,7 @@ export default {
   "Bitte zuerst ein Buch der Bibliothek öffnen.": "Primero abre un libro de la biblioteca.",
   "Ein Teil des Buchs ließ sich nicht lesen. Es wurde nichts geändert.": "No se pudo leer una parte del libro. No se ha cambiado nada.",
   "Bücher auf dem Server": "Libros en el servidor",
+  "Derselbe Link öffnet sie auch in Mein Mixarium.": "El mismo enlace también la abre en Mein Mixarium.",
   "Eine gemeinsame Bibliothek für dich und deine Freunde. Die Bücher liegen verschlüsselt auf dem Server, lesen können sie nur alle mit dem Link. Neues geht erst mit „Aktualisieren“ hinaus. Sterne, Kosten, Wochenplan und Notizbuch bleiben bei dir.": "Una biblioteca compartida para ti y tus amigos. Los libros se guardan cifrados en el servidor y solo puede leerlos quien tenga el enlace. Las novedades solo salen al tocar «Actualizar». Las estrellas, los costes, el plan semanal y el cuaderno se quedan contigo.",
   "Ich habe einen Link bekommen": "He recibido un enlace",
   "zu einer gemeinsamen Bibliothek": "a una biblioteca compartida",

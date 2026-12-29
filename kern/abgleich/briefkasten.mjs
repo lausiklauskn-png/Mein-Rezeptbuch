@@ -23,20 +23,20 @@ export class AbgleichFehler extends Error { constructor(art, mehr = '') { super(
 const nein = (art) => { throw new AbgleichFehler(art); };
 
 // ---------- Schlüssel ----------
-const hkdf = async (geheim, wozu, bytes = 32) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(FORMAT), info: enc.encode(wozu) }, await crypto.subtle.importKey('raw', geheim, 'HKDF', false, ['deriveBits']), bytes * 8));
-/** Alles, was aus dem langen Schlüssel folgt: Name des Fachs, Ausweis für den Server, Schlüssel für Inhalt und Namen. */
-export async function bund(geheim) {
-  return { fach: hex(await hkdf(geheim, 'fach', 16)), token: hex(await hkdf(geheim, 'token')), inhalt: await crypto.subtle.importKey('raw', await hkdf(geheim, 'inhalt'), 'AES-GCM', false, ['encrypt', 'decrypt']), namen: await crypto.subtle.importKey('raw', await hkdf(geheim, 'namen'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']) };
+const hkdf = async (geheim, wozu, bytes = 32, format = FORMAT) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(format), info: enc.encode(wozu) }, await crypto.subtle.importKey('raw', geheim, 'HKDF', false, ['deriveBits']), bytes * 8));
+/** Alles, was aus dem langen Schlüssel folgt: Name des Fachs, Ausweis für den Server, Schlüssel für Inhalt und Namen. `format`: das Kennwort (Vorgabe: das der App; gemeinsame Bücher haben ein festes, regal.mjs). */
+export async function bund(geheim, format = FORMAT) {
+  const hk = (wozu, bytes) => hkdf(geheim, wozu, bytes, format); return { format, fach: hex(await hk('fach', 16)), token: hex(await hk('token')), inhalt: await crypto.subtle.importKey('raw', await hk('inhalt'), 'AES-GCM', false, ['encrypt', 'decrypt']), namen: await crypto.subtle.importKey('raw', await hk('namen'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']) };
 }
 /** Ein Bereich in einem fremden Fach mit eigenem Schlüssel (ein Buch im gemeinsamen Regal): gleiches Fach, gleicher Ausweis, aber eigene Namen und eigener Inhalt. */
-export async function unterBund(geheim, wozu) { const oben = await bund(geheim), b = await bund(await hkdf(geheim, wozu)); return { ...b, fach: oben.fach, token: oben.token }; }
+export async function unterBund(geheim, wozu, format = FORMAT) { const oben = await bund(geheim, format), b = await bund(await hkdf(geheim, wozu, 32, format), format); return { ...b, fach: oben.fach, token: oben.token }; }
 /** Auf dem Gerät liegt der lange Schlüssel hinter einem zweiten, den der Browser nie herausgibt. */
 export async function einschliessen(geheim) { const riegel = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']), iv = zufall(12); return { riegel, schluessel: { iv, ct: await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, riegel, geheim) } }; }
 export const aufschliessen = async (a) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.schluessel.iv }, a.riegel, a.schluessel.ct));
 export const teilName = async (b, teil) => hex(await crypto.subtle.sign('HMAC', b.namen, enc.encode(teil))).slice(0, 32);
 const strom = async (b, s) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
-async function zu(b, name, roh) { const iv = zufall(12), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(`${FORMAT}|${b.fach}|${name}`) }, b.inhalt, roh), aus = new Uint8Array(12 + ct.byteLength); aus.set(iv); aus.set(new Uint8Array(ct), 12); return aus; }
-const auf = async (b, name, roh) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: roh.slice(0, 12), additionalData: enc.encode(`${FORMAT}|${b.fach}|${name}`) }, b.inhalt, roh.slice(12)));
+async function zu(b, name, roh) { const iv = zufall(12), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(`${b.format || FORMAT}|${b.fach}|${name}`) }, b.inhalt, roh), aus = new Uint8Array(12 + ct.byteLength); aus.set(iv); aus.set(new Uint8Array(ct), 12); return aus; }
+const auf = async (b, name, roh) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: roh.slice(0, 12), additionalData: enc.encode(`${b.format || FORMAT}|${b.fach}|${name}`) }, b.inhalt, roh.slice(12)));
 export const verpacken = async (b, name, text) => zu(b, name, await strom(enc.encode(text), new CompressionStream('gzip')));
 export const auspacken = async (b, name, roh) => dec.decode(await strom(await auf(b, name, roh), new DecompressionStream('gzip')));
 /** Ein Bild (data:-Adresse) reist als Bytes, nicht als Text: ein Drittel kleiner. */

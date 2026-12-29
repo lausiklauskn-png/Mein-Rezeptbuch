@@ -1619,6 +1619,7 @@ export default {
   "Bitte zuerst ein Buch der Bibliothek öffnen.": "Сначала откройте книгу из библиотеки.",
   "Ein Teil des Buchs ließ sich nicht lesen. Es wurde nichts geändert.": "Часть книги не удалось прочитать. Ничего не изменено.",
   "Bücher auf dem Server": "Книги на сервере",
+  "Derselbe Link öffnet sie auch in Mein Mixarium.": "Та же ссылка открывает её и в Mein Mixarium.",
   "Eine gemeinsame Bibliothek für dich und deine Freunde. Die Bücher liegen verschlüsselt auf dem Server, lesen können sie nur alle mit dem Link. Neues geht erst mit „Aktualisieren“ hinaus. Sterne, Kosten, Wochenplan und Notizbuch bleiben bei dir.": "Общая библиотека для вас и ваших друзей. Книги лежат на сервере зашифрованными, читать их могут только те, у кого есть ссылка. Новое отправляется только по кнопке «Обновить». Звёзды, расходы, план на неделю и записная книжка остаются у вас.",
   "Ich habe einen Link bekommen": "Мне прислали ссылку",
   "zu einer gemeinsamen Bibliothek": "на общую библиотеку",

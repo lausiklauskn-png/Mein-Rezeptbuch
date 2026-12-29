@@ -4,10 +4,10 @@
  "dateien": {
   "kern/README.md": "89a11f9fb028e18cdf730f46b9689b1d979bdf54c3b95eb62ddd1dad0acf39c9",
   "kern/abgleich/abgleich.mjs": "aaccc85a9cbab136ad3972f6978d2d59ebd500894990e7337890e4d75143e346",
-  "kern/abgleich/briefkasten.mjs": "5d1f17d16fd59056534d1199fbb1026a5c86bd60e0cfb8420e2e3d50552df8e5",
+  "kern/abgleich/briefkasten.mjs": "79a32d04297296d8529ac69c2638e438e47118c566503fbc03cc3c51910e501a",
   "kern/abgleich/gleich.mjs": "bf36747a041172c6fee7b8277df2272e057c311522a2aa37d9cd9a643f7872cd",
   "kern/abgleich/kueche.mjs": "8f679b73490f861e2dba5979cc72cbc42f7a4c95cd29131dee0df9cd50195cf1",
-  "kern/abgleich/regal.mjs": "f5a1f3837cf12a3553a34b0597412ac2611bc8f7732554c22864af41cd4f98e2",
+  "kern/abgleich/regal.mjs": "43d13cf7d18be000046d28aa1b446efb9d093c9a925f11aced39e833e9aa6270",
   "kern/ausgabe/ausgabe.mjs": "56d01a3a8b5855af233956c5ecf83d66df138ddc0896cede65a74192fd626ecf",
   "kern/ausgabe/buch.mjs": "716a0fe84ceef5e3f9984d2e42af427d61fc5110ee9f45130d1a504055f23f6b",
   "kern/ausgabe/druck.mjs": "4c232a57479ef5abed26530493253dccf91c0b10db1eeccd8d8a054799516061",

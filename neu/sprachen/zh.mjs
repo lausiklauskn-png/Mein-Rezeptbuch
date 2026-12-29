@@ -1619,6 +1619,7 @@ export default {
   "Bitte zuerst ein Buch der Bibliothek öffnen.": "请先打开书库中的一本书。",
   "Ein Teil des Buchs ließ sich nicht lesen. Es wurde nichts geändert.": "书中有一部分无法读取。没有做任何更改。",
   "Bücher auf dem Server": "服务器上的书",
+  "Derselbe Link öffnet sie auch in Mein Mixarium.": "同一个链接在 Mein Mixarium 中也能打开它。",
   "Eine gemeinsame Bibliothek für dich und deine Freunde. Die Bücher liegen verschlüsselt auf dem Server, lesen können sie nur alle mit dem Link. Neues geht erst mit „Aktualisieren“ hinaus. Sterne, Kosten, Wochenplan und Notizbuch bleiben bei dir.": "供您和朋友使用的共享书库。书在服务器上加密保存，只有持有链接的人能阅读。新内容只有点“更新”才会发出。星标、费用、周计划和笔记本只留在您这里。",
   "Ich habe einen Link bekommen": "我收到了链接",
   "zu einer gemeinsamen Bibliothek": "加入共享书库",
