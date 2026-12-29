@@ -2955,7 +2955,7 @@ Klaus: *„feste Rezepte, die in der Bibliothek sind … über das Plus … aus 
 - **⛔ Regeln** (stehen auch im Kopf der Datei): die Marke steht IM Buch (`zustand.regal`), nie am Namen · erst das Fremde ins Heft, dann das Hiesige vergleichen · was fehlt oder leer ist, löscht für andere nie etwas · nie nach
   Uhrzeiten entscheiden, was alt ist · nach jedem Warten prüfen, ob noch dasselbe Buch offen ist. **Wer den ganzen Stand austauscht, setzt `Z.regal.s = ''`** (Ersetzen, „Rückgängig“); eine Abschrift verliert die Marke.
 - Umbenannt oder abgeschrieben ist es ein eigenes Buch. Persönlich bleiben Sterne, Kosten, Wochenplan, Notizbuch und die Reihenfolge der Ordner und Kategorien.
-- Unabhängig geprüft 29.12.2026: zwölf Funde, alle als Probe. `test/kern-regal.test.js` 32, `tests/smoke_neu_regal.mjs` 20, `tests/gegenprobe_regal.mjs` 14.
+- Unabhängig geprüft 29.12.2026: zwölf Funde, alle als Probe. `test/kern-regal.test.js` 32, `tests/smoke_neu_regal.mjs` 22 (0.47.1: ein Tipp auf „Aktualisieren“ gleich nach dem Öffnen geht nicht verloren), `tests/gegenprobe_regal.mjs` 14.
 - ⚠ **Grenzen:** nicht am Gerät und nicht über den echten Server gemessen · ändern zwei zugleich das Bild desselben Rezepts, gilt das spätere · einen Freund ausschließen geht nur mit einer neuen Bibliothek (der Link lässt sich nicht einzeln
   entziehen) · wird der Zugang dessen entzogen, der die Bibliothek angelegt hat, verschwindet sie vom Server.
 - **Datenschutz:** eigener Abschnitt 3b in `impressum.html` (acht Sprachen), von Klaus freigegeben 29.12.2026. Fristen darin nie ändern, ohne den Text zu ändern.
