@@ -1538,7 +1538,7 @@ export default {
   "Dieses Buch abgleichen": "Sincronizza questo libro",
   "Portemonnaie auf diesem Handy": "Portafoglio su questo telefono",
   "Private Akte: hakt ab, was auf dem Bon steht": "Private Akte: spunta ciò che c’è sullo scontrino",
-  "Jetzt im Portemonnaie auf „Ja“ tippen": "Ora tocca «Ja» nel portafoglio",
+  "An das Portemonnaie übergeben": "Passato al portafoglio",
   "Dieses Buch wurde ersetzt. Soll es so auf allen Geräten gelten?": "Questo libro è stato sostituito. Deve essere così su tutti i dispositivi?",
   "Einen Moment …": "Un momento …",
   "Einkaufsliste und Rezepte": "Lista della spesa e ricette",

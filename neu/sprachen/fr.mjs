@@ -1538,7 +1538,7 @@ export default {
   "Dieses Buch abgleichen": "Synchroniser ce livre",
   "Portemonnaie auf diesem Handy": "Porte-monnaie sur ce téléphone",
   "Private Akte: hakt ab, was auf dem Bon steht": "Private Akte : coche ce qui figure sur le ticket",
-  "Jetzt im Portemonnaie auf „Ja“ tippen": "Touche maintenant « Ja » dans le porte-monnaie",
+  "An das Portemonnaie übergeben": "Transmis au porte-monnaie",
   "Dieses Buch wurde ersetzt. Soll es so auf allen Geräten gelten?": "Ce livre a été remplacé. Doit-il être ainsi sur tous les appareils ?",
   "Einen Moment …": "Un instant …",
   "Einkaufsliste und Rezepte": "Liste de courses et recettes",

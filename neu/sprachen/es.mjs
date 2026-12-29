@@ -1538,7 +1538,7 @@ export default {
   "Dieses Buch abgleichen": "Sincronizar este libro",
   "Portemonnaie auf diesem Handy": "Monedero en este móvil",
   "Private Akte: hakt ab, was auf dem Bon steht": "Private Akte: marca lo que aparece en el tique",
-  "Jetzt im Portemonnaie auf „Ja“ tippen": "Ahora toca «Ja» en el monedero",
+  "An das Portemonnaie übergeben": "Entregado al monedero",
   "Dieses Buch wurde ersetzt. Soll es so auf allen Geräten gelten?": "Este libro se ha sustituido. ¿Debe quedar así en todos los dispositivos?",
   "Einen Moment …": "Un momento …",
   "Einkaufsliste und Rezepte": "Lista de la compra y recetas",

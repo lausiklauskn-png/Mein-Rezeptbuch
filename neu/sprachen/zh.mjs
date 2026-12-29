@@ -1535,7 +1535,7 @@ export default {
   "Dieses Buch abgleichen": "同步这本书",
   "Portemonnaie auf diesem Handy": "这部手机上的钱包",
   "Private Akte: hakt ab, was auf dem Bon steht": "Private Akte：勾掉小票上已买的东西",
-  "Jetzt im Portemonnaie auf „Ja“ tippen": "现在在钱包中点“Ja”",
+  "An das Portemonnaie übergeben": "已交给钱包",
   "Dieses Buch wurde ersetzt. Soll es so auf allen Geräten gelten?": "这本书已被替换。要在所有设备上都这样吗？",
   "Einen Moment …": "请稍候 …",
   "Einkaufsliste und Rezepte": "购物清单和食谱",

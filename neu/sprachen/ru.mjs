@@ -1535,7 +1535,7 @@ export default {
   "Dieses Buch abgleichen": "Синхронизировать эту книгу",
   "Portemonnaie auf diesem Handy": "Кошелёк на этом телефоне",
   "Private Akte: hakt ab, was auf dem Bon steht": "Private Akte: отмечает то, что есть в чеке",
-  "Jetzt im Portemonnaie auf „Ja“ tippen": "Теперь нажми «Ja» в кошельке",
+  "An das Portemonnaie übergeben": "Передано в кошелёк",
   "Dieses Buch wurde ersetzt. Soll es so auf allen Geräten gelten?": "Эту книгу заменили. Сделать так на всех устройствах?",
   "Einen Moment …": "Минуту …",
   "Einkaufsliste und Rezepte": "Список покупок и рецепты",

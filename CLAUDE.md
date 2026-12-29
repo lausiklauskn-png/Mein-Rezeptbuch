@@ -2945,6 +2945,16 @@ kommt, wird rot markiert“* · *„per Sprache … Füge 10 Eier hinzu … eine
 - ⚠ **Benannte Grenzen:** am Gerät und über den echten Server nicht gemessen · Kreativbuch und Food-Zine-Bilder, die Reihenfolge der Rezepte und Einstellungen gehen nicht mit · dasselbe Rezept mit zwei verschiedenen
   Kennungen steht danach doppelt da („Doppelte“ findet es) · Rezepte mit einer anderen Person teilen ist bei Klaus offen und nicht gebaut.
 
+## 👛 Einkaufsliste ohne Ziffern ans Portemonnaie auf demselben Handy (Klaus 29.12.2026, PWA 0.48.0, Kern 0.60.0, Zweig `claude/portemonnaie-direkt`)
+
+Klaus: *„Es geht Peer-to-Peer, da so und so alles auf dem Handy ist“* · *„Mach mit dem Verbinden ohne Ziffern weiter“*. Gebaut von HS-GELD.
+- **Bedienung:** Einstellungen › Sichern › „Mit anderen Geräten abgleichen“ › „Portemonnaie auf diesem Handy“, in der Privaten Akte ein „Ja“. Den Knopf gibt es nur in der Android-App und nur, wenn die Private Akte (ab 0.9.78) da ist. Rechner und
+  Tablet verbinden sich weiter mit vier Ziffern. Abgeglichen wird danach wie immer über den Server.
+- **Kern:** `uebergeben()` gibt nur den Schlüssel der Liste heraus, `uebernehmen()` ist das Gegenstück (dieselbe Liste noch einmal ändert nichts). **⛔ Der Schlüssel der Rezepte geht diesen Weg nie.**
+- **Android:** `paket/android/PortemonnaiePlugin.java.vorlage`. **⛔ Hinaus nur an die benannte Stelle der Privaten Akte, Paketname UND Signatur unmittelbar vorher geprüft;** kein Protokoll, keine Datei, der Schlüssel bleibt nicht im abgelegten
+  Aufruf. Bekommt die Private Akte je eine neue Signatur, `ZEUGNIS` hier ändern, umgekehrt `ZEUGNIS` in deren `ListeAnnehmen.java`.
+- Proben: `test/kern-abgleich.test.js` 51, `test/paket-android-portemonnaie.test.js`, `tests/smoke_neu_abgleich.mjs` Teil F. ⚠ Beide Apps zusammen auf einem echten Handy sind ungeprüft.
+
 ## 👥 Gemeinsame Bücher auf dem Server (Klaus 29.12.2026, PWA 0.47.0, Kern 0.59.0, Zweig `claude/gemeinsame-buecher`)
 
 Klaus: *„feste Rezepte, die in der Bibliothek sind … über das Plus … aus sonst woher holen, von meinem Rechner oder vom Server … ein geteilter, jeder hat Zugang“*. Gebaut von HS-NEU.

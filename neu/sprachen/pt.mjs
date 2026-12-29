@@ -1535,7 +1535,7 @@ export default {
   "Dieses Buch abgleichen": "Sincronizar este livro",
   "Portemonnaie auf diesem Handy": "Carteira neste telemóvel",
   "Private Akte: hakt ab, was auf dem Bon steht": "Private Akte: assinala o que está no talão",
-  "Jetzt im Portemonnaie auf „Ja“ tippen": "Agora toca em «Ja» na carteira",
+  "An das Portemonnaie übergeben": "Entregue à carteira",
   "Dieses Buch wurde ersetzt. Soll es so auf allen Geräten gelten?": "Este livro foi substituído. Deve ficar assim em todos os dispositivos?",
   "Einen Moment …": "Um momento …",
   "Einkaufsliste und Rezepte": "Lista de compras e receitas",
