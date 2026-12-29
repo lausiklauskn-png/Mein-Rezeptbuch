@@ -9,7 +9,7 @@ import { fuelle } from '../kern/oberflaeche/sprache.mjs';
 /** app: wie bei neu/abgleich.mjs, dazu bib { neuesBuch(name) → Name des leeren, geöffneten Buchs oder null }, ergaenze() */
 export function regalUi(app) {
   const { L, esc, ic, frag, A, fenster, fensterZu, melde } = app, E = () => app.E(), buch = () => E().buch?.name || '';
-  let imFenster = false, laeuft = false;
+  let imFenster = false, laeuft = null;
   const x = regal({ lager: app.lager(), zustand: app.Z, buchName: buch, sperre: 'rezeptbuch', server: globalThis.__abgleichServer, privat: { felder: ['rating', 'kosten'] },
     adresse: 'https://lausiklauskn-png.github.io/Mein-Rezeptbuch/', setze: (z) => app.setzeZ(z), schreibe: (dazu) => app.lager().schreibeMit({ fassung: 1, zustand: app.Z(), einstellungen: E(), siegel: app.siegel }, dazu),
     kopieName: (n, von) => `${n} (${von || L('andere Fassung', 'other version')})` });
@@ -51,13 +51,14 @@ export function regalUi(app) {
   }
   /** `hinaus`: auch Eigenes hinausschicken. `leise`: nur sagen, wenn etwas kam. true = das offene Buch liegt auf dem Server. */
   async function aktualisieren(hinaus, leise) {
-    if (laeuft) return true; await x.laden(); if (!x.an()) return false; laeuft = true;
-    try {
+    while (laeuft) { if (!hinaus) return true; await laeuft; }   /* wer tippt, während beim Öffnen noch nachgesehen wird, kommt danach dran */
+    let fertig; laeuft = new Promise((r) => { fertig = r; });
+    try { await x.laden(); if (!x.an()) return false;
       const r = await x.aktualisieren(hinaus); app.navNeu(); if (!r) return false; if (r.gewechselt) return true;
       if (r.neu.length || r.anders.length || r.weg.length || r.kopien.length) app.neuZeichnen();
       if (r.entfernt) { melde(fuelle(L('„{0}“ wurde vom Server genommen. Es bleibt hier als dein eigenes Buch.', '“{0}” was taken off the server. It stays here as your own book.'), r.name)); return true; }
       const t = bericht(r); if (t) melde(`${r.name}: ${t}`); else if (!leise) melde(r.hinaus ? fuelle(L('„{0}“ ist jetzt für alle aktuell', '“{0}” is now up to date for everyone'), r.name) : fuelle(L('„{0}“ ist aktuell', '“{0}” is up to date'), r.name)); return true;
-    } catch (f) { if (!leise || f?.art === 'beendet') melde(satz(f)); return true; } finally { laeuft = false; }
+    } catch (f) { if (!leise || f?.art === 'beendet') melde(satz(f)); return true; } finally { laeuft = null; fertig(); }
   }
   /** Knöpfe für das Fenster des offenen Buchs. */
   function buchKnoepfe(name) { return !x.an() ? '' : x.verbunden(name) ? `<button class="knopf akz" data-a="rg-aktualisieren">${ic('abgleich')}${L('Aktualisieren', 'Refresh')}</button><button class="knopf" data-a="rg-weggenommen">${L('Hier weggenommen', 'Removed here')}</button>` : `<button class="knopf" data-a="rg-hinauf">${ic('plus')}${L('Auf den Server legen', 'Put on the server')}</button>`; }
