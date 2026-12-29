@@ -136,6 +136,7 @@ export const handbuch = (L) => ({
       p(L('„＋ Neues Buch“ → aus den jetzigen Rezepten oder leer', '“＋ New book” → from the current recipes or empty'), 'bib-neu'),
       p(L('Buch ziehen → Reihenfolge ändern', 'Drag a book → change the order')),
       p(L('Sicherung einlesen → „In die Bibliothek übernehmen“ legt ein eigenes Buch an', 'Read a backup → “Add to the library” creates its own book'), 'ein-bib'),
+      p(L('„Vom Server“ → gemeinsame Bücher mit Freunden holen, ergänzen, „Aktualisieren“', '“From the server” → get shared books with friends, add to them, “Refresh”'), 'rg-auf'),
       p(L('Jede Änderung → in die Datei des Buchs; je Buch bleiben 5 Sicherheitskopien', 'Every change → into the book’s file; 5 safety copies stay per book')),
     ]],
     ['tresor', L('Sichern und Teilen', 'Backup and sharing'), [

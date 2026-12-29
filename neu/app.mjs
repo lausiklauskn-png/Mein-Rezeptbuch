@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.46.0';
+const FASSUNG = '0.47.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -100,6 +100,11 @@ function verwaisteWeg() { const da = new Set(Z.rezepte.map((r) => r.uid)), vor =
 const listeMit = () => (E.abgleich ? listeLoesen(Z.einkauf, Z.rezepte) : null);
 const ABG = { ui: null, laedt: null, siegel: {} };
 const abgUi = () => (ABG.laedt ||= import('./abgleich.mjs').then((m) => { ABG.ui = m.abgleichUi({ L, esc, ic, frag, A, s, FASSUNG, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, zeichne, geh, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, rezept, ekZeilen, ekPosten, diktatLaeuft, geb, kopf: () => { kopfZeichnen(); leisteZeichnen(); }, normal: normalisiere }); return ABG.ui; }).catch((f) => { ABG.laedt = null; throw f; }));
+/* Gemeinsame Bücher auf dem Server (Klaus 29.12.2026): Fenster in neu/regal.mjs, Ablauf in kern/abgleich/regal.mjs. Lädt erst, wenn es jemand öffnet oder schon welche hat (E.regal). */
+const RG = { ui: null, laedt: null, zuletzt: 0 };
+const rgUi = () => (RG.laedt ||= import('./regal.mjs').then(async (m) => { RG.ui = m.regalUi({ L, esc, ic, frag, A, Z: () => Z, setzeZ: (z) => { Z = z; RG.zuletzt = Date.now(); ABG.ui?.geaendert(); bibPlanen(); }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, neuZeichnen: rgZeichnen, teilText: async (t) => { const r = await textTeilenGeben(t, L('Gemeinsame Rezepte', 'Shared recipes')); return !!r; }, bib: { bereit: () => bibUi().then(() => toKlar()), neuesBuch: (n) => bibUi().then((u) => u.leeresBuch(n)), da: (n) => BIB.ui?.da(n) !== false } }); await RG.ui.laden(); await bibUi().catch(() => {}); return RG.ui; }).catch((f) => { RG.laedt = null; throw f; }));
+/** Nach Neuem vom Server neu zeichnen, ohne jemandem das Formular unter den Fingern wegzunehmen: gezeichnet wird sonst beim Speichern oder Abbrechen. */
+function rgZeichnen() { if (['form', 'kochen'].includes(s.ansicht) || document.querySelector('#main .abschnitt') || diktatLaeuft()) { kopfZeichnen(); return; } if (s.ansicht === 'rezept' && !rezept(s.uid)) geh('start', { uid: null }, true); else zeichne(); }
 /* ---------- Speichern ---------- */
 let schreibUhr = null;
 function sichern(ohneBuch) { ABG.ui?.geaendert(); if (E.buch && ohneBuch !== true) bibPlanen(); /* Bibliothek: das offene Buch wird gebündelt in seine Datei geschrieben */ if (Z.rezepte.some((r) => r && 'zine' in r)) ZI.nachziehen(); /* alte Food-Zine-Seiten am Rezept (bis 0.15, auch aus einer Sicherung) → Sammlung */ clearTimeout(schreibUhr); schreibUhr = setTimeout(() => lager.schreibe({ fassung: 1, zustand: Z, einstellungen: E, siegel: ABG.siegel }).catch(() => melde(L('Speichern ist fehlgeschlagen. Bitte eine Sicherung als Datei anlegen.', 'Saving failed. Please make a backup file.'))), 150); }
@@ -148,7 +153,7 @@ const BIB = { ui: null, laedt: null, uhr: 0 };
 function bibUi() {
   return (BIB.laedt ||= tresorOrdnerBereit().then(() => import('./bibliothek.mjs')).then((m) => {
     BIB.ui = m.bibliothek({ L, esc, ic, s, mik, E: () => E, t: () => TO.t, m: () => TO.m, tresor: tresorOrdnerBereit, bereit: toBereit, stand: () => TO.stand, klar: toKlar, waehlen: toWaehlen, satz: toSatz,
-      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, vorWechsel: () => ABG.ui?.vorWechsel(), umbenannt: (alt, neu) => ABG.ui?.umbenannt(alt, neu), eigenesBuch: () => { if (ABG.siegel.buch !== undefined) { ABG.siegel.buch = ''; ABG.ui?.geoeffnet(); } }, text: () => JSON.stringify(schreibe(Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
+      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, regal: () => RG.ui, ohneMarke: () => { delete Z.regal; }, vorWechsel: () => ABG.ui?.vorWechsel(), umbenannt: (alt, neu) => ABG.ui?.umbenannt(alt, neu), eigenesBuch: () => { delete Z.regal; if (ABG.siegel.buch !== undefined) { ABG.siegel.buch = ''; ABG.ui?.geoeffnet(); } }, text: (eigen) => JSON.stringify(schreibe(eigen ? { ...Z, regal: null } : Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
       lies, ersetzeBuch, dazu: (e) => einfuegen(e), tresorAuto, anzahl: () => Z.rezepte.filter(istInhalt).length });
     Object.assign(A, BIB.ui.A); return BIB.ui;
   }));
@@ -188,6 +193,7 @@ function druckNavi(ort) {
 function ersetzeBuch(eingang) {
   const liste = listeMit(); if (ABG.siegel.buch !== undefined) ABG.siegel.buch = '';   /* Abgleich: ein anderes Buch ist keine Löschung, und die gemeinsame Einkaufsliste gehört zu keinem Buch */
   Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null; if (liste) Z.einkauf = listeBinden(liste, Z.rezepte);
+  if (eingang.regal) Z.regal = eingang.regal; else delete Z.regal;   /* gemeinsames Buch auf dem Server: die Marke steht im Buch */
   ergaenze(); ABG.ui?.geoeffnet(); s.frage = ''; s.kat = 'alle'; sichern(true); geh('start', { uid: null }, true);
 }
 const monatText = (d) => { const x = new Date(String(d) + 'T12:00:00'); return Number.isNaN(+x) ? String(d) : x.toLocaleDateString(geb(), { month: 'long', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };   /* „vorher 2,60 € (März)“ wie in Klaus’ Beispiel; ein anderes Jahr steht dabei */
@@ -211,8 +217,8 @@ let toastUhr = null;
 function melde(text, knopf, tun) {
   const t = $('toast'); t.innerHTML = `<span>${esc(text)}</span>` + (knopf ? `<button data-a="toast-tun">${esc(knopf)}</button>` : '');   /* der Text kürzt sich mit „…“, der Knopf bleibt immer ganz im Bild */
   t.title = text;
-  const zurueck = tun && E.abgleich && knopf === L('Rückgängig', 'Undo') ? Date.now() : null;   /* Abgleich: „Rückgängig“ setzt einen alten Stand zurück. Was inzwischen von einem anderen Gerät kam, muss darin wieder stehen, sonst gälte es als hier gelöscht. */
-  toastTun = zurueck == null ? tun || null : () => { const r = tun(), nach = () => { if (ABG.ui?.nachtragen(zurueck)) { sichern(); zeichne(true); } }; if (r?.then) r.then(nach, nach); else nach(); return r; }; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
+  const zurueck = tun && (E.abgleich || E.regal) && knopf === L('Rückgängig', 'Undo') ? Date.now() : null;   /* Abgleich: „Rückgängig“ setzt einen alten Stand zurück. Was inzwischen von einem anderen Gerät kam, muss darin wieder stehen, sonst gälte es als hier gelöscht. */
+  toastTun = zurueck == null ? tun || null : () => { const r = tun(), nach = () => { if (Z.regal && RG.zuletzt >= zurueck - 5000) { Z.regal = { ...Z.regal, s: '' }; sichern(); }   /* inzwischen kam etwas vom gemeinsamen Buch: der alte Stand kennt es nicht, es gilt nicht als weggenommen */ if (ABG.ui?.nachtragen(zurueck)) { sichern(); zeichne(true); } }; if (r?.then) r.then(nach, nach); else nach(); return r; }; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
 }
 let toastTun = null;
 
@@ -1846,7 +1852,7 @@ function dateiFrageAlt(eingang, herkunft = '') {
 async function ersetze(eingang, text) {
   await tresorAuto(); const vorher = Z, h = hinweise(eingang), siegel = ABG.siegel.buch, liste = listeMit(); if (siegel !== undefined) ABG.siegel.buch = 'ersetzt';   /* Abgleich: erst fragen, bevor das andere Gerät es übernimmt */
   Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null;   // alter Wochenplan ohne Plan: ergaenze baut ihn aus dem Menü
-  if (liste) Z.einkauf = listeBinden(liste, Z.rezepte);
+  if (liste) Z.einkauf = listeBinden(liste, Z.rezepte); if (Z.regal) Z.regal = { ...Z.regal, s: '' };   /* gemeinsames Buch: was die Datei nicht hat, gilt nicht als weggenommen */
   ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(); geh('start', { uid: null }, true);
   melde(fuelle(text, Z.rezepte.filter(istInhalt).length) + (h.ohneKategorie ? ' · ' + fuelle(L('{0} ohne Kategorie', '{0} without category'), h.ohneKategorie) : ''), L('Rückgängig', 'Undo'), () => { Z = vorher; if (siegel !== undefined && ABG.siegel.buch === 'ersetzt') ABG.siegel.buch = siegel; sichern(); geh('start', { uid: null }, true); });
 }
@@ -2183,6 +2189,8 @@ const A = {
   'update-laden': () => UPD.laden(),
   aktualisieren: async () => {
     ABG.ui?.nebenbei();   /* Klaus 29.12.2026: „oben drücke ich auf Aktualisieren“ holt auch, was andere Geräte geändert haben */
+    /* Gemeinsames Buch offen: Eigenes geht hinaus, Neues kommt herein; was es war, steht kurz da, bevor eine neue Fassung der App geholt wird */
+    if (E.regal) { const geteilt = await rgUi().then((u) => u.aktualisieren(true)).catch(() => false); if (geteilt && (UPD.da() || imPaket())) return; if (geteilt) await new Promise((r) => setTimeout(r, 2600)); }
     /* In der APK und unter Windows gibt es keinen Service Worker: eine neue Fassung ist eine neue App-Datei (Klaus 26.11.2026:
        „Update zeigt ‚ohne Netz‘“). Mein Rezeptbuch öffnet die Seite mit der neuesten Fassung; andere Ausgaben haben keine. */
     if (UPD.da()) { await UPD.pruefen(true); if (UPD.text()) UPD.laden(); return; }   /* Android-App mit Update-Weg: Fähnchen statt Release-Seite */
@@ -2233,6 +2241,7 @@ const A = {
   /* Laden umbenennen oder löschen (Paket K): das Fenster steht im Baustein einkauf-ziehen.mjs, der mit der Einkaufsliste lädt */
   'ek-laden-menue': (e) => { ekZiehen().then((m) => m.menue(e)); },
   'ek-neu-gesehen': () => { delete E.ekNeu; sichern(true); zeichne(); },
+  'rg-auf': () => rgUi().then((u) => u.auf()).catch(() => melde(L('Das ließ sich gerade nicht laden.', 'That could not be loaded right now.'))),
   'abg-auf': () => abgUi().then((u) => u.auf()).catch(() => melde(L('Das ließ sich gerade nicht laden.', 'That could not be loaded right now.'))),
   'abg-jetzt': () => abgUi().then((u) => u.jetzt(true)).catch(() => {}),
   'ek-laden': (e) => { Z.einkauf = { ...Z.einkauf, laden: e.dataset.l }; sichern(); zeichne(); },
@@ -2576,6 +2585,7 @@ async function start() {
   if (weiter) { SR.weiter(weiter); if (weiter.wo === 'testfeld') { s.ansicht = 'werkstatt'; s.werkAuf.add('spracherkennung'); } setTimeout(() => melde(L('Das Mikrofon ist erlaubt. Bitte noch einmal tippen.', 'The microphone is allowed. Please tap again.')), 600); }
   const suche = new URLSearchParams(location.search);
   const teilAdresse = /^#(?:share|paket)=/.test(location.hash) ? location.href : (['url', 'text', 'title'].map((k) => teilLinkIn(suche.get(k))).find(Boolean) || await appStartLink());   /* QR-Code, „Teilen“ an die App, Start der APK über ihr Schema */
+  const regalLink = /^#buecher=/.test(location.hash) ? location.href : '';   /* Einladung in eine gemeinsame Bibliothek */
   let leerFuerTeil = false;
   const da = await lager.lies().catch(() => null);
   try { localStorage.setItem('rb-neu-da', '1'); } catch { /* ohne localStorage holt index.html die Startrezepte eben jedes Mal vorab */ }
@@ -2600,6 +2610,8 @@ async function start() {
   zeichne(true);
   if (uhrAktiv() || schrittLaeuft()) uhrLaden().catch(() => {});   /* Kochuhr oder Schritt-Wecker läuft schon: sie zählt aus dem gemerkten Startzeitpunkt weiter und schwebt */
   if (E.abgleich) (globalThis.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => abgUi().then((u) => u.start()).catch(() => {}), { timeout: 4000 });
+  if (E.regal) (globalThis.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => rgUi().then((u) => u.aktualisieren(false, true)).catch(() => {}), { timeout: 5000 });
+  if (regalLink) rgUi().then((u) => u.link(regalLink)).catch(() => {});
   if (geteilteAdresse) { s.web = { adresse: geteilteAdresse, text: '', stand: '', seitentext: '' }; neuFenster('web'); }
   if (teilAdresse) await empfangen(teilAdresse, { leer: leerFuerTeil, keineApp: suche.has('keine-app') });
   appLinksHoeren();
