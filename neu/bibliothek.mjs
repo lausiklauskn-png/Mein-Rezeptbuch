@@ -92,7 +92,7 @@ export function bibliothek(app) {
          <div class="reihe"><button class="knopf akz" data-a="bib-umbenennen" data-buch="${esc(alt)}" data-vorschlag="${esc(name)}">${L('Anderer Name', 'Other name')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
         return;
       }
-      if (String(E().buch?.name || '').toLowerCase() === r.alt.toLowerCase()) E().buch = { ...E().buch, name: r.name };   /* das offene Buch speichert ab jetzt in die neue Datei */
+      if (String(E().buch?.name || '').toLowerCase() === r.alt.toLowerCase()) { E().buch = { ...E().buch, name: r.name }; app.ohneMarke?.(); }   /* das offene Buch speichert ab jetzt in die neue Datei */
       void app.umbenannt?.(r.alt, r.name)?.catch?.(() => {});   /* wartet nicht auf einen Server, der gerade hängt */ E().bibFolge = app.m().folgeUmbenennen(E().bibFolge, r.alt, r.name);
       void app.regal?.()?.loesen?.(r.alt)?.catch?.(() => {});
       app.sichern(true); neu();
@@ -146,7 +146,7 @@ export function bibliothek(app) {
       try {
         if (offen) { const r0 = await t.buchSpeichern(offen.name, app.text(), offen); E().buch = r0.merker; }
         else await app.tresorAuto();
-        const r = await t.buchNeu(name, leer ? app.leerText() : app.text());
+        const r = await t.buchNeu(name, leer ? app.leerText() : app.text(true));   /* eine Abschrift gehört zu keinem gemeinsamen Buch */
         if (r.art === 'da') {
           app.fenster(`<h2>${esc(fuelle(L('„{0}“ gibt es schon', '“{0}” already exists'), r.name))}</h2><p class="ftext" id="bib-da">${L('Ein Buch mit diesem Namen liegt schon in der Bibliothek. Es wird nicht überschrieben.', 'A book with this name is already in the library. It is not overwritten.')}</p>
            <div class="reihe"><button class="knopf akz" data-a="bib-buch" data-buch="${esc(r.name)}">${L('Dieses Buch öffnen …', 'Open this book …')}</button><button class="knopf" data-a="bib-neu" data-vorschlag="${esc(name)}">${L('Anderer Name', 'Other name')}</button><button class="knopf" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div>`);
@@ -251,5 +251,5 @@ export function bibliothek(app) {
     'bib-ordner': async () => { if (await app.waehlen()) neu(); },
     'bib-bestaetigen': async () => { await app.klar(false); neu(); },
   };
-  return { html, A, speichern, angebot, neu, leeresBuch };
+  return { html, A, speichern, angebot, neu, leeresBuch, da: (n) => liste == null || liste.some((x) => x.name.toLowerCase() === String(n).toLowerCase()) };
 }

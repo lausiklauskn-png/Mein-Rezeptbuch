@@ -1489,3 +1489,4 @@ body.abg-laeuft [data-a=abg-jetzt] .ic{animation:abg-dreh 1.2s linear infinite}@
 /* Gemeinsame Bücher auf dem Server (Klaus 29.12.2026) */
 .bib-server{flex:none;display:grid;place-items:center;width:20px;opacity:.6}.bib-server .ic{width:14px;height:14px}.bib-server.neu{opacity:1;color:var(--akz)}.bib-neuzahl{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--akz);color:#fff;font-size:11.5px;text-align:center}
 .bib-woher{margin:8px 0 0}.fenster .bib-oder{margin:10px 0 0}.rg-eigen summary{cursor:pointer;min-height:32px;display:flex;align-items:center;font-size:14px}.abg-korbzeile span{flex:1;min-width:0}
+.fenster .liste>.rg-leer{margin:0;padding:7px 12px;text-align:center}.rg-kopf .rund{margin-left:auto;flex:none}.rg-kopf .rund~.rund{margin-left:0}

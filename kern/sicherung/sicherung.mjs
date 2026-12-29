@@ -59,13 +59,15 @@ export function lies(eingabe) {
     planPortionen: portionenListe(d.planPortionen),   // Portionen je Gericht und Tag (Event-Ordner); fehlt in älteren Dateien
     notizen: Array.isArray(d.notizen) ? notizListe(d.notizen) : null,   // null: die Datei kennt keine Notizen (älter als das Notizbuch)
     einzeln: istEinzeln(d),
+    ...(regalMarke(d.regal) ? { regal: regalMarke(d.regal) } : {}),   // gehört zu einem gemeinsamen Buch auf dem Server; nur das Öffnen des Buchs selbst benutzt sie, beim Zusammenführen bleibt sie liegen
   };
 }
 
 /** Schreibt den Zustand als Sicherung der Fassung 11. */
 export function schreibe(zustand, { knoten = '', jetzt = new Date() } = {}) {
-  return { version: FASSUNG, exported: jetzt.toISOString(), knoten, recipes: zustand.rezepte.filter(istInhalt), menu: zustand.menu || [], folders: zustand.ordner || [], kategorien: zustand.kategorien || leereKategorien(), einkauf: zustand.einkauf || null, plan: zustand.plan || null, planPortionen: zustand.planPortionen || {}, notizen: notizListe(zustand.notizen) };
+  return { version: FASSUNG, exported: jetzt.toISOString(), knoten, recipes: zustand.rezepte.filter(istInhalt), menu: zustand.menu || [], folders: zustand.ordner || [], kategorien: zustand.kategorien || leereKategorien(), einkauf: zustand.einkauf || null, plan: zustand.plan || null, planPortionen: zustand.planPortionen || {}, notizen: notizListe(zustand.notizen), ...(regalMarke(zustand.regal) ? { regal: regalMarke(zustand.regal) } : {}) };
 }
+const regalMarke = (m) => (m && typeof m === 'object' && /^[0-9a-f]{16}$/.test(m.id) ? { id: m.id, s: /^[0-9a-f]{0,12}$/.test(m.s) ? m.s : '' } : null);   /* Buch auf dem Server (kern/abgleich/regal.mjs) */
 
 /** Ein einzelnes Rezept als Sicherung (Tresor-Ordner, Klaus 07.12.2026): dasselbe Format, damit die App es wieder einliest und die
  *  Familienakte es lesen kann. Dazu nur, was das Rezept braucht: seine eigene Kategorie (mit eigenem Namen) und seinen Ordner.
@@ -74,7 +76,7 @@ export function schreibe(zustand, { knoten = '', jetzt = new Date() } = {}) {
 export function schreibeEinzeln(zustand, rezept, { knoten = '', jetzt = new Date() } = {}) {
   const k = { ...leereKategorien(), ...(zustand.kategorien || {}) }, cat = rezept.cat;
   const kategorien = { eigene: k.eigene.filter((c) => c.id === cat), namen: cat && k.namen[cat] ? { [cat]: k.namen[cat] } : {}, ausgeblendet: [], folge: [] };
-  const { notizen, menu, einkauf, plan, planPortionen, ...rest } = schreibe({ rezepte: [rezept], ordner: (zustand.ordner || []).filter((o) => rezept.folder && String(o.id) === String(rezept.folder)), kategorien }, { knoten, jetzt });
+  const { notizen, menu, einkauf, plan, planPortionen, regal, ...rest } = schreibe({ rezepte: [rezept], ordner: (zustand.ordner || []).filter((o) => rezept.folder && String(o.id) === String(rezept.folder)), kategorien }, { knoten, jetzt });
   return { ...rest, einzeln: true };   /* ohne menu/einkauf/plan: „Ersetzen“ mit einer Einzeldatei lässt Wochenplan, Einkauf und Notizen stehen */
 }
 

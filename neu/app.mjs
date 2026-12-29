@@ -101,8 +101,8 @@ const listeMit = () => (E.abgleich ? listeLoesen(Z.einkauf, Z.rezepte) : null);
 const ABG = { ui: null, laedt: null, siegel: {} };
 const abgUi = () => (ABG.laedt ||= import('./abgleich.mjs').then((m) => { ABG.ui = m.abgleichUi({ L, esc, ic, frag, A, s, FASSUNG, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, zeichne, geh, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, rezept, ekZeilen, ekPosten, diktatLaeuft, geb, kopf: () => { kopfZeichnen(); leisteZeichnen(); }, normal: normalisiere }); return ABG.ui; }).catch((f) => { ABG.laedt = null; throw f; }));
 /* Gemeinsame Bücher auf dem Server (Klaus 29.12.2026): Fenster in neu/regal.mjs, Ablauf in kern/abgleich/regal.mjs. Lädt erst, wenn es jemand öffnet oder schon welche hat (E.regal). */
-const RG = { ui: null, laedt: null };
-const rgUi = () => (RG.laedt ||= import('./regal.mjs').then(async (m) => { RG.ui = m.regalUi({ L, esc, ic, frag, A, Z: () => Z, setzeZ: (z) => { Z = z; ABG.ui?.geaendert(); bibPlanen(); }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, neuZeichnen: rgZeichnen, teilText: async (t) => { const r = await textTeilenGeben(t, L('Gemeinsame Rezepte', 'Shared recipes')); return !!r; }, bib: { bereit: () => bibUi().then(() => toKlar()), neuesBuch: (n) => bibUi().then((u) => u.leeresBuch(n)) } }); await RG.ui.laden(); await bibUi().catch(() => {}); return RG.ui; }).catch((f) => { RG.laedt = null; throw f; }));
+const RG = { ui: null, laedt: null, zuletzt: 0 };
+const rgUi = () => (RG.laedt ||= import('./regal.mjs').then(async (m) => { RG.ui = m.regalUi({ L, esc, ic, frag, A, Z: () => Z, setzeZ: (z) => { Z = z; RG.zuletzt = Date.now(); ABG.ui?.geaendert(); bibPlanen(); }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, neuZeichnen: rgZeichnen, teilText: async (t) => { const r = await textTeilenGeben(t, L('Gemeinsame Rezepte', 'Shared recipes')); return !!r; }, bib: { bereit: () => bibUi().then(() => toKlar()), neuesBuch: (n) => bibUi().then((u) => u.leeresBuch(n)), da: (n) => BIB.ui?.da(n) !== false } }); await RG.ui.laden(); await bibUi().catch(() => {}); return RG.ui; }).catch((f) => { RG.laedt = null; throw f; }));
 /** Nach Neuem vom Server neu zeichnen, ohne jemandem das Formular unter den Fingern wegzunehmen: gezeichnet wird sonst beim Speichern oder Abbrechen. */
 function rgZeichnen() { if (['form', 'kochen'].includes(s.ansicht) || document.querySelector('#main .abschnitt') || diktatLaeuft()) { kopfZeichnen(); return; } if (s.ansicht === 'rezept' && !rezept(s.uid)) geh('start', { uid: null }, true); else zeichne(); }
 /* ---------- Speichern ---------- */
@@ -153,7 +153,7 @@ const BIB = { ui: null, laedt: null, uhr: 0 };
 function bibUi() {
   return (BIB.laedt ||= tresorOrdnerBereit().then(() => import('./bibliothek.mjs')).then((m) => {
     BIB.ui = m.bibliothek({ L, esc, ic, s, mik, E: () => E, t: () => TO.t, m: () => TO.m, tresor: tresorOrdnerBereit, bereit: toBereit, stand: () => TO.stand, klar: toKlar, waehlen: toWaehlen, satz: toSatz,
-      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, regal: () => RG.ui, vorWechsel: () => ABG.ui?.vorWechsel(), umbenannt: (alt, neu) => ABG.ui?.umbenannt(alt, neu), eigenesBuch: () => { if (ABG.siegel.buch !== undefined) { ABG.siegel.buch = ''; ABG.ui?.geoeffnet(); } }, text: () => JSON.stringify(schreibe(Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
+      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, regal: () => RG.ui, ohneMarke: () => { delete Z.regal; }, vorWechsel: () => ABG.ui?.vorWechsel(), umbenannt: (alt, neu) => ABG.ui?.umbenannt(alt, neu), eigenesBuch: () => { delete Z.regal; if (ABG.siegel.buch !== undefined) { ABG.siegel.buch = ''; ABG.ui?.geoeffnet(); } }, text: (eigen) => JSON.stringify(schreibe(eigen ? { ...Z, regal: null } : Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
       lies, ersetzeBuch, dazu: (e) => einfuegen(e), tresorAuto, anzahl: () => Z.rezepte.filter(istInhalt).length });
     Object.assign(A, BIB.ui.A); return BIB.ui;
   }));
@@ -193,6 +193,7 @@ function druckNavi(ort) {
 function ersetzeBuch(eingang) {
   const liste = listeMit(); if (ABG.siegel.buch !== undefined) ABG.siegel.buch = '';   /* Abgleich: ein anderes Buch ist keine Löschung, und die gemeinsame Einkaufsliste gehört zu keinem Buch */
   Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null; if (liste) Z.einkauf = listeBinden(liste, Z.rezepte);
+  if (eingang.regal) Z.regal = eingang.regal; else delete Z.regal;   /* gemeinsames Buch auf dem Server: die Marke steht im Buch */
   ergaenze(); ABG.ui?.geoeffnet(); s.frage = ''; s.kat = 'alle'; sichern(true); geh('start', { uid: null }, true);
 }
 const monatText = (d) => { const x = new Date(String(d) + 'T12:00:00'); return Number.isNaN(+x) ? String(d) : x.toLocaleDateString(geb(), { month: 'long', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };   /* „vorher 2,60 € (März)“ wie in Klaus’ Beispiel; ein anderes Jahr steht dabei */
@@ -216,8 +217,8 @@ let toastUhr = null;
 function melde(text, knopf, tun) {
   const t = $('toast'); t.innerHTML = `<span>${esc(text)}</span>` + (knopf ? `<button data-a="toast-tun">${esc(knopf)}</button>` : '');   /* der Text kürzt sich mit „…“, der Knopf bleibt immer ganz im Bild */
   t.title = text;
-  const zurueck = tun && E.abgleich && knopf === L('Rückgängig', 'Undo') ? Date.now() : null;   /* Abgleich: „Rückgängig“ setzt einen alten Stand zurück. Was inzwischen von einem anderen Gerät kam, muss darin wieder stehen, sonst gälte es als hier gelöscht. */
-  toastTun = zurueck == null ? tun || null : () => { const r = tun(), nach = () => { if (ABG.ui?.nachtragen(zurueck)) { sichern(); zeichne(true); } }; if (r?.then) r.then(nach, nach); else nach(); return r; }; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
+  const zurueck = tun && (E.abgleich || E.regal) && knopf === L('Rückgängig', 'Undo') ? Date.now() : null;   /* Abgleich: „Rückgängig“ setzt einen alten Stand zurück. Was inzwischen von einem anderen Gerät kam, muss darin wieder stehen, sonst gälte es als hier gelöscht. */
+  toastTun = zurueck == null ? tun || null : () => { const r = tun(), nach = () => { if (Z.regal && RG.zuletzt >= zurueck - 5000) { Z.regal = { ...Z.regal, s: '' }; sichern(); }   /* inzwischen kam etwas vom gemeinsamen Buch: der alte Stand kennt es nicht, es gilt nicht als weggenommen */ if (ABG.ui?.nachtragen(zurueck)) { sichern(); zeichne(true); } }; if (r?.then) r.then(nach, nach); else nach(); return r; }; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
 }
 let toastTun = null;
 
@@ -1851,7 +1852,7 @@ function dateiFrageAlt(eingang, herkunft = '') {
 async function ersetze(eingang, text) {
   await tresorAuto(); const vorher = Z, h = hinweise(eingang), siegel = ABG.siegel.buch, liste = listeMit(); if (siegel !== undefined) ABG.siegel.buch = 'ersetzt';   /* Abgleich: erst fragen, bevor das andere Gerät es übernimmt */
   Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null;   // alter Wochenplan ohne Plan: ergaenze baut ihn aus dem Menü
-  if (liste) Z.einkauf = listeBinden(liste, Z.rezepte);
+  if (liste) Z.einkauf = listeBinden(liste, Z.rezepte); if (Z.regal) Z.regal = { ...Z.regal, s: '' };   /* gemeinsames Buch: was die Datei nicht hat, gilt nicht als weggenommen */
   ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(); geh('start', { uid: null }, true);
   melde(fuelle(text, Z.rezepte.filter(istInhalt).length) + (h.ohneKategorie ? ' · ' + fuelle(L('{0} ohne Kategorie', '{0} without category'), h.ohneKategorie) : ''), L('Rückgängig', 'Undo'), () => { Z = vorher; if (siegel !== undefined && ABG.siegel.buch === 'ersetzt') ABG.siegel.buch = siegel; sichern(); geh('start', { uid: null }, true); });
 }
