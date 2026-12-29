@@ -14,17 +14,18 @@ export function stilLaden(fassung = '') {
   return new Promise((ok) => { const fertig = () => { l.dataset.fertig = '1'; ok(); }; l.addEventListener('load', fertig, { once: true }); l.addEventListener('error', fertig, { once: true }); document.head.appendChild(l); });
 }
 export function einkaufZiehen(app) {
-  const { L, esc, ic, A, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, druckKnopf } = app;
+  const { L, esc, ic, A, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, druckKnopf, E, spr } = app;
 
   /* Die Einkaufsliste: jeder Laden eine eigene Liste (breit Spalten, schmal untereinander). */
-  const ekZeileHtml = (x, E_) => { const an = !!E_.haken[x.schluessel];
-    return `<button class="ek-zeile ${an ? 'ok' : ''}" data-a="ek-haken" data-k="${esc(x.schluessel)}" data-n="${esc(x.natur)}" aria-pressed="${an}"><span class="ek-box">${an ? ic('haken') : ''}</span><span class="was">${esc(x.name)}<small>${x.eigen ? L('selbst notiert', 'added by hand') : esc(x.aus.join(', '))}</small></span>${x.menge ? `<b>${esc(x.menge)}</b>` : ''}</button>`; };
+  const ekZeileHtml = (x, E_) => { const an = !!E_.haken[x.schluessel], neu = !an && E().ekNeu?.[x.schluessel];
+    return `<button class="ek-zeile ${an ? 'ok' : ''}${neu ? ' neu' : ''}" data-a="ek-haken" data-k="${esc(x.schluessel)}" data-n="${esc(x.natur)}" aria-pressed="${an}"><span class="ek-box">${an ? ic('haken') : ''}</span><span class="was">${esc(x.name)}<small>${neu ? `<em class="ek-neu">${neu === 'mehr' ? L('mehr als vorher', 'more than before') : L('neu dazugekommen', 'newly added')}</em>${x.eigen ? '' : ' · '}` : ''}${x.eigen ? (neu ? '' : L('selbst notiert', 'added by hand')) : esc(x.aus.join(', '))}</small></span>${x.menge ? `<b>${esc(x.menge)}</b>` : ''}</button>`; };
   function html() {
-    const E_ = app.Z().einkauf, posten = ekPosten(), leer = !posten.length && !E_.eigene.length;
-    let h = `<div class="ueber"><h2 style="font-size:19px">${L('Einkaufsliste', 'Shopping list')}</h2><small>${fuelle(L('{0} offen', '{0} open'), ekOffen())}</small>${leer ? '' : druckKnopf('ek-drucken')}</div>`;
+    const E_ = app.Z().einkauf, posten = ekPosten(), leer = !posten.length && !E_.eigene.length, abg = app.abgleich();
+    let h = `<div class="ueber"><h2 style="font-size:19px">${L('Einkaufsliste', 'Shopping list')}</h2><small>${fuelle(L('{0} offen', '{0} open'), ekOffen())}${abg ? `<span id="ek-abg-stand" class="${abg.liste?.fehler ? 'abg-fehler' : ''}">${esc(abg.stand || '')}</span>` : ''}</small>${abg ? `<button class="chip nur-symbol" data-a="abg-jetzt" aria-label="${L('Jetzt abgleichen', 'Sync now')}" title="${L('Jetzt abgleichen', 'Sync now')}">${ic('abgleich')}</button>` : ''}${leer ? '' : druckKnopf('ek-drucken')}</div>`;
+    const nz = app.neuZahl(); if (nz) h += `<button class="ek-neu-zeile" data-a="ek-neu-gesehen" aria-label="${L('Gesehen', 'Seen')}"><span>${esc(nz === 1 ? L('1 neu dazugekommen', '1 newly added') : fuelle(L('{0} neu dazugekommen', '{0} newly added'), nz))}</span>${ic('x')}</button>`;
     if (leer) h += `<div class="leer"><div class="reihe"><button class="knopf" data-a="geh" data-zu="start">${ic('buch')}${L('Zu den Rezepten', 'To the recipes')}</button><button class="knopf" data-a="geh" data-zu="plan">${ic('plan')}${L('Zum Wochenplan', 'To the week plan')}</button></div></div>`;
     else h += `<div class="quellen">${posten.map((p) => `<span class="quelle-chip" data-uid="${esc(p.rezept.uid)}" title="${L('Auf einen Laden ziehen: alle Zutaten dorthin', 'Drag onto a shop: all its ingredients go there')}">${p.rezept.img ? `<img src="${esc(p.rezept.img)}" alt="">` : ''}${esc(p.rezept.name)} · ${p.portionen}<button data-a="ek-rezept-weg" data-uid="${esc(p.rezept.uid)}" aria-label="${esc(fuelle(L('{0} von der Liste nehmen', 'Take {0} off the list'), p.rezept.name))}">${ic('x')}</button></span>`).join('')}</div>`;
-    h += `<div class="laeden"><button class="chip" data-a="ek-laden-neu">${ic('plus')}${L('Laden', 'Shop')}</button>${frag(L('Jeder Laden ist eine eigene Liste. Eine Zutat mit der Maus festhalten oder mit dem Finger lange drücken und in einen anderen Laden, eine andere Gruppe oder an eine andere Stelle ziehen. Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten gehen dorthin. Eine Gruppe an der Überschrift ziehen: jeder Laden merkt sich seine Reihenfolge.', 'Each shop is a list of its own. Hold an ingredient with the mouse, or long-press it with a finger, and drag it into another shop, another group or another place. Drag a dish at the top onto a shop: all its ingredients go there. Drag a group by its heading: each shop keeps its own order.'))}</div>
+    h += `<div class="laeden"><button class="chip" data-a="ek-laden-neu">${ic('plus')}${L('Laden', 'Shop')}</button>${app.sprechenGeht() ? `<button class="chip" data-a="ek-sprich" data-feld="#ek-feld" aria-pressed="false">${ic('mikro')}${L('Sprechen', 'Speak')}</button>` : ''}${abg ? '' : `<button class="chip" data-a="abg-auf">${ic('geraete')}${L('Abgleichen', 'Sync')}</button>`}${frag(L('Jeder Laden ist eine eigene Liste. Eine Zutat mit der Maus festhalten oder mit dem Finger lange drücken und in einen anderen Laden, eine andere Gruppe oder an eine andere Stelle ziehen. Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten gehen dorthin. Eine Gruppe an der Überschrift ziehen: jeder Laden merkt sich seine Reihenfolge.', 'Each shop is a list of its own. Hold an ingredient with the mouse, or long-press it with a finger, and drag it into another shop, another group or another place. Drag a dish at the top onto a shop: all its ingredients go there. Drag a group by its heading: each shop keeps its own order.'))}</div>
      <div class="ek-laeden" id="ek-liste">`;
     aufteilen(E_, ekZeilen()).forEach(({ laden, gruppen }, i) => {
       const offen = gruppen.reduce((n, g) => n + g.zeilen.filter((x) => !E_.haken[x.schluessel]).length, 0);
@@ -37,7 +38,32 @@ export function einkaufZiehen(app) {
   }
   /* Jeder Laden hat sein eigenes Feld (Klaus: „was dort notiert wird, landet in genau diesem Laden“). */
   const ekEigenForm = (laden, i) => { const id = i ? 'ek-feld-' + i : 'ek-feld';
-    return `<form class="suche ek-eigen" data-form="ek-eigen" data-l="${esc(laden)}">${ic('plus')}<input name="t" id="${id}" placeholder="${L('Noch etwas, z. B. Küchenrolle', 'Something else, e.g. kitchen roll')}" aria-label="${esc(fuelle(L('Eigenen Posten notieren: {0}', 'Add an item of your own: {0}'), ladenName(laden)))}" autocomplete="off" enterkeyhint="done">${mik('#' + id)}</form>`; };
+    return `<form class="suche ek-eigen" data-form="ek-eigen" data-l="${esc(laden)}">${ic('plus')}<input name="t" id="${id}" placeholder="${L('Noch etwas, z. B. Küchenrolle', 'Something else, e.g. kitchen roll')}" aria-label="${esc(fuelle(L('Eigenen Posten notieren: {0}', 'Add an item of your own: {0}'), ladenName(laden)))}" autocomplete="off" enterkeyhint="done">${app.sprechenGeht() ? `<button type="button" class="mik" data-a="ek-sprich" data-feld="#${id}" data-l="${esc(laden)}" aria-label="${esc(fuelle(L('Für „{0}“ sprechen', 'Speak for “{0}”'), ladenName(laden)))}" aria-pressed="false">${ic('mikro')}</button>` : ''}</form>`; };
+
+  /* Einkaufsliste per Sprache (Klaus 29.12.2026): das Mikrofon oben gilt für die ganze Liste, das an einem Laden für diesen Laden. Ein Satz, dann geschieht es gleich, mit
+     „Rückgängig“. Was gesagt werden kann, steht im Kern (modell/einkauf-sprache.mjs). Das Gehörte erscheint im Feld; wer hineintippt, behält es dort. */
+  A['ek-sprich'] = (e) => {
+    const feld = document.querySelector(e.dataset.feld); if (!feld) return; if (app.hoertZu(feld)) { app.hoerenAus(); return; }
+    let fertig = false, uhr = 0; const schluss = () => { fertig = true; clearTimeout(uhr); feld.removeEventListener('input', nochmal); feld.removeEventListener('keydown', schluss); };
+    const los = () => { if (fertig || app.hoertZu(feld)) return; const t = feld.value.trim(); if (!t) return; schluss(); feld.value = ''; void gesagt(t, e.dataset.l || null); }, nochmal = () => { clearTimeout(uhr); uhr = setTimeout(los, 700); };
+    feld.value = ''; feld.addEventListener('input', nochmal); feld.addEventListener('keydown', schluss); setTimeout(() => { if (!fertig && !app.hoertZu(feld) && !feld.value) schluss(); }, 90000);
+    app.hoeren(feld, (an) => { e.setAttribute('aria-pressed', String(an)); if (!an) nochmal(); }, e.dataset.feld);
+  };
+  async function gesagt(t, laden) {
+    const { einkaufBefehl, zeileFinden } = await import('../kern/modell/einkauf-sprache.mjs'), vorher = app.Z().einkauf, hol = () => app.Z().einkauf, setz = (x) => app.setzeEinkauf(x), kennung = (n) => ladenListe(hol()).find((l) => ladenName(l) === n || l === n) || null;
+    const legeAn = (n) => { const a = ladenNeu(hol(), n); if (a.neu) setz(a.lae); return a; }, inLaden = (k, l) => { if (l && (l !== ladenListe(hol())[0] || ladenVon(hol(), k) !== l)) setz(zeilenInLaden(hol(), [k], l)); }, getan = [], nicht = [];
+    for (const b of einkaufBefehl(t, { laeden: ladenListe(vorher).map(ladenName), laden: laden && ladenName(laden), sprache: spr() })) {
+      if (b.art === 'laden') { const a = legeAn(b.name); if (a.name) getan.push(fuelle(a.neu ? L('Laden „{0}“', 'Shop “{0}”') : L('Den Laden „{0}“ gibt es schon', 'The shop “{0}” already exists'), ladenName(a.name))); continue; }
+      const zeile = b.art === 'dazu' ? null : zeileFinden(ekZeilen(), b.text);
+      if (b.art === 'ab' || b.art === 'weg') { if (!zeile) { nicht.push(b.text); continue; } if (b.art === 'weg' && zeile.eigen) setz({ ...hol(), eigene: hol().eigene.filter((x) => 'eig:' + x.id !== zeile.schluessel) }); else setz({ ...hol(), haken: { ...hol().haken, [zeile.schluessel]: true } }); getan.push('✓ ' + zeile.name); continue; }   /* eine Zutat aus einem Rezept lässt sich nur abhaken */
+      const ziel = b.neu || b.neuerLaden ? legeAn(b.laden).name : b.laden && kennung(b.laden);
+      if (zeile) { inLaden(zeile.schluessel, ziel); getan.push(`${zeile.name} → ${ladenName(ziel)}`); continue; }
+      const da = hol().eigene.find((x) => x.text.toLowerCase() === b.text.toLowerCase() && !hol().haken['eig:' + x.id]); let k = da && 'eig:' + da.id; if (!da) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); k = 'eig:' + id; setz({ ...hol(), eigene: [...hol().eigene, { id, text: b.text }] }); }
+      inLaden(k, ziel); getan.push('+ ' + b.text + (ziel && ladenListe(hol()).length > 1 ? ` · ${ladenName(ziel)}` : ''));
+    }
+    if (getan.length) { sichern(); zeichne(); }
+    melde(getan.join(', ') || (nicht.length ? fuelle(L('„{0}“ steht nicht auf der Liste', '“{0}” is not on the list'), nicht[0]) : L('Das habe ich nicht verstanden.', 'I did not understand that.')), getan.length ? L('Rückgängig', 'Undo') : '', () => { app.setzeEinkauf(vorher); sichern(); zeichne(); });
+  }
 
   /* Rand-Mitscrollen beim Ziehen (Klaus 21.12.2026: „bei langer Liste kann man nichts nach oben setzen“): kommt der Zeiger an den oberen oder
      unteren Rand dessen, was scrollt (ein scrollender Kasten um das gezogene Stück, sonst die Seite), scrollt es mit – je näher am Rand, desto

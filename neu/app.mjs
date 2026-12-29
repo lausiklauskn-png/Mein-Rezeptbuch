@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.45.0';
+const FASSUNG = '0.46.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -91,11 +91,16 @@ function ergaenze() { Z.einkauf = { ...LEER_EINKAUF(), ...(Z.einkauf || {}) }; i
 const standVorher = () => ({ r: Z.rezepte, p: Z.plan, pp: Z.planPortionen, e: Z.einkauf });
 const standZurueck = (v) => { Z.rezepte = v.r; Z.plan = v.p; Z.planPortionen = v.pp; Z.einkauf = v.e; };
 function umhaengen(tag, von, nach) { const n = portionenIm(Z.planPortionen, tag, von); ({ plan: Z.plan, portionen: Z.planPortionen } = entplanenMit(Z.plan, Z.planPortionen, tag, von)); Z.plan = planen(Z.plan, tag, nach); if (n && !portionenIm(Z.planPortionen, tag, nach)) Z.planPortionen = portionenSetzen(Z.planPortionen, tag, nach, n); if (Z.einkauf.posten.some((x) => x.uid === von)) Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.some((x) => x.uid === nach) ? Z.einkauf.posten.filter((x) => x.uid !== von) : Z.einkauf.posten.map((x) => (x.uid === von ? { ...x, uid: nach } : x)) }; }
-function verwaisteWeg() { const da = new Set(Z.rezepte.map((r) => r.uid)), vor = [Z.plan, Z.planPortionen, Z.einkauf]; ({ plan: Z.plan, portionen: Z.planPortionen } = planAufraeumen(Z.plan, Z.planPortionen, da)); if (Z.einkauf.posten.some((x) => !da.has(x.uid))) Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((x) => da.has(x.uid)) }; return vor[0] !== Z.plan || vor[1] !== Z.planPortionen || vor[2] !== Z.einkauf; }
+function verwaisteWeg() { const da = new Set(Z.rezepte.map((r) => r.uid)), vor = [Z.plan, Z.planPortionen, Z.einkauf]; ({ plan: Z.plan, portionen: Z.planPortionen } = planAufraeumen(Z.plan, Z.planPortionen, da)); if (Z.einkauf.posten.some((x) => !da.has(x.uid) && !x.kurz)) Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((x) => da.has(x.uid) || x.kurz) }; return vor[0] !== Z.plan || vor[1] !== Z.planPortionen || vor[2] !== Z.einkauf; }
 
+/* ---------- Abgleich mit anderen Geräten (Klaus 29.12.2026): Einkaufsliste und Rezepte über den eigenen Server, ab Werk aus. Ablauf im Kern (kern/abgleich/),
+   Fenster und Takt in neu/abgleich.mjs; beides lädt erst, wenn es eingeschaltet ist (E.abgleich) oder jemand das Fenster öffnet. ABG.siegel gehört zum
+   gespeicherten Stand: passt es nicht zum Merker des Abgleichs, gilt hier nichts als gelöscht (kern/abgleich/abgleich.mjs). Wer den ganzen Stand austauscht, setzt es. ---------- */
+const ABG = { ui: null, laedt: null, siegel: {} };
+const abgUi = () => (ABG.laedt ||= import('./abgleich.mjs').then((m) => { ABG.ui = m.abgleichUi({ L, esc, ic, frag, A, s, FASSUNG, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, zeichne, geh, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, rezept, ekZeilen, ekPosten, diktatLaeuft, geb, kopf: () => { kopfZeichnen(); leisteZeichnen(); }, normal: normalisiere }); return ABG.ui; }).catch((f) => { ABG.laedt = null; throw f; }));
 /* ---------- Speichern ---------- */
 let schreibUhr = null;
-function sichern(ohneBuch) { if (E.buch && ohneBuch !== true) bibPlanen(); /* Bibliothek: das offene Buch wird gebündelt in seine Datei geschrieben */ if (Z.rezepte.some((r) => r && 'zine' in r)) ZI.nachziehen(); /* alte Food-Zine-Seiten am Rezept (bis 0.15, auch aus einer Sicherung) → Sammlung */ clearTimeout(schreibUhr); schreibUhr = setTimeout(() => lager.schreibe({ fassung: 1, zustand: Z, einstellungen: E }).catch(() => melde(L('Speichern ist fehlgeschlagen. Bitte eine Sicherung als Datei anlegen.', 'Saving failed. Please make a backup file.'))), 150); }
+function sichern(ohneBuch) { ABG.ui?.geaendert(); if (E.buch && ohneBuch !== true) bibPlanen(); /* Bibliothek: das offene Buch wird gebündelt in seine Datei geschrieben */ if (Z.rezepte.some((r) => r && 'zine' in r)) ZI.nachziehen(); /* alte Food-Zine-Seiten am Rezept (bis 0.15, auch aus einer Sicherung) → Sammlung */ clearTimeout(schreibUhr); schreibUhr = setTimeout(() => lager.schreibe({ fassung: 1, zustand: Z, einstellungen: E, siegel: ABG.siegel }).catch(() => melde(L('Speichern ist fehlgeschlagen. Bitte eine Sicherung als Datei anlegen.', 'Saving failed. Please make a backup file.'))), 150); }
 const rezept = (uid) => Z.rezepte.find((r) => r.uid === uid);
 /* Klaus 25.11.: „Übersetzt: Italiano“, aber es stand weiter Deutsch da – gezeigt wurde nur die Fassung in der Sprache der Oberfläche.
    Seitdem gilt je Rezept eine Lesesprache: nach dem Übersetzen die neue Fassung, umschaltbar an den Sprach-Chips im Kopf. */
@@ -141,7 +146,7 @@ const BIB = { ui: null, laedt: null, uhr: 0 };
 function bibUi() {
   return (BIB.laedt ||= tresorOrdnerBereit().then(() => import('./bibliothek.mjs')).then((m) => {
     BIB.ui = m.bibliothek({ L, esc, ic, s, mik, E: () => E, t: () => TO.t, m: () => TO.m, tresor: tresorOrdnerBereit, bereit: toBereit, stand: () => TO.stand, klar: toKlar, waehlen: toWaehlen, satz: toSatz,
-      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, text: () => JSON.stringify(schreibe(Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
+      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, vorWechsel: () => ABG.ui?.vorWechsel(), text: () => JSON.stringify(schreibe(Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
       lies, ersetzeBuch, dazu: (e) => einfuegen(e), tresorAuto, anzahl: () => Z.rezepte.filter(istInhalt).length });
     Object.assign(A, BIB.ui.A); return BIB.ui;
   }));
@@ -179,7 +184,8 @@ function druckNavi(ort) {
 /* Ein Buch öffnen (Wechseln): wie „Ersetzen“, aber ohne „Rückgängig“ – das offene Buch ist schon das neue, ein Zurück schriebe den alten
    Inhalt in die Datei des neuen. Der alte Stand liegt in seiner eigenen Datei. */
 function ersetzeBuch(eingang) {
-  Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null;
+  const liste = E.abgleich ? Z.einkauf : null; if (ABG.siegel.buch !== undefined) ABG.siegel.buch = '';   /* Abgleich: ein anderes Buch ist keine Löschung, und die gemeinsame Einkaufsliste gehört zu keinem Buch */
+  Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null; if (liste) Z.einkauf = liste;
   ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(true); geh('start', { uid: null }, true);
 }
 const monatText = (d) => { const x = new Date(String(d) + 'T12:00:00'); return Number.isNaN(+x) ? String(d) : x.toLocaleDateString(geb(), { month: 'long', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };   /* „vorher 2,60 € (März)“ wie in Klaus’ Beispiel; ein anderes Jahr steht dabei */
@@ -845,7 +851,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 
 /* ---------- Einkaufsliste ---------- */
-const ekPosten = () => (Z.einkauf?.posten || []).map((p) => ({ rezept: rezept(p.uid), portionen: p.portionen })).filter((p) => p.rezept);
+const ekRezept = (p) => rezept(p.uid) || (p.kurz ? { uid: p.uid, img: '', ings: [], ...p.kurz } : null);   /* kurz: jemand anders hat das Gericht auf die gemeinsame Liste gesetzt, das Rezept gibt es hier nicht */
+const ekPosten = () => (Z.einkauf?.posten || []).map((p) => ({ rezept: ekRezept(p), portionen: p.portionen })).filter((p) => p.rezept);
 const ekOffen = () => { if (!Z.einkauf) return 0; const l = einkaufsliste(ekPosten()); return l.filter((x) => !Z.einkauf.haken[x.schluessel]).length + Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]).length; };
 /* Zahlen in der Navi wie im alten Rezeptbuch (Klaus 08.12.2026): Rezepte wie „Alle“ auf der Startseite, Ordner = die Event-Ordner selbst
    (nicht die Rezepte darin, nicht die Kategorien), Notizbuch = alle Notizen. 0 → keine Pille. Eine Quelle je Zahl. */
@@ -861,8 +868,11 @@ function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einka
 /* Die Einkaufsliste selbst (Läden als Spalten), Ziehen, Mitscrollen und das Laden-Fenster laden erst mit der Einkaufsliste (oder beim ersten
    Gruppen-Ziehen): neu/einkauf-ziehen.mjs.
    Auf dem Startweg liegt davon nichts (Lighthouse 21.12.2026: mit allem in app.mjs FCP 3,05 → 3,20 s, mit dem Ziehen allein draußen noch 3,15 s). */
+/* Neu dazugekommen (Klaus 29.12.2026: „wird rot markiert, sodass er sieht, aha, das ist hinzugekommen“): was ein anderes Gerät auf die Liste gesetzt hat, bis es abgehakt oder gesehen ist. Nur auf diesem Gerät gemerkt. */
+const ekNeuZahl = () => { const n = E.ekNeu; if (!n || !Object.keys(n).length) return 0; const da = new Set(ekZeilen().map((x) => x.schluessel)); return Object.keys(n).filter((k) => da.has(k) && !Z.einkauf.haken[k]).length; };
+const ekNeuZeigen = () => { document.body.classList.toggle('ek-neu-da', ekNeuZahl() > 0); };
 const EKZ = { m: null, laedt: null };
-const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, druckKnopf: (a) => ZU.druckKnopf(a) })))));
+const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, E: () => E, spr, neuZahl: ekNeuZahl, sprechenGeht: () => SR.moeglich(), hoeren: (feld, stand, ziel) => (async () => { if (!(await SR.mikro('diktat'))) { melde(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(feld, spr(), stand, { beiFehler: (satz) => melde(satz), ...SR.diktatWahl(spr(), ziel) }); })(), hoertZu: diktatLaeuft, hoerenAus: diktatAus, abgleich: () => (E.abgleich ? ABG.ui?.lage() || {} : null), druckKnopf: (a) => ZU.druckKnopf(a) })))));
 function einkaufHtml() {
   if (EKZ.m) return EKZ.m.html();
   ekZiehen().then(() => { if (s.ansicht === 'einkauf') zeichne(); });
@@ -1448,7 +1458,7 @@ function werkstattHtml() {
   const n = Z.rezepte.filter(istInhalt).length, b = Z.rezepte.filter((r) => r.beispiel).length, bilder = Z.rezepte.filter((r) => istInhalt(r) && r.img).length;
   const themen = [
     ['sichern', 'tresor', WF.gruen, L('Sichern', 'Backup'), L('Die Rezepte liegen nur in diesem Gerät. Eine Sicherung als Datei schützt sie, wenn der Browser geleert wird, und bringt sie auf ein anderes Gerät; sie liest auch Dateien der alten App, aus Muttis Rezeptbuch und dem Mixarium. Der Tresor hält dazu mehrere Stände im Gerät (fünf automatische, zehn benannte) und hilft, wenn etwas falsch gelöscht oder eingelesen wurde. Mit einem Tresor-Ordner liegen alle Sicherungen an einem Ort, den alle Apps teilen: von Hand gespeicherte, einmal am Tag eine automatische (die letzten fünf bleiben), einzelne Rezepte und die Rezeptbücher der Bibliothek (von jedem Buch bleiben die fünf neuesten Sicherheitskopien). KI-Schlüssel kommen nie in eine Sicherung.', 'The recipes are stored on this device only. A backup file protects them when the browser is cleared and takes them to another device; it also reads files of the old app, Muttis Rezeptbuch and the Mixarium. The vault additionally keeps several states on the device (five automatic, ten named) and helps when something was deleted or imported by mistake. With a vault folder all backups are in one place that all apps share: those saved by hand, one automatic backup a day (the last five stay), single recipes and the recipe books of the library (the five newest safety copies of each book stay). AI keys never go into a backup.'),
-      zeile('sichern', 'laden', toBereit() ? L('Sicherung in den Tresor-Ordner', 'Backup to the vault folder') : L('Sicherung als Datei', 'Backup as a file')) + toZeilen() + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('qr-paket', 'qr', L('Mehrere Rezepte per QR-Code', 'Several recipes by QR code'), L('ohne Bilder, etwa 4 bis 8 je Code', 'without pictures, about 4 to 8 per code')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
+      zeile('abg-auf', 'geraete', L('Mit anderen Geräten abgleichen', 'Sync with other devices'), E.abgleich ? L('an', 'on') : L('aus', 'off')) + zeile('sichern', 'laden', toBereit() ? L('Sicherung in den Tresor-Ordner', 'Backup to the vault folder') : L('Sicherung als Datei', 'Backup as a file')) + toZeilen() + (kannTeilen() ? zeile('sicherung-teilen', 'teilen', L('Sicherung teilen', 'Share backup'), L('Quick Share, Bluetooth, E-Mail …', 'Quick Share, Bluetooth, email …')) : '') + zeile('einlesen', 'ordner', L('Sicherung einlesen', 'Read a backup')) + zeile('qr-paket', 'qr', L('Mehrere Rezepte per QR-Code', 'Several recipes by QR code'), L('ohne Bilder, etwa 4 bis 8 je Code', 'without pictures, about 4 to 8 per code')) + zeile('tresor', 'tresor', L('Tresor', 'Vault'))],
     ['ki', 'funken', WF.violett, L('KI-Schlüssel', 'AI keys'), L('KI läuft nur mit deinem eigenen Schlüssel und nur, wenn du es auslöst. Anthropic (Claude) liest Fotos und Webseiten, OpenAI malt Bilder, Mistral liest Text (EU). Ein Schlüssel bleibt in diesem Gerät und kommt in keine Sicherung; die Kosten rechnet der Anbieter direkt mit dir ab.', 'AI runs only with your own key and only when you start it. Anthropic (Claude) reads photos and web pages, OpenAI draws pictures, Mistral reads text (EU). A key stays on this device and is in no backup; the provider bills you directly.'),
       `<div id="schl-liste">${Object.keys(ANBIETER).map((a) => zeile('schluessel', 'schluessel', ANBIETER[a].name, SK[a] ? L('gespeichert', 'saved') : L('noch keiner', 'none yet'), `data-anbieter="${a}"`)).join('')}</div>` + kiZeile('alle-uebersetzen', 'welt', L('Alle übersetzen', 'Translate all'), helferHinaus('uebersetzung', Z.rezepte.find(istInhalt) || { name: '–' }, spr()))],
     ['ordnung', 'karte', WF.gelb, L('Ordnung', 'Order'), '',
@@ -1818,10 +1828,11 @@ function dateiFrageAlt(eingang, herkunft = '') {
 /* Ersetzen (Datei und „Zurückholen“ im Tresor, ein Weg): der jetzige Stand kommt vorher in den Tresor; die Datei ersetzt Rezepte, Ordner,
    Kategorien und Wochenplan, Einkauf und Plan nur, wenn sie welche trägt (fuehreZusammen 'ersetzen' des Kerns). Einstellungen und Schlüssel bleiben. */
 async function ersetze(eingang, text) {
-  await tresorAuto(); const vorher = Z, h = hinweise(eingang);
+  await tresorAuto(); const vorher = Z, h = hinweise(eingang), siegel = ABG.siegel.buch, liste = E.abgleich ? Z.einkauf : null; if (siegel !== undefined) ABG.siegel.buch = 'ersetzt';   /* Abgleich: erst fragen, bevor das andere Gerät es übernimmt */
   Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null;   // alter Wochenplan ohne Plan: ergaenze baut ihn aus dem Menü
+  if (liste) Z.einkauf = liste;
   ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(); geh('start', { uid: null }, true);
-  melde(fuelle(text, Z.rezepte.filter(istInhalt).length) + (h.ohneKategorie ? ' · ' + fuelle(L('{0} ohne Kategorie', '{0} without category'), h.ohneKategorie) : ''), L('Rückgängig', 'Undo'), () => { Z = vorher; sichern(); geh('start', { uid: null }, true); });
+  melde(fuelle(text, Z.rezepte.filter(istInhalt).length) + (h.ohneKategorie ? ' · ' + fuelle(L('{0} ohne Kategorie', '{0} without category'), h.ohneKategorie) : ''), L('Rückgängig', 'Undo'), () => { Z = vorher; if (siegel !== undefined && ABG.siegel.buch === 'ersetzt') ABG.siegel.buch = siegel; sichern(); geh('start', { uid: null }, true); });
 }
 function beispielLaden() { return paketLaden(ausgabe.beispiele[0]); }
 
@@ -2057,7 +2068,7 @@ function aufloesungPruefen(img) {
 }
 document.addEventListener('load', (ev) => { if (ev.target?.tagName === 'IMG') aufloesungPruefen(ev.target); }, true);
 function zeichne(einzug = false) {
-  kopfZeichnen(); leisteZeichnen();
+  kopfZeichnen(); leisteZeichnen(); ekNeuZeigen();
   const m = $('main'), lesen = ['start', 'rezept', 'kochen'].includes(s.ansicht), formRechts = breit() && s.ansicht === 'form';
   document.body.dataset.rail = railSeite(); railBreiteSetzen(railBreite());
   if (formRechts) {   /* Klaus 25.11.: am breiten Schirm steht das Formular im Rezeptbereich rechts; die Liste (oder der Baum) bleibt links stehen */
@@ -2200,14 +2211,17 @@ const A = {
   'auf-liste': () => { const r = rezept(s.uid); if (!r) return; const n = s.portion[r.uid] || r.servings, da = Z.einkauf.posten.find((p) => p.uid === r.uid);
     Z.einkauf = { ...Z.einkauf, posten: da ? Z.einkauf.posten.map((p) => (p.uid === r.uid ? { ...p, portionen: n } : p)) : [...Z.einkauf.posten, { uid: r.uid, portionen: n }] }; sichern(); kopfZeichnen(); leisteZeichnen();
     melde(da ? L('Steht schon auf der Liste, Portionen angepasst', 'Already on the list, servings adjusted') : fuelle(L('„{0}“ steht auf der Einkaufsliste', '“{0}” is on the shopping list'), r.name), L('Zur Liste', 'To the list'), () => geh('einkauf')); },
-  'ek-haken': (e) => { const k = e.dataset.k, h = { ...Z.einkauf.haken }; if (h[k]) delete h[k]; else h[k] = true; Z.einkauf = { ...Z.einkauf, haken: h }; sichern(); zeichne(); },
+  'ek-haken': (e) => { const k = e.dataset.k, h = { ...Z.einkauf.haken }; if (h[k]) delete h[k]; else { h[k] = true; if (E.ekNeu?.[k]) { delete E.ekNeu[k]; ekNeuZeigen(); } } Z.einkauf = { ...Z.einkauf, haken: h }; sichern(); zeichne(); },
   'ek-rezept-weg': (e) => { Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => p.uid !== e.dataset.uid) }; ekAufraeumen(); sichern(); zeichne(); },
   /* Laden umbenennen oder löschen (Paket K): das Fenster steht im Baustein einkauf-ziehen.mjs, der mit der Einkaufsliste lädt */
   'ek-laden-menue': (e) => { ekZiehen().then((m) => m.menue(e)); },
+  'ek-neu-gesehen': () => { delete E.ekNeu; sichern(true); zeichne(); },
+  'abg-auf': () => abgUi().then((u) => u.auf()).catch(() => melde(L('Das ließ sich gerade nicht laden.', 'That could not be loaded right now.'))),
+  'abg-jetzt': () => abgUi().then((u) => u.jetzt(true)).catch(() => {}),
   'ek-laden': (e) => { Z.einkauf = { ...Z.einkauf, laden: e.dataset.l }; sichern(); zeichne(); },
   'ek-laden-neu': () => fenster(`<h2>${L('Neuer Laden', 'New shop')}</h2><form class="felder" data-form="laden"><label>${L('Name', 'Name')}<input class="feld" name="n" placeholder="${L('z. B. Wochenmarkt', 'e.g. weekly market')}" required autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Anlegen', 'Create')}</button><button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`),
-  'ek-abgehakt-weg': () => { const vorher = Z.einkauf, l = einkaufsliste(ekPosten()); const offenJe = (uid) => l.some((x) => !Z.einkauf.haken[x.schluessel] && x.aus.includes(rezept(uid)?.name));
-    Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => offenJe(p.uid)), eigene: Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]) }; ekAufraeumen(); sichern(); zeichne(); melde(L('Erledigtes entfernt', 'Done items removed'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
+  'ek-abgehakt-weg': () => { const vorher = Z.einkauf, l = einkaufsliste(ekPosten()); const offenJe = (p) => l.some((x) => !Z.einkauf.haken[x.schluessel] && x.aus.includes(ekRezept(p)?.name));
+    Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => offenJe(p)), eigene: Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]) }; ekAufraeumen(); sichern(); zeichne(); melde(L('Erledigtes entfernt', 'Done items removed'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
   'ek-leeren': () => { const vorher = Z.einkauf; Z.einkauf = { ...Z.einkauf, posten: [], haken: {}, eigene: [] }; ekAufraeumen(); sichern(); zeichne(); melde(L('Liste geleert', 'List cleared'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
   planen: () => planWahlFenster(null, s.uid),
   kosten: () => { const uid = s.uid; kostenUi().then((k) => k.oeffnen(uid)).catch((f) => melde(fehlerText(f, L('Der Rechner lädt gerade nicht.', 'The calculator does not load right now.')))); },
@@ -2548,6 +2562,7 @@ async function start() {
   let leerFuerTeil = false;
   const da = await lager.lies().catch(() => null);
   try { localStorage.setItem('rb-neu-da', '1'); } catch { /* ohne localStorage holt index.html die Startrezepte eben jedes Mal vorab */ }
+  Object.assign(ABG.siegel, da?.siegel || {});
   if (da?.zustand) { Z = { ...leererZustand(), ...da.zustand, rezepte: (da.zustand.rezepte || []).map(normalisiere) }; E = { ...E, ...(da.einstellungen || {}) }; altBilderNachtragen().catch(() => {}); }
   else {
     E.farbe = FARBEN[ausgabe.farbe] ? ausgabe.farbe : 'braun';
@@ -2567,6 +2582,7 @@ async function start() {
   history.replaceState({ ansicht: 'start' }, '', location.pathname);
   zeichne(true);
   if (uhrAktiv() || schrittLaeuft()) uhrLaden().catch(() => {});   /* Kochuhr oder Schritt-Wecker läuft schon: sie zählt aus dem gemerkten Startzeitpunkt weiter und schwebt */
+  if (E.abgleich) (globalThis.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => abgUi().then((u) => u.start()).catch(() => {}), { timeout: 4000 });
   if (geteilteAdresse) { s.web = { adresse: geteilteAdresse, text: '', stand: '', seitentext: '' }; neuFenster('web'); }
   if (teilAdresse) await empfangen(teilAdresse, { leer: leerFuerTeil, keineApp: suche.has('keine-app') });
   appLinksHoeren();

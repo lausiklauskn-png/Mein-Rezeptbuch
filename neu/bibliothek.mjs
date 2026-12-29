@@ -12,7 +12,7 @@
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
 
 /** app: { L, esc, ic, s, E(), t() (Tresor-Ordner des Kerns oder null), m() (Kern-Modul tresorordner), tresor() → Promise<t>, bereit(), stand(),
- *         klar(wahlAnbieten), waehlen(), satz(), navNeu(), fenster, fensterZu, melde, sichern(ohneBuch), W, text(), leerText(), lies(text),
+ *         klar(wahlAnbieten), waehlen(), vorWechsel() (Abgleich: letzte Änderungen festhalten), satz(), navNeu(), fenster, fensterZu, melde, sichern(ohneBuch), W, text(), leerText(), lies(text),
  *         ersetzeBuch(eingang), dazu(eingang), tresorAuto(), anzahl() } */
 export function bibliothek(app) {
   const { L, esc, ic, melde } = app;
@@ -103,7 +103,7 @@ export function bibliothek(app) {
     app.fensterZu(); if (!(await app.klar(false))) return;
     return reihe(async () => {
       const t = app.t(), offen = E().buch?.name || null;
-      if (!offen) await app.tresorAuto();
+      if (!offen) await app.tresorAuto(); await app.vorWechsel?.();
       let r, eingang;
       try { r = await app.W.mit(L('Buch wird geöffnet …', 'Opening the book …'), () => t.buchWechseln(offen, offen ? app.text() : '', E().buch, name)); eingang = app.lies(r.text); }
       catch (f) { melde(fuelle(L('Das Buch ließ sich nicht öffnen: {0}', 'The book could not be opened: {0}'), fehlerText(f))); return; }
