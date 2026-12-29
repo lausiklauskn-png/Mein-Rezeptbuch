@@ -10,7 +10,7 @@
 //  - Der Abgleich gehört zu EINEM Buch der Bibliothek. Ist ein anderes offen, ruht er für die Rezepte; die Liste läuft weiter.
 import { fest, merken, mischen, wegNehmen, schlank, wert, lebt, nachholen, grundlage } from './gleich.mjs';
 import { liste, buch, geloescht, teilVon, bilderIn, markenIn, grundAus } from './kueche.mjs';
-import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
+import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, zugangLesen, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
 
 const SCHL = (art) => 'abgleich:' + art, TAG = 86400000, BILD_MAX = 4000000, KORB = SCHL('korb'), NACHTRAG = SCHL('nachtrag'), RUHE_SCHREIBEN = 10 * 60000, BITTE_GILT = 28 * TAG, WECHSEL_WARTET = 2500;
 export const VIELE_AB = 5;
@@ -193,8 +193,8 @@ export function abgleich(app) {
     umbenannt: (alt, neu) => allein(async () => { const a = await frisch('buch'); if (a && String(a.buch).toLowerCase() === String(alt).toLowerCase()) { a.buch = neu; await app.lager.setz(SCHL('buch'), a); } }),
     /** Erstes Gerät: mit dem Zugangscode beide Fächer anlegen. */
     async beginnen(code, name, server = VORGABE) {
-      const N = netzVon(server);
-      const c = codeForm(code); if (!c) nein('codeform'); const k = await codeKennung(c), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(k, bl, app.teilTage);
+      const c = zugangLesen(code); if (!c) nein('codeform'); if (c.server && server === VORGABE) server = c.server; const N = netzVon(server);   /* eine eingefügte Einladung nennt den Server selbst */
+      const k = await codeKennung(c.code), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(k, bl, app.teilTage);
       try { await N.anlegen(k, await bund(g.buch), app.teilTage); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; }
       await allein(() => annehmen(g, name, server)); return jetzt();
     },
