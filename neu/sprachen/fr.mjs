@@ -1685,4 +1685,5 @@ export default {
   "Alle Bücher, die schon auf den Geräten sind, bleiben dort als eigene Bücher.": "Tous les livres déjà présents sur les appareils y restent comme livres personnels.",
   "Abmelden": "Déconnecter",
   "Die gemeinsame Bibliothek ist abgemeldet": "La bibliothèque partagée est déconnectée",
+  "„Vom Server“ → gemeinsame Bücher mit Freunden holen, ergänzen, „Aktualisieren“": "« Du serveur » → prendre des livres partagés avec des amis, les compléter, « Actualiser »",
 };

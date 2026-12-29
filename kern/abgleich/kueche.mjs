@@ -23,7 +23,7 @@ export function auslagern(w, hash) { if (istBildText(w)) return { '§b': hash(w)
 /** Fingerabdruck → Bild. `fehlt` sammelt, was noch nicht da ist. */
 export function einlagern(w, bild, fehlt) { if (istBildMarke(w)) { const b = bild(w['§b']); if (b) return b; fehlt.add(w['§b']); return ''; } if (Array.isArray(w)) return w.map((x) => einlagern(x, bild, fehlt)); if (w && typeof w === 'object') return Object.fromEntries(Object.entries(w).map(([k, x]) => [k, einlagern(x, bild, fehlt)])); return w; }
 /** Alle Fingerabdrücke, die im Heft gebraucht werden. */
-export function markenIn(heft) { const aus = new Set(), geh = (w) => { if (istBildMarke(w)) aus.add(w['§b']); else if (Array.isArray(w)) w.forEach(geh); else if (w && typeof w === 'object') Object.values(w).forEach(geh); }; for (const d of Object.values(heft)) if (lebt(d)) for (const x of Object.values(d)) geh(x[0]); return aus; }
+export function markenIn(heft, auchTotes = false) { const aus = new Set(), geh = (w) => { if (istBildMarke(w)) aus.add(w['§b']); else if (Array.isArray(w)) w.forEach(geh); else if (w && typeof w === 'object') Object.values(w).forEach(geh); }; for (const d of Object.values(heft)) if (auchTotes || lebt(d)) for (const x of Object.values(d)) geh(x[0]); return aus; }
 
 // ---------- Einkaufsliste ----------
 const postenListe = (e) => (Array.isArray(e?.posten) ? e.posten : []).filter((p) => p && p.uid);

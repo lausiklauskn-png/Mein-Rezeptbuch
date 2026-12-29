@@ -1682,4 +1682,5 @@ export default {
   "Alle Bücher, die schon auf den Geräten sind, bleiben dort als eigene Bücher.": "Все книги, которые уже есть на устройствах, останутся там как собственные.",
   "Abmelden": "Отключить",
   "Die gemeinsame Bibliothek ist abgemeldet": "Общая библиотека отключена",
+  "„Vom Server“ → gemeinsame Bücher mit Freunden holen, ergänzen, „Aktualisieren“": "«С сервера» → взять общие книги с друзьями, дополнить, «Обновить»",
 };

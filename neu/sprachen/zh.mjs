@@ -1682,4 +1682,5 @@ export default {
   "Alle Bücher, die schon auf den Geräten sind, bleiben dort als eigene Bücher.": "设备上已有的书都会作为各自的书保留下来。",
   "Abmelden": "退出",
   "Die gemeinsame Bibliothek ist abgemeldet": "已退出共享书库",
+  "„Vom Server“ → gemeinsame Bücher mit Freunden holen, ergänzen, „Aktualisieren“": "“从服务器” → 获取与朋友共享的书，补充内容，点“更新”",
 };

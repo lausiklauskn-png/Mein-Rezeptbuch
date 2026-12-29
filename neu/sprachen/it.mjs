@@ -1685,4 +1685,5 @@ export default {
   "Alle Bücher, die schon auf den Geräten sind, bleiben dort als eigene Bücher.": "Tutti i libri già sui dispositivi restano lì come libri propri.",
   "Abmelden": "Scollega",
   "Die gemeinsame Bibliothek ist abgemeldet": "La biblioteca condivisa è scollegata",
+  "„Vom Server“ → gemeinsame Bücher mit Freunden holen, ergänzen, „Aktualisieren“": "«Dal server» → prendere libri condivisi con amici, completarli, «Aggiorna»",
 };

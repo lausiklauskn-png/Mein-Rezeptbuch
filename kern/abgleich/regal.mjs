@@ -106,6 +106,13 @@ export function regal(app) {
     nein('streit');
   }
 
+  /** Weggenommene Bücher: nach 30 Tagen verschwindet auch ihr Inhalt vom Server, sobald jemand aus dem Kreis nachsieht. */
+  async function pflege(da) {
+    const alt = Object.entries(R.heft).filter(([x, d]) => x.startsWith('b:') && !lebt(d) && !d._k && d._weg[1] < Date.now() - 30 * TAG); if (!alt.length) return; const N = netzVon(R.server);
+    for (const [x] of alt) { const b = await je(x.slice(2)), weg = []; for (const t of TEILE) { const n = await teilName(b, t); if (da[n] === undefined) continue; const r = await N.holen(b, n); if (!r) continue; weg.push([n, r.stand]); try { for (const h of markenIn(JSON.parse(await auspacken(b, n, r.bytes)), true)) { const m = await teilName(b, 'b:' + h); if (da[m] !== undefined) weg.push([m, da[m]]); } } catch { /* unlesbar: trotzdem weg */ } } await gleichzeitig(weg, 4, ([n, s]) => N.teilWeg(b, n, s)); }
+    await verzeichnis(() => schlank(R.heft, Date.now()));
+  }
+
   // ---------- Ein Buch ----------
   const TEILE = ['kern', ...Array.from({ length: 32 }, (_, i) => `r${i}`)];
   /** Gehört das offene Buch zu einem gemeinsamen? Marke UND Name müssen passen: umbenannt ist es ein eigenes Buch. */
@@ -161,7 +168,7 @@ export function regal(app) {
     async einladung() { await laden(); muss(); const k = await kreis(); return `${app.adresse}#buecher=${b64url(JSON.stringify({ v: 1, k: hex(k.geheim), ...(R.server === SERVER ? {} : { s: R.server }), t: R.titel }))}`; },
     beitreten: (text, name) => allein(async () => { const e = einladungLesen(text) || nein('einladung'), geheim = unhex(e.geheim), b = await bund(geheim); if (R && R.fach === b.fach) return; if (R) nein('schonda'); await netzVon(e.server).liste(b); await aufnehmen(geheim, e.server, e.titel, name); await verzeichnisHolen(await netzVon(R.server).liste(await oben())); }),
     /** Nachsehen, was auf dem Server liegt. */
-    buecher: () => allein(async () => { muss(); await verzeichnisHolen(await netzVon(R.server).liste(await oben())); return eintraege(); }),
+    buecher: () => allein(async () => { muss(); const da = await netzVon(R.server).liste(await oben()); await verzeichnisHolen(da); await pflege(da).catch(() => {}); return eintraege(); }),
     /** Das offene Buch auf den Server legen. Es bekommt seine Marke sofort; wird gleich danach ein anderes geöffnet, geht jenes nicht mit. */
     hinauf(titel) {
       if (!R) return Promise.reject(new AbgleichFehler('keinregal')); const name = app.buchName(), id = hex(zufall(8)); if (!name) return Promise.reject(new AbgleichFehler('keinbuch')); if (passt(offenes())) return Promise.reject(new AbgleichFehler('schonda'));
