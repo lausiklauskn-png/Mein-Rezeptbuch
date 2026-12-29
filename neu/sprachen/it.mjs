@@ -1597,4 +1597,8 @@ export default {
   "„{0}“ steht nicht auf der Liste": "«{0}» non è nella lista",
   "„{0}“ wurde auf einem anderen Gerät gelöscht": "«{0}» è stata eliminata su un altro dispositivo",
   "„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.": "«{0}» è stata modificata su due dispositivi. Entrambe le versioni sono nel libro.",
+  "Frage offen": "Domanda in sospeso",
+  "Die Einkaufsliste wird nicht mehr abgeglichen. Bitte den Abgleich hier beenden und neu verbinden.": "La lista della spesa non viene più sincronizzata. Termina qui la sincronizzazione e collega di nuovo.",
+  "{0} Bilder sind zu groß zum Abgleichen": "{0} immagini sono troppo grandi per la sincronizzazione",
+  "andere Fassung": "altra versione",
 };

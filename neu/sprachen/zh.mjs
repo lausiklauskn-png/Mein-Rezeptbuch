@@ -1594,4 +1594,8 @@ export default {
   "„{0}“ steht nicht auf der Liste": "“{0}”不在清单上",
   "„{0}“ wurde auf einem anderen Gerät gelöscht": "“{0}”已在另一台设备上删除",
   "„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.": "“{0}”在两台设备上都有修改。两个版本都在书中。",
+  "Frage offen": "有待回答的问题",
+  "Die Einkaufsliste wird nicht mehr abgeglichen. Bitte den Abgleich hier beenden und neu verbinden.": "购物清单已不再同步。请在此结束同步并重新连接。",
+  "{0} Bilder sind zu groß zum Abgleichen": "{0} 张图片太大，无法同步",
+  "andere Fassung": "另一版本",
 };

@@ -2,21 +2,25 @@
 // Ab Werk aus. Läuft nur, solange die App offen ist.
 //  - Zwei Fächer: `liste` und `buch`. Wer nur die Liste teilt, bekommt den Schlüssel des Buchs nie.
 //  - Zustand und Merker werden in EINEM Schreiben gespeichert (`schreibe`); beide tragen dasselbe Siegel. Passt es nicht (zweites Fenster, Absturz, altes Buch geöffnet), gilt, was im Heft steht:
-//    dann wird hier nichts als gelöscht verstanden. Sonst löschte ein veralteter Stand auf allen Geräten.
-//  - Fehlen auf einmal viele Rezepte, fragt die App, bevor es woanders verschwindet (`frage: 'viele'`), ebenso nach „Ersetzen“ (`frage: 'ersetzt'`).
+//    dann wird hier nichts als gelöscht verstanden. Sonst löschte ein veralteter Stand auf allen Geräten. Weiß dieses Fenster noch, von welchem Stand es ausging (`basis`), gilt genau das, was
+//    sich seitdem hier geändert hat (`nachholen`): so überlebt eine Bearbeitung ein zweites Fenster und ein gescheitertes Speichern.
+//  - Fehlen auf einmal viele Rezepte, fragt die App, bevor es woanders verschwindet (`frage: 'viele'`), ebenso nach „Ersetzen“ (`frage: 'ersetzt'`). Bearbeitungen gelten auch, solange die Frage offen ist.
+//  - Der Server behält jeden Teil nur einige Tage. Neu hingelegt wird von selbst nur das kleine Verzeichnis (Teil `kern`); darin steht je Teil, was zuletzt galt (`dir`). Wer etwas anderes hat,
+//    legt es hin, dann ergänzen es die anderen. Bilder gehen nur dann noch einmal hinaus, wenn ein Gerät sagt, dass sie ihm fehlen (`g:<Gerät>.b`). Sonst ginge jede Woche alles neu über die Leitung.
 //  - Der Abgleich gehört zu EINEM Buch der Bibliothek. Ist ein anderes offen, ruht er für die Rezepte; die Liste läuft weiter.
-import { fest, merken, mischen, wegNehmen, schlank, wert, lebt } from './gleich.mjs';
-import { liste, buch, geloescht, teilVon, bilderIn, markenIn } from './kueche.mjs';
+import { fest, merken, mischen, wegNehmen, schlank, wert, lebt, nachholen, grundlage } from './gleich.mjs';
+import { liste, buch, geloescht, teilVon, bilderIn, markenIn, grundAus } from './kueche.mjs';
 import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
 
-const SCHL = (art) => 'abgleich:' + art, TAG = 86400000, WAISE_TAGE = 14, BILD_MAX = 4000000;
+const SCHL = (art) => 'abgleich:' + art, TAG = 86400000, BILD_MAX = 4000000, KORB = SCHL('korb'), NACHTRAG = SCHL('nachtrag'), RUHE_SCHREIBEN = 10 * 60000, WECHSEL_WARTET = 2500;
 export const VIELE_AB = 5;
 
 /** app: { lager, zustand(), setze(z, { art, kopien, weg }), schreibe(dazu) → Zusage (Zustand und `dazu` in einem Schreiben), siegel { liste, buch }, buchName(), kopieName(name, geraet), gemeldet(lage), arten?: { liste, buch } einer App mit anderer Datenform (Mixarium), server?: Vorgabe-Adresse, sperre?: Name } */
 export function abgleich(app) {
   const ARTEN = app.arten || { liste, buch };
   const netze = {}, netzVon = (server) => (netze[server] ||= netz(server)), VORGABE = app.server || SERVER, abl = { liste: null, buch: null }, buende = {}, frage = {}, offen = { liste: 1, buch: 1 };   /* nach dem Start einmal nachsehen, was sich hier geändert hat */
-  let geladen = false, laeuft = null, nochmal = false, verbindung = null, bilderLauf = null, bilderStand = null;
+  const basis = {}, ersetztVon = {}, zuletzt = {}, alles = {}, unlesbar = new Map();
+  let geladen = false, laeuft = null, nochmal = false, verbindung = null, bilderLauf = null, bilderStand = null, korb = [], nachtrag = [];
 
   // ---------- Bilder: Text ↔ Fingerabdruck ----------
   const hashVon = new Map(), bildVon = new Map();   /* Text → Hash, Hash → Text. Die Texte liegen ohnehin im Zustand; der Browser vergleicht gleiche Texte sofort. */
@@ -26,98 +30,121 @@ export function abgleich(app) {
   function aufraeumen() { const z = app.zustand(), da = bilderIn([z.rezepte, z.notizen, z.kategorien?.namen]); for (const [t, h] of hashVon) if (!da.has(t)) { hashVon.delete(t); if (bildVon.get(h) === t) bildVon.delete(h); } }
 
   // ---------- Ablage ----------
-  async function laden() { if (!geladen) { for (const art of Object.keys(ARTEN)) abl[art] = await app.lager.hol(SCHL(art)); geladen = true; } }
+  async function laden() { if (!geladen) { for (const art of Object.keys(ARTEN)) abl[art] = await app.lager.hol(SCHL(art)); korb = (await app.lager.hol(KORB)) || []; nachtrag = (await app.lager.hol(NACHTRAG)) || []; geladen = true; } }
+  const flachRoh = (art, a) => ARTEN[art].flach(app.zustand(), a.heft, a.geraet, { hash, roh: true });
   async function frisch(art) { abl[art] = await app.lager.hol(SCHL(art)); return abl[art]; }   /* ein zweites Fenster kann weitergearbeitet haben */
   const bundVon = async (a) => (buende[a.fach] ||= await bund(await aufschliessen(a)));
   /** Zustand, Merker und Siegel zusammen. */
-  async function festhalten(...arten) { const alt = { ...app.siegel }, dazu = {}; for (const art of arten) { const s = hex(zufall(6)); abl[art].siegel = s; app.siegel[art] = s; dazu[SCHL(art)] = abl[art]; } try { await app.schreibe(dazu); } catch (e) { Object.assign(app.siegel, alt); throw e; } }
+  async function festhalten(...arten) { const alt = { ...app.siegel }, altA = {}, neu = {}, dazu = {};
+    for (const art of arten) { const s = hex(zufall(6)), a = abl[art]; altA[art] = a.siegel; a.siegel = s; app.siegel[art] = s; dazu[SCHL(art)] = a; neu[art] = { siegel: s, grund: grundlage(a.heft, flachRoh(art, a)) }; if (art === 'buch') dazu[KORB] = korb; }
+    try { await app.schreibe(dazu); for (const art of arten) { basis[art] = neu[art]; abl[art].gesichert = Date.now(); } } catch (e) { for (const art of arten) { abl[art].siegel = altA[art]; if (app.siegel[art] === neu[art].siegel) app.siegel[art] = alt[art]; abl[art].nichtFest = true; } throw e; } }
 
-  /** Was hier geändert wurde, bekommt seine Zeit. Läuft ohne Warten, damit niemand dazwischen etwas ändert. Rückgabe: true, wenn etwas neu ist. */
+  /** Was hier geändert wurde, bekommt seine Zeit. Läuft ohne Warten, damit niemand dazwischen etwas ändert. Rückgabe: { n: so viel ist neu, frage: true, wenn erst jemand antworten muss }. */
   function lokal(art, a, entscheidung) {
-    const A = ARTEN[art], z = app.zustand(), jetzt = Date.now(), flach = A.flach(z, a.heft, a.geraet, { hash, halb: a.halb }), s = app.siegel[art]; let n = 0, gilt = a.siegel === s;
-    if (s === 'ersetzt') { if (!entscheidung) { frage[art] = { art: 'ersetzt' }; return null; } gilt = entscheidung === 'hier'; if (!gilt) app.siegel[art] = ''; }
+    const A = ARTEN[art], z = app.zustand(), jetzt = Date.now(), flach = A.flach(z, a.heft, a.geraet, { hash, halb: a.halb }), s = app.siegel[art]; let n = 0, gilt = a.siegel === s, offeneFrage = null;
+    const nach = (grund) => { const m = nachholen(a.heft, grund, flachRoh(art, a), a.geraet, jetzt, { loeschbar: A.loeschbar, kopieName: (x, g) => app.kopieName(x, wert(a.heft[`g:${g}`], 'name') || '') }); n += m.n; };
+    if (s === 'ersetzt') {
+      ersetztVon[art] ||= grundlage(a.heft, flachRoh(art, a));
+      if (!entscheidung) { frage[art] = { art: 'ersetzt' }; return { n: 0, frage: true }; }
+      gilt = entscheidung === 'hier'; if (!gilt) { const g = ersetztVon[art]; app.siegel[art] = ''; const da = Object.fromEntries(Object.keys(g.flach).filter((id) => a.heft[id]).map((id) => [id, g.flach[id]])); nach({ ...g, flach: da }); } delete ersetztVon[art];
+    } else if (!gilt && basis[art] && basis[art].siegel === s) nach(basis[art].grund);
     if (!gilt) for (const id of Object.keys(flach)) if (a.heft[id]) delete flach[id];
     if (gilt) {
       const weg = geloescht(A, flach, a.heft, a.hier), rw = weg.filter((id) => id.startsWith('r:'));
-      if (art === 'buch' && rw.length > VIELE_AB && rw.length * 3 > (a.hier || []).filter((id) => id.startsWith('r:')).length && s !== 'ersetzt') {
-        if (!entscheidung) { frage[art] = { art: 'viele', zahl: rw.length }; return null; }
-        if (entscheidung === 'dort') { a.siegel = ''; delete frage[art]; return lokal(art, a); }
-      }
-      n += wegNehmen(a.heft, weg, a.geraet, jetzt);
+      if (art === 'buch' && !entscheidung && s !== 'ersetzt' && rw.length > VIELE_AB && rw.length * 3 > (a.hier || []).filter((id) => id.startsWith('r:')).length) offeneFrage = { art: 'viele', zahl: rw.length };
+      else if (entscheidung === 'dort' && s !== 'ersetzt') a.siegel = '-';
+      else n += wegNehmen(a.heft, weg, a.geraet, jetzt);
     }
-    delete frage[art];
     const zeit = A.zeit(z, jetzt, a.heft, a.erst && a.gast); n += merken(a.heft, flach, a.geraet, zeit);
-    const ich = `g:${a.geraet}`; if (wert(a.heft[ich], 'name') !== a.name) n += merken(a.heft, { [ich]: { name: a.name } }, a.geraet, () => jetzt);
-    return n > 0;
+    const ich = `g:${a.geraet}`, bitte = a.bitte?.length ? a.bitte : null; if (wert(a.heft[ich], 'name') !== a.name || fest(wert(a.heft[ich], 'b')) !== fest(bitte)) n += merken(a.heft, { [ich]: { name: a.name, b: bitte } }, a.geraet, () => jetzt);
+    if (offeneFrage) { frage[art] = offeneFrage; return { n, frage: true }; } delete frage[art];
+    return { n, frage: false };
   }
   /** Das Heft gilt: was darin anders ist als hier, kommt in den Zustand. */
   function anwenden(art, a, kopien) {
     const z = app.zustand(), A = ARTEN[art]; let r;
     if (art === 'liste') r = { zustand: A.anwenden(z, a.heft), halb: {}, fehlt: new Set(), weg: [] }; else r = A.anwenden(z, a.heft, { hash, bild: (h) => bildVon.get(h) });
     const anders = r.zustand !== z; if (anders) app.setze(r.zustand, { art, kopien, weg: r.weg, vorher: z, erst: !!a.erst });
-    a.halb = r.halb; a.hier = Object.keys(A.flach(app.zustand(), a.heft, a.geraet, { hash, roh: true })); a.fehlt = r.fehlt.size;
-    if (r.weg.length) a.korb = [...r.weg.map((x) => ({ zeit: Date.now(), rezept: x })), ...(a.korb || [])].filter((x) => x.zeit > Date.now() - 30 * TAG).slice(0, 60);
+    a.halb = r.halb; a.hier = Object.keys(flachRoh(art, a)); a.fehlt = r.fehlt.size;
+    if (r.weg.length) korb = [...r.weg.map((x) => ({ zeit: Date.now(), rezept: x })), ...korb].filter((x) => x.zeit > Date.now() - 30 * TAG);   /* ohne Obergrenze: was hier steht, gibt es sonst nirgends mehr */
     return anders;
   }
+  /** Was beim Wechsel des Buchs nicht mehr eingetragen werden konnte (der Server antwortete gerade nicht). */
+  function nachtragen_(a) { if (!nachtrag.length) return 0; let n = 0; for (const x of nachtrag) if (x.geraet === a.geraet) n += nachholen(a.heft, x.grund, x.flach, a.geraet, x.zeit, { loeschbar: x.viele ? null : ARTEN.buch.loeschbar, kopieName: (k, g) => app.kopieName(k, wert(a.heft[`g:${g}`], 'name') || '') }).n; nachtrag = []; return n; }
   /** Ein anderes Buch offen? Umbenannt (gleicher Inhalt, passendes Siegel) zählt nicht. */
   function ruht(a) { const n = app.buchName(); if (a.buch === n) return false; if (app.siegel.buch === a.siegel) { a.buch = n; return false; } return true; }
 
   async function runde(art, entscheidung) {
-    const a = await frisch(art); if (!a) return null; const b = await bundVon(a), N = netzVon(a.server);
-    if (art === 'buch' && ruht(a)) { a.ruht = true; return a; } a.ruht = false;
-    let anders = false, eigenes = false; const v0 = offen[art];
+    const a = await frisch(art); if (!a) return null; const b = await bundVon(a), N = netzVon(a.server), vorher = fest([a.fehler, a.ruht]); a.zuletzt = Math.max(a.zuletzt || 0, zuletzt[art] || 0); const hiess = a.buch; let schreiben = false;
+    if (art === 'buch' && nachtrag.length) { nachtragen_(a); await app.lager.setz(SCHL(art), a); await app.lager.weg(NACHTRAG); }
+    if (art === 'buch' && ruht(a)) { if (!a.ruht) { a.ruht = true; await app.lager.setz(SCHL(art), a); } return a; } if (a.ruht || a.buch !== hiess) schreiben = true; a.ruht = false;
+    let anders = false; const v0 = offen[art], kopieName = (h) => ({ kopieName: (n, g) => app.kopieName(n, [a.heft, ...h].map((x) => wert(x[`g:${g}`], 'name')).find(Boolean) || '') });
     try {
-      if (offen[art] || entscheidung || a.erst || a.siegel !== app.siegel[art]) { await hashen(); eigenes = lokal(art, a, entscheidung); if (eigenes === null) return a; }
-      const erzwungen = a.siegel !== app.siegel[art]; if (eigenes || erzwungen) { anders = anwenden(art, a, []) || anders; await festhalten(art); }   /* Änderungen von hier bekommen ihre Zeit, auch ohne Netz */
+      if (offen[art] || entscheidung || a.erst || a.siegel !== app.siegel[art] || fest(wert(a.heft[`g:${a.geraet}`], 'b')) !== fest(a.bitte?.length ? a.bitte : null)) {
+        do await hashen(); while (!alleGehasht()); const l = lokal(art, a, entscheidung); if (l.frage) { if (l.n) await festhalten(art); return a; }
+        if (l.n || a.siegel !== app.siegel[art]) { anders = anwenden(art, a, []) || anders; await festhalten(art); }   /* Änderungen von hier bekommen ihre Zeit, auch ohne Netz */
+        else if (basis[art]?.siegel !== a.siegel) basis[art] = { siegel: a.siegel, grund: grundAus(a) }; }
       for (let versuch = 0; ; versuch++) {
-        const da = await N.liste(b), bekannt = a.teile, fern = [], geholt = {}, kaputt = [], meine = new Map(), bildNamen = new Map();
-        for (const id of Object.keys(a.heft)) meine.set(teilVon(art, id), 0); meine.set('kern', 0); if (art === 'buch') for (let i = 0; i < 32; i++) meine.set(`r${i}`, 0);
-        const namen = new Map(); for (const t of meine.keys()) namen.set(await teilName(b, t), t);
-        for (const n of Object.keys(bekannt)) if (!da[n]) delete bekannt[n];   /* fehlt dort etwas, geht es noch einmal hin */
+        const da = await N.liste(b), bekannt = a.teile, fern = [], geholt = {}, kaputt = [], meine = new Set(['kern']);
+        for (const id of Object.keys(a.heft)) meine.add(teilVon(art, id)); if (art === 'buch') for (let i = 0; i < 32; i++) meine.add(`r${i}`);
+        const namen = new Map(); for (const t of meine) namen.set(await teilName(b, t), t);
+        for (const n of Object.keys(bekannt)) if (!da[n]) { delete bekannt[n]; schreiben = true; }
         await gleichzeitig(Object.entries(da).filter(([n, s]) => namen.has(n) && bekannt[n]?.stand !== s), 4, async ([n]) => { const r = await N.holen(b, n); if (!r) return; try { const t = await auspacken(b, n, r.bytes), h = JSON.parse(t); if (!h || typeof h !== 'object') throw 0; geholt[n] = { stand: r.stand, inhalt: await sha(t) }; fern.push(h); } catch { geholt[n] = { stand: r.stand, inhalt: '' }; kaputt.push(n); } });
         if (fern.length) {
           do await hashen(); while (!alleGehasht());
-          if (a.erst && art === 'buch') { const z = app.zustand(), g = ARTEN.buch.angleichen(z, Object.assign({}, ...fern)); if (g !== z) { app.setze(g, { art, kopien: [], weg: [], still: true, vorher: z }); a.heft = {}; a.hier = []; } }
-          if (lokal(art, a, entscheidung) === null) return a;
-          const kopien = [], wer = (g) => [a.heft, ...fern].map((h) => wert(h[`g:${g}`], 'name')).find(Boolean) || ''; for (const h of fern) kopien.push(...mischen(a.heft, h, { kopieName: (n, g) => app.kopieName(n, wer(g)) }).kopien);
+          if (a.erst && ARTEN[art].angleichen) { const z = app.zustand(), g = ARTEN[art].angleichen(z, Object.assign({}, ...fern), a.geraet); if (g !== z) { app.setze(g, { art, kopien: [], weg: [], still: true, vorher: z }); a.heft = {}; a.hier = []; offen.liste++; nochmal ||= true; } }
+          const l = lokal(art, a, entscheidung); if (l.frage) { if (l.n) await festhalten(art); return a; }
+          const kopien = []; for (const h of fern) kopien.push(...mischen(a.heft, h, kopieName(fern)).kopien);
           anders = anwenden(art, a, kopien) || anders;
         }
         schlank(a.heft, Date.now()); Object.assign(bekannt, geholt); a.erst = false; if (fern.length || kaputt.length) await festhalten(art);
-        const teile = {}; for (const [id, d] of Object.entries(a.heft)) (teile[teilVon(art, id)] ||= {})[id] = d; let streit = false;
-        const hinaus = []; for (const [n, t] of namen) if (teile[t] || kaputt.includes(n)) { const inhalt = fest(teile[t] || {}), s = await sha(inhalt); if (bekannt[n]?.inhalt !== s) hinaus.push([n, inhalt, s]); }
-        await gleichzeitig(hinaus, 3, async ([n, inhalt, s]) => { const st = await N.legen(b, n, bekannt[n]?.stand || 0, await verpacken(b, n, inhalt)); if (st === null) { streit = true; if (bekannt[n]) bekannt[n].stand = -1; return; } bekannt[n] = { stand: st, inhalt: s }; });
-        if (hinaus.length) await app.lager.setz(SCHL(art), a);
-        if (!streit) { if (art === 'buch') bilderPlanen(a, b, da, new Set(namen.keys())); break; }
+        const teile = {}, dir = (a.heft.dir ||= {}); for (const t of namen.values()) if (t !== 'kern') teile[t] = {}; for (const [id, d] of Object.entries(a.heft)) if (id !== 'dir') (teile[teilVon(art, id)] ||= {})[id] = d; let streit = false;
+        const fertig = (t, s) => { if (t !== 'kern' && dir[t]?.[0] !== s) dir[t] = [s, Math.max(Date.now(), (dir[t]?.[1] || 0) + 1), a.geraet]; };
+        const legen = async ([n, inhalt, s, t]) => { schreiben = true; const st = await N.legen(b, n, bekannt[n]?.stand || 0, await verpacken(b, n, inhalt)); if (st === null) { streit = true; if (bekannt[n]) bekannt[n].stand = -1; return; } bekannt[n] = { stand: st, inhalt: s }; fertig(t, s); };
+        const hinaus = []; let kern = null;
+        for (const [n, t] of namen) { if (t === 'kern') { kern = n; continue; } const inhalt = fest(teile[t]), s = await sha(inhalt), leer = inhalt === '{}';
+          if (bekannt[n]?.inhalt === s) { fertig(t, s); continue; } if (!da[n] && !alles[art] && (dir[t] ? dir[t][0] === s : leer)) continue;   /* verfallen und überall gleich: bleibt weg, bis es jemand braucht */
+          if (!da[n] && alles[art] && leer) continue; hinaus.push([n, inhalt, s, t]); }
+        await gleichzeitig(hinaus, 3, legen);
+        { const inhalt = fest({ ...teile.kern, ...(Object.keys(dir).length ? { dir } : {}) }), s = await sha(inhalt); if (bekannt[kern]?.inhalt !== s) await legen([kern, inhalt, s, 'kern']); }
+        if (schreiben) { await app.lager.setz(SCHL(art), a); a.gesichert = Date.now(); schreiben = false; }
+        if (!streit) { delete alles[art]; if (art === 'buch') bilderPlanen(a, b, da); break; }
         if (versuch > 6) throw new AbgleichFehler('streit'); await new Promise((r) => setTimeout(r, 150 + Math.random() * 500));
       }
-      a.zuletzt = Date.now(); a.fehler = ''; if (offen[art] === v0) offen[art] = 0;
+      a.zuletzt = zuletzt[art] = Date.now(); a.fehler = ''; if (offen[art] === v0) offen[art] = 0;
     } catch (e) {
       const f = e instanceof AbgleichFehler ? e.art : (globalThis.console?.warn?.('Abgleich', e), 'unbekannt');
       if (f === 'beendet') { await vergessen(art); return { beendet: true }; } a.fehler = f;
     }
-    await app.lager.setz(SCHL(art), a).catch(() => {}); a.neuGeschrieben = anders; return a;
+    if (a.nichtFest) delete a.nichtFest;   /* das Speichern ist gescheitert: der Merker auf der Platte passt noch zum Zustand auf der Platte, er bleibt */
+    else if (schreiben || fest([a.fehler, a.ruht]) !== vorher || Date.now() - (a.gesichert || 0) > RUHE_SCHREIBEN) { a.gesichert = Date.now(); await app.lager.setz(SCHL(art), a).catch(() => {}); }
+    a.neuGeschrieben = anders; return a;
   }
 
   // ---------- Bilder: nach den Texten, höchstens drei zugleich, nie über mobile Daten ----------
   const mobil = () => { try { return navigator.connection?.type === 'cellular'; } catch { return false; } };
-  function bilderPlanen(a, b, da, teile) { bilderLauf ||= bilderRunde(a, b, da, teile).catch(() => {}).finally(() => { bilderLauf = null; melden(); }); }
-  async function bilderRunde(a, b, da, teile) {
+  function bilderPlanen(a, b, da) { bilderLauf ||= bilderRunde(a, b, da).catch(() => {}).finally(() => { bilderLauf = null; melden(); }); }
+  async function bilderRunde(a, b, da) {
     const N = netzVon(a.server);
-    const soll = markenIn(a.heft), name = new Map(); for (const h of soll) name.set(h, await teilName(b, 'b:' + h)); const alle = new Set(name.values());
-    const hoch = [...soll].filter((h) => bildVon.has(h) && !da[name.get(h)] && bildVon.get(h).length * 0.75 < BILD_MAX), runter = [...soll].filter((h) => !bildVon.has(h) && da[name.get(h)]);
-    const B = (bilderStand = { hoch: hoch.length, runter: runter.length, wartet: mobil() && hoch.length + runter.length > 0, neu: 0 }); if (hoch.length + runter.length) melden(); if (B.wartet) return;
-    await gleichzeitig(runter, 3, async (h) => { const r = await N.holen(b, name.get(h)); if (r) try { const t = await bildAuspacken(b, name.get(h), r.bytes); if ((await sha(t)).slice(0, 32) === h) { bildVon.set(h, t); hashVon.set(t, h); B.neu++; } } catch { /* unlesbar: bleibt offen */ } B.runter--; if (B.neu >= 8) await einsetzen(); melden(); });
+    const soll = markenIn(a.heft), name = new Map(); for (const h of soll) name.set(h, await teilName(b, 'b:' + h));
+    /* `lag`: war schon einmal auf dem Server. Fehlt es dort, ist es verfallen; hinaus geht es dann erst wieder, wenn ein anderes Gerät darum bittet. */
+    const lag = new Set((a.lag || []).filter((h) => soll.has(h))), bitten = new Set(Object.entries(a.heft).filter(([id, d]) => id.startsWith('g:') && id !== `g:${a.geraet}` && lebt(d)).flatMap(([, d]) => { const l = wert(d, 'b'); return Array.isArray(l) ? l : []; }));
+    for (const h of soll) if (da[name.get(h)]) lag.add(h);
+    const hoch = [...soll].filter((h) => bildVon.has(h) && !da[name.get(h)] && (!lag.has(h) || bitten.has(h))), passt = hoch.filter((h) => bildVon.get(h).length * 0.75 < BILD_MAX), runter = [...soll].filter((h) => !bildVon.has(h) && da[name.get(h)]);
+    const B = (bilderStand = { hoch: passt.length, runter: runter.length, wartet: mobil() && passt.length + runter.length > 0, neu: 0, zuGross: hoch.length - passt.length, voll: false }); if (passt.length + runter.length) melden(); if (B.wartet) return;
+    await gleichzeitig(runter, 3, async (h) => { const n = name.get(h), r = await N.holen(b, n); if (r) { let gut = false; try { const t = await bildAuspacken(b, n, r.bytes); if ((await sha(t)).slice(0, 32) === h) { bildVon.set(h, t); hashVon.set(t, h); B.neu++; gut = true; } } catch { /* unlesbar */ }
+      if (!gut && (unlesbar.get(h) || 0) < 2) { unlesbar.set(h, (unlesbar.get(h) || 0) + 1); if (await N.teilWeg(b, n, r.stand).catch(() => false)) delete da[n]; } } B.runter--; if (B.neu >= 8) await einsetzen(); melden(); });   /* kaputt angekommen: weg damit, dann schickt es neu, wer es hat */
     await einsetzen();
-    await gleichzeitig(hoch, 3, async (h) => { const t = bildVon.get(h); if (t) await N.legen(b, name.get(h), 0, await bildVerpacken(b, name.get(h), t)); B.hoch--; melden(); });
-    /* Bilder, die niemand mehr braucht, räumt erst nach zwei Wochen jemand weg; braucht sie doch wieder einer, schickt er sie neu. */
-    const jetzt = Date.now(), w = a.waisen || {}, neu = {}; for (const n of Object.keys(da)) if (!teile.has(n) && !alle.has(n)) { neu[n] = w[n] || jetzt; if (jetzt - neu[n] > WAISE_TAGE * TAG && await N.teilWeg(b, n, da[n]).catch(() => false)) delete neu[n]; } if (fest(neu) !== fest(w)) await allein(async () => { const x = await frisch('buch'); if (x) { x.waisen = neu; await app.lager.setz(SCHL('buch'), x); } }); aufraeumen();
-    async function einsetzen() { if (!B.neu) return; B.neu = 0; await allein(async () => { const x = await frisch('buch'); if (!x || ruht(x)) return; do await hashen(); while (!alleGehasht()); if (lokal('buch', x) === null) return; const an = anwenden('buch', x, []); await festhalten('buch'); if (an) melden({ bilder: true }); }); }
+    await gleichzeitig(passt, 3, async (h) => { const t = bildVon.get(h); if (t && !B.voll) try { await N.legen(b, name.get(h), 0, await bildVerpacken(b, name.get(h), t)); lag.add(h); } catch (e) { if (e?.art !== 'voll') throw e; B.voll = true; } B.hoch--; melden(); });
+    const bitte = [...soll].filter((h) => !bildVon.has(h) && !da[name.get(h)]).sort().slice(0, 400), lagListe = [...lag].sort(); let um = false;
+    if (fest(lagListe) !== fest(a.lag || []) || fest(bitte) !== fest(a.bitte || [])) await allein(async () => { const x = await frisch('buch'); if (!x) return; um = fest(bitte) !== fest(x.bitte || []); x.lag = lagListe; x.bitte = bitte; await app.lager.setz(SCHL('buch'), x); }); aufraeumen(); if (um) void jetzt();
+    async function einsetzen() { if (!B.neu) return; B.neu = 0; await allein(async () => { const x = await frisch('buch'); if (!x || ruht(x)) return; do await hashen(); while (!alleGehasht()); const l = lokal('buch', x); if (l.frage) return; const an = anwenden('buch', x, []); await festhalten('buch'); if (an) melden({ bilder: true }); }); }
   }
 
   // ---------- Takt ----------
   /** Nie zwei Runden zugleich, auch nicht aus zwei Fenstern. */
   const allein = (tun) => { const l = globalThis.navigator?.locks; return l ? l.request('kueche-abgleich-' + (app.sperre || ''), tun) : (allein.kette = (allein.kette || Promise.resolve()).then(tun, tun)); };
-  const lage = () => { const L = (a, art) => (a ? { an: true, name: a.name, zuletzt: a.zuletzt || 0, fehler: a.fehler || '', ruht: !!a.ruht, buch: a.buch || '', frage: frage[art] || null, bilder: art === 'buch' ? bilderStand : null, fehlt: a.fehlt || 0, korb: (a.korb || []).length, geraete: Object.keys(a.heft).filter((id) => id.startsWith('g:') && lebt(a.heft[id])).map((id) => ({ name: String(wert(a.heft[id], 'name') || ''), ich: id === `g:${a.geraet}` })) } : null); return { liste: L(abl.liste, 'liste'), buch: L(abl.buch, 'buch'), laeuft: !!laeuft }; };
+  const lage = () => { const L = (a, art) => (a ? { an: true, name: a.name, zuletzt: a.zuletzt || 0, fehler: a.fehler || '', ruht: !!a.ruht, buch: a.buch || '', frage: frage[art] || null, frageBuch: frage.buch || null, bilder: art === 'buch' ? bilderStand : null, fehlt: a.fehlt || 0, korb: art === 'buch' ? korb.length : 0, nurGast: !!a.gast && !abl.buch, geraete: Object.keys(a.heft).filter((id) => id.startsWith('g:') && lebt(a.heft[id])).map((id) => ({ name: String(wert(a.heft[id], 'name') || ''), ich: id === `g:${a.geraet}` })) } : null); return { liste: L(abl.liste, 'liste'), buch: L(abl.buch, 'buch'), laeuft: !!laeuft }; };
   const melden = (mehr = {}) => { try { app.gemeldet({ ...lage(), ...mehr }); } catch { /* eine Anzeige hält den Abgleich nicht an */ } };
   async function eineRunde(entscheidungen = {}) { return allein(async () => { let anders = false, beendet = ''; for (const art of Object.keys(ARTEN)) { if (!(await frisch(art))) continue; const a = await runde(art, entscheidungen[art]); if (a?.beendet) beendet = art; else if (a) { abl[art] = a; anders = anders || a.neuGeschrieben; delete a.neuGeschrieben; } } return { anders, beendet }; }); }
   function jetzt(entscheidungen) {
@@ -127,8 +154,8 @@ export function abgleich(app) {
   }
 
   // ---------- Einrichten ----------
-  async function vergessen(art) { abl[art] = null; delete frage[art]; delete app.siegel[art]; await app.lager.weg(SCHL(art)); }
-  const neueAblage = async (art, geheim, name, server) => ({ server, fach: (await bund(geheim)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: String(name || '').trim().slice(0, 40) || '?', heft: {}, teile: {}, hier: [], halb: {}, erst: true, siegel: '', zuletzt: 0, fehler: '', ...(art === 'buch' ? { buch: app.buchName(), korb: [] } : {}) });
+  async function vergessen(art) { abl[art] = null; delete frage[art]; delete app.siegel[art]; delete basis[art]; delete ersetztVon[art]; delete zuletzt[art]; await app.lager.weg(SCHL(art)); if (art === 'buch') { korb = []; nachtrag = []; await app.lager.weg(KORB); await app.lager.weg(NACHTRAG); } }
+  const neueAblage = async (art, geheim, name, server) => ({ server, fach: (await bund(geheim)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: String(name || '').trim().slice(0, 40) || '?', heft: {}, teile: {}, hier: [], halb: {}, erst: true, siegel: '', zuletzt: 0, fehler: '', ...(art === 'buch' ? { buch: app.buchName() } : {}) });
   async function annehmen(geheimnisse, name, server, gast = false) { for (const art of Object.keys(ARTEN)) if (geheimnisse[art]) { const a = await neueAblage(art, geheimnisse[art], name, server); a.gast = gast; offen[art]++; abl[art] = a; app.siegel[art] = ''; await festhalten(art); } }
 
   return {
@@ -137,7 +164,15 @@ export function abgleich(app) {
     /** Hier wurde etwas geändert (die App ruft es beim Speichern). */
     geaendert() { offen.liste++; offen.buch++; },
     /** Vor dem Wechsel auf ein anderes Buch: was hier zuletzt geändert wurde, bekommt noch seine Zeit. */
-    vorWechsel: () => allein(async () => { const a = await frisch('buch'); if (!a || ruht(a)) return; do await hashen(); while (!alleGehasht()); if (lokal('buch', a)) await festhalten('buch'); }),
+    async vorWechsel() {
+      if (!abl.buch) return; do await hashen(); while (!alleGehasht()); let spaet = false;
+      const tun = allein(async () => { if (spaet) return; const a = await frisch('buch'); if (!a || ruht(a)) return; do await hashen(); while (!alleGehasht()); if (spaet) return; await (lokal('buch', a).n ? festhalten('buch') : app.lager.setz(SCHL('buch'), a)); }).catch(() => {});
+      if (await Promise.race([tun.then(() => true), new Promise((r) => setTimeout(() => r(false), app.wechselWartet ?? WECHSEL_WARTET))])) return;
+      spaet = true; const a = abl.buch, s = app.siegel.buch, grund = basis.buch?.siegel === s ? basis.buch.grund : a.siegel === s ? grundAus(a) : null; if (!grund || a.ruht) return;   /* der Server antwortet gerade nicht: merken, die nächste Runde trägt es ein. Der Wechsel wartet nicht. */
+      const flach = flachRoh('buch', a), weg = Object.keys(grund.flach).filter((id) => id.startsWith('r:') && !flach[id]).length; nachtrag.push({ geraet: a.geraet, zeit: Date.now(), grund, flach, viele: s === 'ersetzt' || weg > VIELE_AB }); if (s === 'ersetzt') nachtrag.pop(); await app.lager.setz(NACHTRAG, nachtrag);
+    },
+    /** Ein Buch der Bibliothek heißt jetzt anders: der Abgleich gehört weiter zu ihm. */
+    umbenannt: (alt, neu) => allein(async () => { const a = await frisch('buch'); if (a && String(a.buch).toLowerCase() === String(alt).toLowerCase()) { a.buch = neu; await app.lager.setz(SCHL('buch'), a); } }),
     /** Erstes Gerät: mit dem Zugangscode beide Fächer anlegen. */
     async beginnen(code, name, server = VORGABE) {
       const N = netzVon(server);
@@ -147,7 +182,7 @@ export function abgleich(app) {
     },
     /** Weiteres Gerät dazuholen. nur: 'liste' gibt nur die Einkaufsliste weiter. */
     async einladen(nur, zeige, fragen) {
-      await jetzt(); const l = abl.liste; if (!l) nein('aus'); if (l.fehler) nein(l.fehler); if (nur !== 'liste' && !abl.buch) nein('aus');
+      await laeuft?.catch(() => {}); alles.liste = alles.buch = true; await jetzt(); const l = abl.liste; if (!l) nein(abl.buch ? 'listeaus' : 'aus'); if (l.fehler) nein(l.fehler); if (nur !== 'liste' && !abl.buch) nein('aus');
       const v = (verbindung = { ende: false }), paket = { v: 1, liste: hex(await aufschliessen(l)), ...(nur !== 'liste' ? { buch: hex(await aufschliessen(abl.buch)) } : {}) };
       return ladeEin(netzVon(l.server), await bundVon(l), paket, { zeige, frage: fragen, v, takt: app.takt });
     },
@@ -161,11 +196,12 @@ export function abgleich(app) {
     entscheiden: (was) => jetzt({ buch: was }),
     /** Das gerade offene Buch abgleichen statt des bisherigen: seine Rezepte kommen dazu, gelöscht wird nichts. */
     diesesBuch: () => allein(async () => { const a = await frisch('buch'); if (a) { a.buch = app.buchName(); app.siegel.buch = ''; a.siegel = '-'; await app.lager.setz(SCHL('buch'), a); } }).then(() => jetzt()),
-    korb: () => (abl.buch?.korb || []).map((x) => ({ zeit: x.zeit, uid: x.rezept.uid, name: x.rezept.name })),
+    korb: () => korb.map((x) => ({ zeit: x.zeit, uid: x.rezept.uid, name: x.rezept.name })),
     /** Ein anderswo gelöschtes Rezept zurückholen: es ist dann überall wieder da. */
-    async zurueck(uid) { const r = await allein(async () => { const a = await frisch('buch'), x = a?.korb?.find((y) => y.rezept.uid === uid); if (!x) return null; a.korb = a.korb.filter((y) => y !== x); await app.lager.setz(SCHL('buch'), a); return x.rezept; }); return r; },
+    async zurueck(uid) { const r = await allein(async () => { const x = korb.find((y) => y.rezept.uid === uid); if (!x) return null; korb = korb.filter((y) => y !== x); await app.lager.setz(KORB, korb); return x.rezept; }); return r; },
     /** Nur dieses Gerät abmelden, oder für alle beenden (dann ist auf dem Server nichts mehr). Rezepte und Liste bleiben überall. */
     async beenden(alle) {
+      if (alle && abl.liste?.gast && !abl.buch) alle = false;   /* wer nur die Einkaufsliste bekommen hat, beendet sie nicht für die anderen */
       if (!alle) await jetzt().catch(() => {});
       await allein(async () => { for (const art of Object.keys(ARTEN)) { const a = await frisch(art); if (!a) continue; const b = await bundVon(a), N = netzVon(a.server);
         if (alle) await N.beenden(b);

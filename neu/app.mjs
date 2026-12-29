@@ -18,7 +18,7 @@ import { schriftSetzen, schriftRegler, schriftWert } from '../kern/oberflaeche/s
 import { bildAusDatei, platzSparen, datenGroesse, aufloesung, ausschnittRechteck } from '../kern/oberflaeche/bild.mjs';
 import { zutatenFuerSchritt, zeitImSchritt } from '../kern/modell/kochen.mjs';
 import { GERAETE, erkenne, geraetSvg } from '../kern/oberflaeche/geraete.mjs';
-import { einkaufsliste, gruppeVerschieben, zuordnungAufraeumen, ladenListe } from '../kern/modell/einkauf.mjs';
+import { einkaufsliste, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
 import { rezeptAusText, zutatAusZeile, zutatZeile } from '../kern/import/text.mjs';
 import { diktat, diktatAus, diktatMoeglich, diktatLaeuft } from '../kern/oberflaeche/diktat.mjs';
 import { kiBild, gratisBild, KOSTEN } from '../kern/ki/bild.mjs';
@@ -96,6 +96,8 @@ function verwaisteWeg() { const da = new Set(Z.rezepte.map((r) => r.uid)), vor =
 /* ---------- Abgleich mit anderen Geräten (Klaus 29.12.2026): Einkaufsliste und Rezepte über den eigenen Server, ab Werk aus. Ablauf im Kern (kern/abgleich/),
    Fenster und Takt in neu/abgleich.mjs; beides lädt erst, wenn es eingeschaltet ist (E.abgleich) oder jemand das Fenster öffnet. ABG.siegel gehört zum
    gespeicherten Stand: passt es nicht zum Merker des Abgleichs, gilt hier nichts als gelöscht (kern/abgleich/abgleich.mjs). Wer den ganzen Stand austauscht, setzt es. ---------- */
+/** Die gemeinsame Einkaufsliste gehört zu keinem Buch: vor einem Wechsel trägt jeder Posten sein Gericht selbst, sonst verschwände es auf allen Geräten. null = kein Abgleich. */
+const listeMit = () => (E.abgleich ? listeLoesen(Z.einkauf, Z.rezepte) : null);
 const ABG = { ui: null, laedt: null, siegel: {} };
 const abgUi = () => (ABG.laedt ||= import('./abgleich.mjs').then((m) => { ABG.ui = m.abgleichUi({ L, esc, ic, frag, A, s, FASSUNG, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, zeichne, geh, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, rezept, ekZeilen, ekPosten, diktatLaeuft, geb, kopf: () => { kopfZeichnen(); leisteZeichnen(); }, normal: normalisiere }); return ABG.ui; }).catch((f) => { ABG.laedt = null; throw f; }));
 /* ---------- Speichern ---------- */
@@ -146,7 +148,7 @@ const BIB = { ui: null, laedt: null, uhr: 0 };
 function bibUi() {
   return (BIB.laedt ||= tresorOrdnerBereit().then(() => import('./bibliothek.mjs')).then((m) => {
     BIB.ui = m.bibliothek({ L, esc, ic, s, mik, E: () => E, t: () => TO.t, m: () => TO.m, tresor: tresorOrdnerBereit, bereit: toBereit, stand: () => TO.stand, klar: toKlar, waehlen: toWaehlen, satz: toSatz,
-      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, vorWechsel: () => ABG.ui?.vorWechsel(), text: () => JSON.stringify(schreibe(Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
+      navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, fenster, fensterZu, melde, sichern, W, groesse, vorWechsel: () => ABG.ui?.vorWechsel(), umbenannt: (alt, neu) => ABG.ui?.umbenannt(alt, neu), text: () => JSON.stringify(schreibe(Z)), leerText: () => JSON.stringify(schreibe({ ...leererZustand(), kategorien: leereKategorien() })),
       lies, ersetzeBuch, dazu: (e) => einfuegen(e), tresorAuto, anzahl: () => Z.rezepte.filter(istInhalt).length });
     Object.assign(A, BIB.ui.A); return BIB.ui;
   }));
@@ -184,8 +186,8 @@ function druckNavi(ort) {
 /* Ein Buch öffnen (Wechseln): wie „Ersetzen“, aber ohne „Rückgängig“ – das offene Buch ist schon das neue, ein Zurück schriebe den alten
    Inhalt in die Datei des neuen. Der alte Stand liegt in seiner eigenen Datei. */
 function ersetzeBuch(eingang) {
-  const liste = E.abgleich ? Z.einkauf : null; if (ABG.siegel.buch !== undefined) ABG.siegel.buch = '';   /* Abgleich: ein anderes Buch ist keine Löschung, und die gemeinsame Einkaufsliste gehört zu keinem Buch */
-  Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null; if (liste) Z.einkauf = liste;
+  const liste = listeMit(); if (ABG.siegel.buch !== undefined) ABG.siegel.buch = '';   /* Abgleich: ein anderes Buch ist keine Löschung, und die gemeinsame Einkaufsliste gehört zu keinem Buch */
+  Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null; if (liste) Z.einkauf = listeBinden(liste, Z.rezepte);
   ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(true); geh('start', { uid: null }, true);
 }
 const monatText = (d) => { const x = new Date(String(d) + 'T12:00:00'); return Number.isNaN(+x) ? String(d) : x.toLocaleDateString(geb(), { month: 'long', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };   /* „vorher 2,60 € (März)“ wie in Klaus’ Beispiel; ein anderes Jahr steht dabei */
@@ -209,7 +211,8 @@ let toastUhr = null;
 function melde(text, knopf, tun) {
   const t = $('toast'); t.innerHTML = `<span>${esc(text)}</span>` + (knopf ? `<button data-a="toast-tun">${esc(knopf)}</button>` : '');   /* der Text kürzt sich mit „…“, der Knopf bleibt immer ganz im Bild */
   t.title = text;
-  toastTun = tun || null; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
+  const zurueck = tun && knopf === L('Rückgängig', 'Undo') ? ABG.ui?.marke() : null;   /* Abgleich: „Rückgängig“ setzt einen alten Stand zurück. Was inzwischen von einem anderen Gerät kam, muss darin wieder stehen, sonst gälte es als hier gelöscht. */
+  toastTun = zurueck == null ? tun || null : () => { const r = tun(), nach = () => { if (ABG.ui?.nachtragen(zurueck)) { sichern(); zeichne(true); } }; if (r?.then) r.then(nach, nach); else nach(); return r; }; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
 }
 let toastTun = null;
 
@@ -716,7 +719,7 @@ async function kiAmRezept(art) {
   if (!SK.anthropic) { schluesselFenster('anthropic', 'rmenue'); return; }
   fensterZu();
   try {
-    if (art === 'naehrwerte') { const w = await W.mit(L('Nährwerte werden geschätzt …', 'Estimating nutrition …'), () => naehrwerte(r, { schluessel: SK.anthropic, stufe: E.scan.stufe, sprache: spr() })); rezeptSetzen(naehrwerteAnRezept(r, w)); zeichne(); melde(L('Nährwerte geschätzt', 'Nutrition estimated')); return; }
+    if (art === 'naehrwerte') { const w = await W.mit(L('Nährwerte werden geschätzt …', 'Estimating nutrition …'), () => naehrwerte(r, { schluessel: SK.anthropic, stufe: E.scan.stufe, sprache: spr() })); rezeptSetzen(naehrwerteAnRezept(rezept(r.uid) || r, w)); zeichne(); melde(L('Nährwerte geschätzt', 'Nutrition estimated')); return; }
     const e = await W.mit(L('Rechtschreibung wird geprüft …', 'Checking spelling …'), () => rechtschreibung(r, { schluessel: SK.anthropic, stufe: E.scan.stufe, sprache: spr() }));
     if (!e.aenderungen.length) { melde(L('Keine Fehler gefunden', 'No mistakes found')); return; }
     s.recht = e;
@@ -1420,6 +1423,15 @@ function schritteMitNotiz(texte, alte) {
   const offen = rest.filter((y) => y.frei), paaren = aus.filter((x) => !x).length === offen.length; let j = 0;
   return aus.map((x, i) => x || (paaren ? { ...offen[j++].x, txt: texte[i] } : { txt: texte[i] }));
 }
+/* Während das Formular offen war, kann das Rezept anders geworden sein (Abgleich mit einem anderen Gerät, eine Übersetzung im Hintergrund). Was man hier nicht angefasst hat, gilt so, wie es
+   jetzt im Buch steht. Haben beide denselben Text geändert, bleibt die andere Fassung als eigenes Rezept: gibt ihren Namen zurück. */
+function formNachtragen(f) {
+  const jetzt = f.uid ? rezept(f.uid) : null; if (!f.von || !jetzt || jetzt === f.von) return '';
+  const wie = (r) => formAus(f.ueb ? sicht(r, f.ueb) : r), a = wie(f.von), b = wie(jetzt), t = (x) => String(x ?? '').replace(/\r\n?/g, '\n').trim(); let streit = false;
+  for (const k of ['name', 'cat', 'folder', 'servings', 'prepTime', 'img', 'ings', 'steps']) { if (t(f[k]) === t(a[k])) f[k] = b[k]; else if (t(a[k]) !== t(b[k]) && t(f[k]) !== t(b[k]) && ['name', 'servings', 'ings', 'steps'].includes(k)) streit = true; }
+  f.von = jetzt; if (!streit) return '';
+  const name = `${jetzt.name} (${L('andere Fassung', 'other version')})`; Z.rezepte = [...Z.rezepte, { ...structuredClone(jetzt), uid: neueUid(), id: Z.rezepte.reduce((m, r) => Math.max(m, +r.id || 0), 0) + 1, name, modified: new Date().toISOString() }]; return jetzt.name;
+}
 async function formSpeichern(form, wahl = '') {
   const d = formLesen(form), f = s.form;
   if (!String(f.name).trim()) { melde(L('Bitte einen Namen eintragen.', 'Please enter a name.')); return; }
@@ -1428,7 +1440,7 @@ async function formSpeichern(form, wahl = '') {
     const da = alleKategorien(Z.rezepte, Z.kategorien).find((c) => katName(c).toLowerCase() === katneu.toLowerCase());
     if (da) cat = da.id; else { cat = 'eig_' + Date.now().toString(36); Z.kategorien = { ...Z.kategorien, eigene: [...Z.kategorien.eigene, { id: cat, de: katneu, symbol: 'karte' }] }; }
   }
-  const alt = f.uid ? rezept(f.uid) : null, basis = alt && f.ueb ? sicht(alt, f.ueb) : alt, vor = basis ? formAus(basis) : null, zeilen = (t) => String(t ?? '').replace(/\r\n?/g, '\n');
+  const zwei = formNachtragen(f); const alt = f.uid ? rezept(f.uid) : null, basis = alt && f.ueb ? sicht(alt, f.ueb) : alt, vor = basis ? formAus(basis) : null, zeilen = (t) => String(t ?? '').replace(/\r\n?/g, '\n');
   const textBlieb = !!vor && ['name', 'ings', 'steps'].every((k) => zeilen(vor[k]) === zeilen(f[k]));   /* nur Kategorie, Portionen, Zeit oder Foto geändert: eine Übersetzung bleibt */
   const roh = normalisiere({ ...(alt || { id: Z.rezepte.reduce((m, r) => Math.max(m, +r.id || 0), 0) + 1, uid: neueUid(), created: new Date().toISOString() }), name: f.name, cat, ...(findeOrdner(Z.ordner, f.folder) || f.folder === '' ? { folder: f.folder || '' } : {}), servings: f.servings, prepTime: f.prepTime === '' ? undefined : +f.prepTime, zeiten: alt?.zeiten && f.prepTime !== '' && +f.prepTime === alt.zeiten.zubereitung + alt.zeiten.kochen ? alt.zeiten : undefined /* Kochuhr: von Hand geänderte Zeit → die Aufteilung gilt nicht mehr */, img: f.img,
     ings: String(f.ings).split('\n').filter((t) => t.trim()).map(zutatAusZeile), steps: schritteMitNotiz(String(f.steps).split(/\n\s*\n|\n/).filter((t) => t.trim()), alt ? alt.steps : []), modified: new Date().toISOString() });
@@ -1441,7 +1453,7 @@ async function formSpeichern(form, wahl = '') {
   /* Klaus 28.11.: nach einem Foto-Scan ist das Bild meist die abfotografierte Seite – das Foto war nur zum Lesen da. Darum gleich ein
      KI-Bild anbieten. Ohne OpenAI-Schlüssel öffnet „KI-Bild“ erst das Schlüsselfenster und macht danach mit dem Bild weiter. */
   const kiAngebot = !alt && f.ausScan;
-  const danach = (uid) => { s.form = null; if (!(f.notiz && NB.uebernommen(f.notiz, uid))) { if (kiAngebot) melde(SK.openai ? L('Gespeichert. Ein schöneres Bild von der KI?', 'Saved. A nicer picture from AI?') : L('Gespeichert. Für ein KI-Bild fehlt noch der OpenAI-Schlüssel.', 'Saved. An AI picture still needs the OpenAI key.'), SK.openai ? L('KI-Bild erzeugen', 'Create AI picture') : L('Schlüssel eintragen', 'Enter key'), () => A['ki-bild']({ dataset: { uid } })); else melde(L('Gespeichert', 'Saved')); } geh(s.formVon === 'baum' && breit() ? 'baum' : 'rezept', { uid }, true); };
+  const danach = (uid) => { s.form = null; if (!(f.notiz && NB.uebernommen(f.notiz, uid))) { if (kiAngebot) melde(SK.openai ? L('Gespeichert. Ein schöneres Bild von der KI?', 'Saved. A nicer picture from AI?') : L('Gespeichert. Für ein KI-Bild fehlt noch der OpenAI-Schlüssel.', 'Saved. An AI picture still needs the OpenAI key.'), SK.openai ? L('KI-Bild erzeugen', 'Create AI picture') : L('Schlüssel eintragen', 'Enter key'), () => A['ki-bild']({ dataset: { uid } })); else melde(zwei ? fuelle(L('„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.', '“{0}” was changed on two devices. Both versions are in the book.'), zwei) : L('Gespeichert', 'Saved')); } geh(s.formVon === 'baum' && breit() ? 'baum' : 'rezept', { uid }, true); };
   if (alt && f.ueb && !textBlieb) { fassungFrage(alt, roh, f.ueb, () => danach(alt.uid)); return; }   /* eine Übersetzung bearbeitet: einmal fragen */
   const neu = ohneAlteUebersetzung(alt, alt && (f.ueb || textBlieb) ? { ...roh, name: alt.name, ings: alt.ings, steps: alt.steps } : roh, textBlieb);   /* Text unverändert: Name, Zutaten und Schritte bleiben, wie sie waren (nichts wird neu zerlegt, etwa „1 kleine Zwiebel“) */
   delete neu.beispiel; if (f.neu && f.flavors?.length) neu.flavors = f.flavors; if (f.neu && f.source) neu.source = f.source; if (f.kiEntfernt?.length) vermerken(neu, f.kiEntfernt, 'scan');   /* was vor der KI herausgenommen wurde, steht am Rezept */
@@ -1828,9 +1840,9 @@ function dateiFrageAlt(eingang, herkunft = '') {
 /* Ersetzen (Datei und „Zurückholen“ im Tresor, ein Weg): der jetzige Stand kommt vorher in den Tresor; die Datei ersetzt Rezepte, Ordner,
    Kategorien und Wochenplan, Einkauf und Plan nur, wenn sie welche trägt (fuehreZusammen 'ersetzen' des Kerns). Einstellungen und Schlüssel bleiben. */
 async function ersetze(eingang, text) {
-  await tresorAuto(); const vorher = Z, h = hinweise(eingang), siegel = ABG.siegel.buch, liste = E.abgleich ? Z.einkauf : null; if (siegel !== undefined) ABG.siegel.buch = 'ersetzt';   /* Abgleich: erst fragen, bevor das andere Gerät es übernimmt */
+  await tresorAuto(); const vorher = Z, h = hinweise(eingang), siegel = ABG.siegel.buch, liste = listeMit(); if (siegel !== undefined) ABG.siegel.buch = 'ersetzt';   /* Abgleich: erst fragen, bevor das andere Gerät es übernimmt */
   Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null;   // alter Wochenplan ohne Plan: ergaenze baut ihn aus dem Menü
-  if (liste) Z.einkauf = liste;
+  if (liste) Z.einkauf = listeBinden(liste, Z.rezepte);
   ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(); geh('start', { uid: null }, true);
   melde(fuelle(text, Z.rezepte.filter(istInhalt).length) + (h.ohneKategorie ? ' · ' + fuelle(L('{0} ohne Kategorie', '{0} without category'), h.ohneKategorie) : ''), L('Rückgängig', 'Undo'), () => { Z = vorher; if (siegel !== undefined && ABG.siegel.buch === 'ersetzt') ABG.siegel.buch = siegel; sichern(); geh('start', { uid: null }, true); });
 }
@@ -2176,7 +2188,7 @@ const A = {
       return;
     }
     melde(L('Neueste Fassung wird geholt …', 'Fetching the latest version …')); const e = await aktualisieren({ cachePrefix: 'rezeptbuch-neu-', probe: './sw.js' }); if (e === 'offline') melde(L('Ohne Netz – die App bleibt, wie sie ist', 'Offline – the app stays as it is')); else location.reload(); },
-  bearbeiten: () => { const r = rezept(s.uid); if (!r) return; const ueb = uebGezeigt(r); s.form = { ...formAus(ueb ? sicht(r, ueb) : r), ueb }; geh('form'); },   /* bearbeitet wird, was dasteht (Klaus 25.11.) */
+  bearbeiten: () => { const r = rezept(s.uid); if (!r) return; const ueb = uebGezeigt(r); s.form = { ...formAus(ueb ? sicht(r, ueb) : r), ueb, von: r }; geh('form'); },   /* bearbeitet wird, was dasteht (Klaus 25.11.) */
   abschnitt: (e) => { const t = e.dataset.t; s.abschnitt = s.abschnitt?.uid === s.uid && s.abschnitt.teil === t ? null : { uid: s.uid, teil: t }; zeichne(); document.querySelector('.abschnitt textarea')?.focus(); },
   'ab-zu': () => { s.abschnitt = null; zeichne(); },
   'ab-schritt-dazu': () => { const ol = document.querySelector('.ab-schritte'); if (!ol) return; ol.insertAdjacentHTML('beforeend', abSchrittFeld(ol.children.length, '')); ol.lastElementChild.querySelector('textarea').focus(); },
@@ -2384,7 +2396,7 @@ const A = {
   /* Klaus 26.11.: gefallen die Beispiele, werden sie zu eigenen Rezepten – die Marke „Beispiel“ fällt weg, „Eigene“ und die Sicherung zeigen sie wie alle anderen. */
   'beispiele-uebernehmen': () => { const n = Z.rezepte.filter((r) => r.beispiel).length; if (!n) return; frage(L('Beispiele übernehmen?', 'Keep the examples?'), fuelle(L('{0} Beispiel-Rezepte werden zu deinen eigenen. Danach lassen sie sich nicht mehr gesammelt als Beispiele entfernen.', '{0} example recipes become your own. Afterwards they can no longer be removed together as examples.'), n), L('Übernehmen', 'Keep'), () => { const vorher = Z.rezepte; Z.rezepte = Z.rezepte.map((r) => { if (!r.beispiel) return r; const { beispiel, ...rest } = r; return rest; }); sichern(); zeichne(); melde(fuelle(L('{0} Beispiele übernommen', '{0} examples kept'), n), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); });  }, false); },
   'beispiele-weg': () => { const n = Z.rezepte.filter((r) => r.beispiel).length; frage(L('Beispiele entfernen?', 'Remove examples?'), fuelle(L('{0} Beispiel-Rezepte werden entfernt. Deine eigenen Rezepte bleiben.', '{0} example recipes will be removed. Your own recipes stay.'), n), L('Entfernen', 'Remove'), () => { tresorAuto(); const vorher = standVorher(); Z.rezepte = Z.rezepte.filter((r) => !r.beispiel); verwaisteWeg(); sichern(); zeichne(); melde(fuelle(L('−{0} Beispiele', '−{0} examples'), n), L('Rückgängig', 'Undo'), () => { standZurueck(vorher); sichern(); zeichne(); }); }); },
-  'alles-weg': () => { const n = Z.rezepte.filter(istInhalt).length; frage(L('Alle Rezepte löschen?', 'Delete all recipes?'), fuelle(L('{0} Rezepte werden gelöscht. Der jetzige Stand kommt vorher in den Tresor.', '{0} recipes will be deleted. The current state goes into the vault first.'), n), L('Alle löschen', 'Delete all'), () => { tresorAuto(); const vorher = Z; Z = { ...leererZustand(), kategorien: leereKategorien() }; ergaenze(); E.zuletzt = null; sichern(); geh('start', {}, true); melde(L('Alle Rezepte gelöscht', 'All recipes deleted'), L('Rückgängig', 'Undo'), () => { Z = vorher; sichern(); zeichne(true); }); }); },
+  'alles-weg': () => { const n = Z.rezepte.filter(istInhalt).length; frage(L('Alle Rezepte löschen?', 'Delete all recipes?'), fuelle(L('{0} Rezepte werden gelöscht. Der jetzige Stand kommt vorher in den Tresor.', '{0} recipes will be deleted. The current state goes into the vault first.'), n), L('Alle löschen', 'Delete all'), () => { tresorAuto(); const vorher = Z; const liste = listeMit(); Z = { ...leererZustand(), kategorien: leereKategorien(), ...(liste ? { einkauf: liste } : {}) }; ergaenze(); E.zuletzt = null; sichern(); geh('start', {}, true); melde(L('Alle Rezepte gelöscht', 'All recipes deleted'), L('Rückgängig', 'Undo'), () => { Z = vorher; sichern(); zeichne(true); }); }); },
   farbe: () => farbFenster(),
   hinweise: () => { E.hinweiseAus = !E.hinweiseAus; sichern(); zeichne(); melde(E.hinweiseAus ? L('Hinweis-Blasen aus', 'Tooltips off') : L('Hinweis-Blasen an', 'Tooltips on')); },
   'farbe-wahl': (e) => { E.farbe = e.dataset.farbe; farbeSetzen(document.documentElement, E.farbe, E.ton, { kontrast: !!E.kontrast }); sichern(); fensterZu(); zeichne(); },

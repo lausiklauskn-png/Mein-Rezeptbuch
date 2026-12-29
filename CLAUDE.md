@@ -2922,13 +2922,19 @@ kommt, wird rot markiert“* · *„per Sprache … Füge 10 Eier hinzu … eine
   (`schreibeMit`) und tragen dasselbe Siegel (`ABG.siegel`). Passt es nicht (zweites Fenster, Absturz), gilt das Heft, und nichts zählt als gelöscht. **Wer den ganzen Stand austauscht, setzt das Siegel:**
   `''` = anderes Buch, `'ersetzt'` = erst fragen. (3) Fehlen auf einmal mehr als fünf und mehr als ein Drittel der Rezepte, fragt die App, bevor es woanders verschwindet. (4) Der Inhalt eines Rezepts (Name,
   Zutaten, Schritte, Portionen) wird nie gemischt: unabhängig geändert → beide Fassungen im Buch. (5) Abgeglichen wird EIN Buch der Bibliothek; ist ein anderes offen, ruhen die Rezepte, die Liste läuft weiter.
-  Sie gehört dann zu keinem Buch und wechselt nicht mit. (6) Nichts setzt voraus, dass der Server etwas behält: fehlt dort ein Teil, legt ihn das nächste Gerät neu hin. (7) Nur 410 heißt „beendet“.
+  Sie gehört dann zu keinem Buch und wechselt nicht mit. (6) **Der Server behält jeden Teil höchstens sieben Tage.** Von selbst neu hingelegt wird nur das kleine Verzeichnis
+  (`kern`, darin `dir`: was je Teil zuletzt galt); wer etwas anderes hat, legt es hin. Bilder gehen nur noch einmal hinaus, wenn ein Gerät darum bittet (`g:<Gerät>.b`). (7) Nur 410 heißt „beendet“.
+  (8) **Löschen trifft nur, was der Löschende gesehen hat:** jedes Anlegen trägt eine Nummer je Gerät (`_da`), `_weg` nennt die gemeinten. Nie auf Uhrzeiten zurückbauen: ein unterwegs neu daraufgesetztes Gericht verschwände.
+  (9) **Wer einen alten Stand zurücksetzt („Rückgängig“), nimmt den Weg über `melde(…, L('Rückgängig', 'Undo'), …)`:** dort wird nachgetragen, was inzwischen von anderen kam. Ein Formular merkt sich, wovon es ausging
+  (`s.form.von`); nur Angefasstes gilt. (10) **Ein Gericht auf der Liste heißt im Heft `uid|name`** und trägt das Nötigste selbst; vor einem Wechsel des Buchs `listeMit()`, danach `listeBinden`, sonst verschwindet es überall.
+  (11) Eine offene Frage hält den Abgleich der Rezepte an: sie kommt von selbst auf den Schirm, an der Liste steht „Frage offen“. (12) Wer nur die Liste hat, kann sie nicht für die anderen beenden.
 - **Bilder** stehen im Heft nur als Fingerabdruck und reisen einzeln, nach den Texten, nicht über mobile Daten. Ist eines noch unterwegs, gilt es nie als gelöscht (`halb`).
 - **Rot** (`E.ekNeu`, nur auf diesem Gerät): neue Zeilen, und Zeilen, von denen mehr gebraucht wird; war so eine schon abgehakt, ist sie wieder offen. Weg beim Abhaken oder über ×. Auch die Zahl in der Navi wird rot.
 - **Sprache:** Knopf „Sprechen“ (ganze Liste) und das Mikrofon an jedem Laden (dieser Laden). Ohne KI: `kern/modell/einkauf-sprache.mjs` (dazu, neuer Laden, zuordnen, abhaken, herunternehmen; Deutsch und
   Englisch, in den übrigen Sprachen wird jeder Satz ein Posten). Immer mit „Rückgängig“. Getipptes bleibt wörtlich.
 - Takt: Liste offen 15 s, sonst 1 min, dazu beim Öffnen, Zurückkehren, nach jeder Änderung und über ⟳. **Bei geschlossener App nicht.**
-- Proben: `test/kern-abgleich.test.js` 20 (zwei und drei gestellte Geräte über den echten Briefkasten, Abstürze, Zufallsläufe), `test/kern-einkauf-sprache.test.js` 9, `tests/smoke_neu_abgleich.mjs` (A Sprache, B Liste
-  und Rot, C nur Liste, Löschen, Beenden).
+- Unabhängig geprüft 29.12.2026: 14 Funde (sechs davon verloren Daten auf mehreren Geräten), alle behoben und als Probe festgehalten.
+- Proben: `test/kern-abgleich.test.js` 35 (zwei und drei gestellte Geräte über den echten Briefkasten, Abstürze, zwei Fenster, sieben Tage Ruhe, Zufallsläufe), `test/kern-einkauf-sprache.test.js` 9, `tests/smoke_neu_abgleich.mjs` (A Sprache, B Liste
+  und Rot, C nur Liste, Löschen, Beenden, D nichts geht verloren) 61.
 - ⚠ **Benannte Grenzen:** am Gerät und über den echten Server nicht gemessen · Kreativbuch und Food-Zine-Bilder, die Reihenfolge der Rezepte und Einstellungen gehen nicht mit · dasselbe Rezept mit zwei verschiedenen
   Kennungen steht danach doppelt da („Doppelte“ findet es) · Rezepte mit einer anderen Person teilen ist bei Klaus offen und nicht gebaut.

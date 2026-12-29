@@ -1597,4 +1597,8 @@ export default {
   "„{0}“ steht nicht auf der Liste": "« {0} » n’est pas sur la liste",
   "„{0}“ wurde auf einem anderen Gerät gelöscht": "« {0} » a été supprimé sur un autre appareil",
   "„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.": "« {0} » a été modifié sur deux appareils. Les deux versions sont dans le livre.",
+  "Frage offen": "Question en attente",
+  "Die Einkaufsliste wird nicht mehr abgeglichen. Bitte den Abgleich hier beenden und neu verbinden.": "La liste de courses n’est plus synchronisée. Arrête la synchronisation ici et reconnecte-toi.",
+  "{0} Bilder sind zu groß zum Abgleichen": "{0} images sont trop grandes pour la synchronisation",
+  "andere Fassung": "autre version",
 };

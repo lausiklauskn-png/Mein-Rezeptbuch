@@ -1594,4 +1594,8 @@ export default {
   "„{0}“ steht nicht auf der Liste": "«{0}» нет в списке",
   "„{0}“ wurde auf einem anderen Gerät gelöscht": "«{0}» удалили на другом устройстве",
   "„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.": "«{0}» изменили на двух устройствах. Обе версии есть в книге.",
+  "Frage offen": "Есть вопрос",
+  "Die Einkaufsliste wird nicht mehr abgeglichen. Bitte den Abgleich hier beenden und neu verbinden.": "Список покупок больше не синхронизируется. Завершите синхронизацию здесь и подключитесь заново.",
+  "{0} Bilder sind zu groß zum Abgleichen": "Слишком большие для синхронизации изображения: {0}",
+  "andere Fassung": "другая версия",
 };

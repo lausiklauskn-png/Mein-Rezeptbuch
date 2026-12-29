@@ -1,11 +1,12 @@
 // Küchen-Kern · Abgleich: was die Küche abgleicht (Klaus 29.12.2026). Übersetzt zwischen dem Zustand der App und dem Heft (gleich.mjs). Rein, ohne Netz.
 // Zwei Fächer mit eigenem Schlüssel: `liste` (die Einkaufsliste; auch für jemanden zu Hause, der die Rezepte nicht hat) und `buch` (Rezepte, Ordner, Kategorien, Wochenplan, Notizen).
-//   liste  p:<uid> Gericht { n: Portionen, r: das Nötigste vom Rezept } · e:<id> selbst notiert { t } · h:<schluessel> abgehakt { an } · l:<Laden> { f: Gruppenfolge, r: Reihe, o: Platz } · z:<schluessel> { l: Laden, g: Gruppe }
+//   liste  p:<uid>|<name> Gericht { n: Portionen, r: das Nötigste vom Rezept } · e:<id> selbst notiert { t } · h:<schluessel> abgehakt { an } · l:<Laden> { f: Gruppenfolge, r: Reihe, o: Platz } · z:<schluessel> { l: Laden, g: Gruppe }
+//          (mit dem Namen: alte Nummern wie alt-5 meinen in zwei Büchern oft zwei verschiedene Gerichte)
 //   buch   r:<uid> Rezept { i: Inhalt, …alle übrigen Felder einzeln } · o:<id> Ordner · k:<id> eigene Kategorie · kn:<id> eigener Name · kat Reihenfolge · t:<Tag> Wochenplan · n:<id> Notiz
 // Bilder stehen im Heft nur als Fingerabdruck ({ '§b': hash }); die Bilder selbst reisen einzeln (briefkasten.mjs).
-import { fest, wert, lebt, offenAus } from './gleich.mjs';
+import { fest, wert, lebt, offenAus, grundlage } from './gleich.mjs';
 import { normalisiere, istInhalt } from '../modell/rezept.mjs';
-import { ladenListe } from '../modell/einkauf.mjs';
+import { ladenListe, gerichtName, kurzRezept, listeLoesen, listeBinden } from '../modell/einkauf.mjs';
 import { notizFeld } from '../modell/notiz.mjs';
 
 const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
@@ -25,8 +26,6 @@ export function einlagern(w, bild, fehlt) { if (istBildMarke(w)) { const b = bil
 export function markenIn(heft) { const aus = new Set(), geh = (w) => { if (istBildMarke(w)) aus.add(w['§b']); else if (Array.isArray(w)) w.forEach(geh); else if (w && typeof w === 'object') Object.values(w).forEach(geh); }; for (const d of Object.values(heft)) if (lebt(d)) for (const x of Object.values(d)) geh(x[0]); return aus; }
 
 // ---------- Einkaufsliste ----------
-/** Das Nötigste vom Rezept, damit die Liste auch ohne das Rezept stimmt. */
-export const kurzRezept = (r) => ({ name: r.name, servings: r.servings, ings: (r.ings || []).filter((z) => z.name).map(({ amt, unit, name }) => ({ amt, unit, name })) });
 const postenListe = (e) => (Array.isArray(e?.posten) ? e.posten : []).filter((p) => p && p.uid);
 const eigeneListe = (e) => (Array.isArray(e?.eigene) ? e.eigene : []).filter((x) => x && x.id && x.text);
 
@@ -35,7 +34,9 @@ export const liste = {
   /** Der Zustand hier als { ding: { feld: wert } }. `heft` und `ich`: das Nötigste vom Rezept schreibt nur, wer das Gericht daraufgesetzt hat; sonst schrieben zwei verschiedene Fassungen hin und her. */
   flach(z, heft, ich) {
     const e = obj(z.einkauf), aus = {}, rez = new Map((z.rezepte || []).map((r) => [r.uid, r]));
-    for (const p of postenListe(e)) { const id = `p:${p.uid}`, da = heft[id]?.r, r = rez.get(p.uid), k = da && da[2] !== ich && da[0] ? da[0] : r ? kurzRezept(r) : p.kurz; aus[id] = { n: Number(p.portionen) || 1, r: k || null }; }
+    for (const p of postenListe(e)) {
+      const r = rez.get(p.uid), kurz = r ? kurzRezept(r) : p.kurz, id = p.uid.includes('|') ? `p:${p.uid}` : kurz ? `p:${p.uid}|${gerichtName(kurz.name)}` : Object.keys(heft).find((x) => x.startsWith(`p:${p.uid}|`) && lebt(heft[x])); if (!id) continue;
+      const da = heft[id]?.r, k = da && da[0] && (da[2] !== ich || !kurz) ? da[0] : kurz; aus[id] = { n: Number(p.portionen) || 1, r: k || null }; }   /* ein vorhandenes `r` wird nie leer: sonst verschwände das Gericht bei allen, die das Rezept nicht haben */
     for (const x of eigeneListe(e)) aus[`e:${x.id}`] = { t: String(x.text) };
     for (const [k, v] of Object.entries(obj(e.haken))) if (v) aus[`h:${k}`] = { an: 1 };
     const laeden = obj(e.laeden); ladenListe(e).forEach((l, i) => { const r = obj(e.reihen)[l]; aus[`l:${l}`] = { f: Array.isArray(laeden[l]) && laeden[l].length ? laeden[l] : null, r: Array.isArray(r) && r.length ? r : null, o: i }; });
@@ -48,16 +49,16 @@ export const liste = {
   zeit: (_z, jetzt, _heft, gast) => (id) => (gast && /^[lz]:/.test(id) ? 1 : jetzt),
   /** Heft → Zustand. Gibt den neuen Zustand zurück (denselben, wenn sich nichts ändert). */
   anwenden(z, heft) {
-    const e = obj(z.einkauf), dinge = (v) => Object.entries(heft).filter(([id, d]) => id.startsWith(v) && lebt(d)).map(([id, d]) => [id.slice(v.length), offenAus(d)]), da = new Set((z.rezepte || []).map((r) => r.uid));
-    const ordne = (l, alt, k) => { const p = new Map(alt.map((x, i) => [x[k], i])); return l.map((x, i) => [x, p.has(x[k]) ? p.get(x[k]) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(([x]) => x); };   /* hier bekannte Reihenfolge bleibt, Neues steht hinten */
-    const posten = ordne(dinge('p:').filter(([uid, d]) => da.has(uid) || d.r).map(([uid, d]) => ({ uid, portionen: Number(d.n) || 1, ...(da.has(uid) ? {} : { kurz: d.r }) })), postenListe(e), 'uid');
+    const e = obj(z.einkauf), dinge = (v) => Object.entries(heft).filter(([id, d]) => id.startsWith(v) && lebt(d)).map(([id, d]) => [id.slice(v.length), offenAus(d)]), rez = new Map((z.rezepte || []).map((r) => [r.uid, r])), kahl = (u) => String(u).split('|')[0];
+    const ordne = (l, alt, k) => { const p = new Map(alt.map((x, i) => [kahl(x[k]), i])); return l.map((x, i) => [x, p.has(kahl(x[k])) ? p.get(kahl(x[k])) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(([x]) => x); };   /* hier bekannte Reihenfolge bleibt, Neues steht hinten */
+    const posten = ordne(dinge('p:').map(([k, d]) => { const uid = kahl(k), r = rez.get(uid), n = Number(d.n) || 1; return r && k === `${uid}|${gerichtName(r.name)}` ? { uid, portionen: n } : d.r ? { uid: k, portionen: n, kurz: d.r } : null; }).filter(Boolean), postenListe(e), 'uid');
     const eigene = ordne(dinge('e:').filter(([, d]) => d.t).map(([id, d]) => ({ id, text: String(d.t) })), eigeneListe(e), 'id');
     const haken = Object.fromEntries(dinge('h:').filter(([, d]) => d.an).map(([k]) => [k, true]));
     let ls = dinge('l:').sort((a, b) => (a[1].o ?? 99) - (b[1].o ?? 99) || (a[0] < b[0] ? -1 : 1)); if (!ls.length) ls = ladenListe(e).map((l) => [l, { f: obj(e.laeden)[l] }]);
     const laeden = Object.fromEntries(ls.map(([l, d]) => [l, Array.isArray(d.f) ? d.f.map(String) : []])), reihen = Object.fromEntries(ls.filter(([, d]) => Array.isArray(d.r)).map(([l, d]) => [l, d.r.map(String)]));
     const zuLaden = {}, zuGruppe = {}; for (const [k, d] of dinge('z:')) { if (d.l && eigen(laeden, d.l)) zuLaden[k] = d.l; if (d.g) zuGruppe[k] = d.g; }
     const neu = { ...e, posten, eigene, haken, laeden, reihen, zuLaden, zuGruppe, laden: eigen(laeden, e.laden) ? e.laden : Object.keys(laeden)[0] };
-    const gleich = (a) => fest({ p: postenListe(a).map((p) => ({ uid: p.uid, n: Number(p.portionen) || 1, k: da.has(p.uid) ? null : p.kurz })), e: eigeneListe(a), h: Object.keys(obj(a.haken)).filter((k) => a.haken[k]).sort(), l: Object.entries(obj(a.laeden)), r: Object.entries(obj(a.reihen)).filter(([, r]) => r?.length).sort(), zl: obj(a.zuLaden), zg: obj(a.zuGruppe) });
+    const gleich = (a) => fest({ p: postenListe(a).map((p) => ({ uid: p.uid, n: Number(p.portionen) || 1, k: rez.has(p.uid) ? null : p.kurz })), e: eigeneListe(a), h: Object.keys(obj(a.haken)).filter((k) => a.haken[k]).sort(), l: Object.entries(obj(a.laeden)), r: Object.entries(obj(a.reihen)).filter(([, r]) => r?.length).sort(), zl: obj(a.zuLaden), zg: obj(a.zuGruppe) });
     return gleich(e) === gleich(neu) ? z : { ...z, einkauf: neu };
   },
 };
@@ -134,10 +135,15 @@ export const buch = {
     const nimm = (name, neu) => { if (fest(auslagern(z[name] ?? (Array.isArray(neu) ? [] : {}), hash)) === fest(auslagern(neu, hash))) return z[name]; anders = true; return neu; };
     const zustand = { ...z, rezepte: anders ? rezepte : z.rezepte, ordner: nimm('ordner', ordner), kategorien: nimm('kategorien', kategorien), plan: nimm('plan', plan), planPortionen: nimm('planPortionen', planPortionen), notizen: nimm('notizen', notizen) };
     if (zustand.rezepte === z.rezepte && anders && rezepte.some((r, i) => r !== z.rezepte[i])) zustand.rezepte = rezepte;
+    if (z.einkauf?.posten && anders) zustand.einkauf = listeBinden(listeLoesen(z.einkauf, z.rezepte), zustand.rezepte);   /* umbenannt oder weg: das Gericht auf der Liste bleibt, bis es dort jemand herunternimmt */
     return { zustand: anders ? zustand : z, halb, fehlt, weg };
   },
   /** Beim ersten Verbinden: Ordner und eigene Kategorien mit demselben Namen sind dieselben, auch wenn sie auf zwei Geräten verschiedene Kennungen haben. */
-  angleichen(z, fern) {
+  angleichen(z, fern, ich = '') {
+    /* Alte Nummern (alt-5) vergab jede App für sich: dasselbe Kürzel, zwei verschiedene Rezepte. Das eigene bekommt vorher eine eigene Kennung, samt Einkaufsliste, Wochenplan und Notizen. */
+    const anders = new Map(); for (const r of z.rezepte || []) if (/^alt-/.test(r.uid)) { const f = wert(fern[`r:${r.uid}`], 'i'); if (f && gerichtName(f.name) !== gerichtName(r.name)) anders.set(r.uid, `${r.uid}~${ich.slice(0, 6)}`); }
+    if (anders.size) { const u = (x) => anders.get(x) ?? x; z = { ...z, rezepte: z.rezepte.map((r) => (anders.has(r.uid) ? { ...r, uid: u(r.uid) } : r)), ...(z.einkauf?.posten ? { einkauf: { ...z.einkauf, posten: z.einkauf.posten.map((p) => (anders.has(p.uid) ? { ...p, uid: u(p.uid) } : p)) } } : {}),
+      plan: Object.fromEntries(Object.entries(obj(z.plan)).map(([t, l]) => [t, Array.isArray(l) ? l.map(u) : l])), planPortionen: Object.fromEntries(Object.entries(obj(z.planPortionen)).map(([t, p]) => [t, Object.fromEntries(Object.entries(obj(p)).map(([k, w]) => [u(k), w]))])), notizen: Array.isArray(z.notizen) ? z.notizen.map((x) => (anders.has(x.rezept) ? { ...x, rezept: u(x.rezept) } : x)) : z.notizen }; }
     const n = (s) => String(s || '').trim().toLowerCase(), oFern = new Map(), kFern = new Map(), um = new Map(), umK = new Map();
     for (const [id, d] of Object.entries(fern)) if (lebt(d)) { if (id.startsWith('o:')) oFern.set(n(wert(d, 'n')), id.slice(2)); if (id.startsWith('k:')) kFern.set(n(wert(d, 'v')?.de), id.slice(2)); }
     for (const o of z.ordner || []) { const x = oFern.get(n(o.name)); if (x && x !== String(o.id) && !fern[`o:${o.id}`]) um.set(String(o.id), x); }
@@ -151,3 +157,5 @@ export const buch = {
 export const geloescht = (A, flach, heft, hier) => (hier || []).filter((id) => A.loeschbar.test(id) && lebt(heft[id]) && !flach[id]);
 /** In welchem Teil auf dem Server ein Ding liegt: das Buch in 32 Teilen, damit eine Änderung nicht alles neu schickt. */
 export function teilVon(art, id) { if (art === 'liste' || !id.startsWith('r:')) return 'kern'; let h = 0; for (const c of id.split('~')[0]) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `r${h % 32}`; }
+/** Der Stand, der zu einem Merker gehört: was zuletzt hier war (`hier`), so wie es hier aussah (`halb`: ein Bild war noch unterwegs). */
+export function grundAus(a) { const flach = {}; for (const id of a.hier || []) if (lebt(a.heft[id])) flach[id] = offenAus(a.heft[id]); for (const [k, sah] of Object.entries(a.halb || {})) { const i = k.lastIndexOf('|'), d = flach[k.slice(0, i)]; if (d) d[k.slice(i + 1)] = { '§sah': sah || 'null' }; } return grundlage(a.heft, flach); }

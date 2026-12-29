@@ -5,18 +5,20 @@
 //  - Solange die Liste zu sehen ist, wird alle 15 s nachgesehen, sonst jede Minute; dazu beim Öffnen, beim Zurückkehren und nach jeder Änderung. Bei geschlossener App läuft nichts.
 import { abgleich } from '../kern/abgleich/abgleich.mjs';
 import { dazugekommen } from '../kern/abgleich/kueche.mjs';
+import { nachtragen } from '../kern/abgleich/gleich.mjs';
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
 
 export function abgleichUi(app) {
   const { L, esc, ic, frag, A, s, E, fenster, fensterZu, melde, frage } = app, $ = (id) => document.getElementById(id);
-  let an = false, uhr = 0, bald = 0, fehlerSeit = 0, zahlFrage = null, imFenster = false, dreht = false;
+  let an = false, uhr = 0, bald = 0, fehlerSeit = 0, zahlFrage = null, imFenster = false, dreht = false, gefragt = false, fremdes = [];
 
   // ---------- Verbindung zum Kern ----------
   const x = abgleich({
     lager: app.lager(), zustand: app.Z, siegel: app.siegel, buchName: () => E().buch?.name || '', sperre: 'rezeptbuch', server: globalThis.__abgleichServer, takt: globalThis.__abgleichTakt,
     schreibe: (dazu) => app.lager().schreibeMit({ fassung: 1, zustand: app.Z(), einstellungen: E(), siegel: app.siegel }, dazu),
     kopieName: (name, geraet) => `${name} (${geraet || L('anderes Gerät', 'other device')})`,
-    setze(z, { art, kopien = [], weg = [], still, erst }) {
+    setze(z, { art, kopien = [], weg = [], still, erst, vorher }) {
+      const zeit = Date.now(); fremdes = [...fremdes.filter((y) => y.zeit > zeit - 60000), { zeit, vor: { ...vorher }, nach: { ...z } }];   /* Kopien: die App ändert ihren Zustand an Ort und Stelle */   /* für „Rückgängig“: was in dieser Zeit von anderen kam */
       if (art !== 'liste') { app.setzeZ(z); if (still) return; if (kopien.length) spaeterSagen(fuelle(L('„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.', '“{0}” was changed on two devices. Both versions are in the book.'), kopien[0].name)); else if (weg.length) spaeterSagen(weg.length === 1 ? fuelle(L('„{0}“ wurde auf einem anderen Gerät gelöscht', '“{0}” was deleted on another device'), weg[0].name) : fuelle(L('{0} Rezepte wurden auf einem anderen Gerät gelöscht', '{0} recipes were deleted on another device'), weg.length)); return; }
       const blick = () => ({ posten: app.ekPosten().map((p) => ({ name: p.rezept.name, portionen: p.portionen })), zeilen: app.ekZeilen() }), vor = blick(); app.setzeZ(z); if (erst) return;
       const neu = dazugekommen(vor, blick()), haken = { ...app.Z().einkauf.haken }; let auf = false;
@@ -24,8 +26,13 @@ export function abgleichUi(app) {
       if (auf) { app.setzeZ({ ...app.Z(), einkauf: { ...app.Z().einkauf, haken } }); x.geaendert(); setTimeout(() => jetzt(), 50); }
       const da = new Set(app.ekZeilen().map((y) => y.schluessel)), alt = Object.fromEntries(Object.entries(E().ekNeu || {}).filter(([k]) => da.has(k))); E().ekNeu = { ...alt, ...neu };
     },
-    gemeldet(l) { dreht = !!l.laeuft; document.body.classList.toggle('abg-laeuft', dreht); if (l.beendet) { ende(); melde(L('Der Abgleich wurde auf einem anderen Gerät beendet. Deine Rezepte bleiben.', 'Syncing was ended on another device. Your recipes stay.')); } if (l.anders || l.bilder || l.beendet) neuZeichnen(); else if (!dreht) standZeigen(); if (imFenster && !zahlFrage) fensterNeu(); },
+    gemeldet(l) { dreht = !!l.laeuft; document.body.classList.toggle('abg-laeuft', dreht); if (l.beendet) { if (x.an()) melde(LISTE_AUS()); else { ende(); melde(L('Der Abgleich wurde auf einem anderen Gerät beendet. Deine Rezepte bleiben.', 'Syncing was ended on another device. Your recipes stay.')); } }
+      if (!l.buch?.frage) gefragt = false; else if (!gefragt && !dreht) { gefragt = true; fragenZeigen(); }
+      if (l.anders || l.bilder || l.beendet) neuZeichnen(); else if (!dreht) standZeigen(); if (imFenster && !zahlFrage) fensterNeu(); },
   });
+  const LISTE_AUS = () => L('Die Einkaufsliste wird nicht mehr abgeglichen. Bitte den Abgleich hier beenden und neu verbinden.', 'The shopping list is no longer synced. Please end syncing here and connect again.');
+  /** Eine offene Frage hält den Abgleich der Rezepte an: sie kommt von selbst auf den Schirm, sobald nichts anderes offen ist. */
+  function fragenZeigen() { if (!x.lage().buch?.frage || document.querySelector('#fensterort .abg-frage')) return; if (document.querySelector('#fensterort .fenster, .zieht, .ek-geist, .vollbild, .bildvoll') || ['form', 'kochen'].includes(s.ansicht) || app.diktatLaeuft()) { setTimeout(fragenZeigen, 900); return; } void auf(); }
   let sagen = null; const spaeterSagen = (t) => { sagen = t; };
 
   /** Nach einer Änderung von außen neu zeichnen, ohne jemandem das Feld unter den Fingern wegzunehmen. */
@@ -37,7 +44,7 @@ export function abgleichUi(app) {
     const n = id && $(id); if (n) { n.value = wert; n.focus({ preventScroll: true }); try { n.setSelectionRange(...m); } catch { /* Feld ohne Schreibmarke */ } }
     if (sagen) { melde(sagen); sagen = null; }
   }
-  function standZeigen() { const e = $('ek-abg-stand'); if (e) { e.textContent = kurzStand(); e.classList.toggle('abg-fehler', !!x.lage().liste?.fehler); } }
+  function standZeigen() { const e = $('ek-abg-stand'); if (e) { e.textContent = kurzStand(); e.classList.toggle('abg-fehler', schlecht()); } }
 
   // ---------- Takt ----------
   const jetzt = (e) => x.jetzt(e).catch(() => null);
@@ -52,10 +59,11 @@ export function abgleichUi(app) {
     netz: L('Der Server ist gerade nicht zu erreichen.', 'The server cannot be reached right now.'), gesperrt: L('Zu viele Versuche. Bitte in einer Viertelstunde noch einmal.', 'Too many attempts. Please try again in a quarter of an hour.'), code: L('Dieser Zugangscode gilt nicht.', 'This access code is not valid.'),
     codeform: L('Der Zugangscode hat zwölf Zeichen, zum Beispiel 7K4M-P2QX-9TRB.', 'The access code has twelve characters, for example 7K4M-P2QX-9TRB.'), zu_viele: L('Mit diesem Zugangscode sind schon zu viele Abgleiche eingerichtet.', 'Too many syncs are already set up with this access code.'), voll: L('Auf dem Server ist kein Platz mehr.', 'There is no space left on the server.'),
     ziffern: L('Bitte die vier Ziffern vom anderen Gerät eingeben.', 'Please enter the four digits from the other device.'), raum: L('Diese Zahl gilt nicht (mehr). Bitte auf dem anderen Gerät eine neue holen.', 'This number is not valid (any more). Please get a new one on the other device.'), abgebrochen: L('Auf dem anderen Gerät wurde abgebrochen.', 'It was cancelled on the other device.'), unsicher: L('Die Verbindung war nicht sicher und wurde abgebrochen.', 'The connection was not secure and was cancelled.'),
-    fach: L('Auf dem Server liegt dieser Abgleich nicht mehr. Bitte hier beenden und neu verbinden.', 'This sync is no longer on the server. Please end it here and connect again.'), fassung: L('Das andere Gerät hat eine neuere Fassung. Bitte beide aktualisieren.', 'The other device has a newer version. Please update both.') });
+    fach: L('Auf dem Server liegt dieser Abgleich nicht mehr. Bitte hier beenden und neu verbinden.', 'This sync is no longer on the server. Please end it here and connect again.'), listeaus: LISTE_AUS(), fassung: L('Das andere Gerät hat eine neuere Fassung. Bitte beide aktualisieren.', 'The other device has a newer version. Please update both.') });
   const fehlerSatz = (f) => FEHLER()[f?.art || f] || L('Das hat nicht geklappt. Bitte noch einmal.', 'That did not work. Please try again.');
   const zeit = (t) => { if (!t) return ''; const d = new Date(t), h = new Date(); return d.toDateString() === h.toDateString() ? d.toLocaleTimeString(app.geb(), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(app.geb(), { day: '2-digit', month: '2-digit' }); };
-  const kurzStand = () => { const l = x.lage().liste; return !l ? '' : l.fehler ? L('nicht abgeglichen', 'not synced') : l.zuletzt ? fuelle(L('abgeglichen {0}', 'synced {0}'), zeit(l.zuletzt)) : ''; };
+  const schlecht = () => { const l = x.lage(); return !!(l.liste?.fehler || l.buch?.frage || (l.buch && !l.liste)); };
+  const kurzStand = () => { const { liste: l, buch: b } = x.lage(); return b?.frage ? L('Frage offen', 'Question open') : !l ? (b ? L('nicht abgeglichen', 'not synced') : '') : l.fehler ? L('nicht abgeglichen', 'not synced') : l.zuletzt ? fuelle(L('abgeglichen {0}', 'synced {0}'), zeit(l.zuletzt)) : ''; };
   const geraetName = () => (/iPad|Tablet/i.test(navigator.userAgent) || (/Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent)) ? 'Tablet' : /Android|iPhone|Mobile/i.test(navigator.userAgent) ? L('Handy', 'Phone') : 'PC');
 
   // ---------- Fenster ----------
@@ -64,14 +72,14 @@ export function abgleichUi(app) {
   const zu = `<button class="knopf" type="button" data-a="fenster-zu">${L('Schließen', 'Close')}</button>`;
   function hauptHtml() {
     const l = x.lage();
-    if (!l.liste) return `${kopf}${frag(L('Einkaufsliste und Rezepte sind auf allen verbundenen Geräten gleich. Sie gehen verschlüsselt über den eigenen Server, lesen kann er sie nicht. Abgeglichen wird, solange die App offen ist.', 'Shopping list and recipes are the same on all connected devices. They travel encrypted via your own server, which cannot read them. Syncing runs while the app is open.'))}</h2>
+    if (!l.liste && !l.buch) return `${kopf}${frag(L('Einkaufsliste und Rezepte sind auf allen verbundenen Geräten gleich. Sie gehen verschlüsselt über den eigenen Server, lesen kann er sie nicht. Abgeglichen wird, solange die App offen ist.', 'Shopping list and recipes are the same on all connected devices. They travel encrypted via your own server, which cannot read them. Syncing runs while the app is open.'))}</h2>
      <div class="liste">${zeile('abg-neu', 'plus', L('Hier beginnen', 'Start here'), L('erstes Gerät, mit Zugangscode', 'first device, with access code'))}${zeile('abg-dazu', 'geraete', L('Mit einem Gerät verbinden, das schon abgleicht', 'Connect to a device that already syncs'), L('mit vier Ziffern', 'with four digits'))}</div><div class="reihe" style="margin-top:10px">${zu}</div>`;
-    const b = l.buch, f = l.liste.fehler || b?.fehler, bi = b?.bilder, n = (bi?.hoch || 0) + (bi?.runter || 0), korb = x.korb();
+    const b = l.buch, h = l.liste || b, f = l.liste ? h.fehler || b?.fehler : 'listeaus', bi = b?.bilder, n = (bi?.hoch || 0) + (bi?.runter || 0), korb = x.korb();
     return `${kopf}</h2>
      ${b?.frage ? fragenHtml(b.frage) : ''}
-     <div class="abg-stand"><p>${ic('einkauf')}<span>${L('Einkaufsliste', 'Shopping list')}</span></p>${b ? `<p>${ic('buch')}<span>${b.ruht ? esc(fuelle(L('Rezepte ruhen: abgeglichen wird „{0}“', 'Recipes paused: “{0}” is synced'), b.buch || L('Ohne Buch', 'No book'))) : esc(L('Rezepte', 'Recipes') + (b.buch ? ` · ${b.buch}` : ''))}</span>${b.ruht ? `<button class="chip" data-a="abg-dieses">${L('Dieses Buch abgleichen', 'Sync this book')}</button>` : ''}</p>` : ''}
-     <p>${ic('geraete')}<span>${l.liste.geraete.map((g) => esc(g.name) + (g.ich ? ` (${L('dieses', 'this one')})` : '')).join(' · ')}</span></p>
-     <p class="${f ? 'abg-fehler' : ''}">${ic('abgleich')}<span>${esc(f ? fehlerSatz(f) : l.liste.zuletzt ? fuelle(L('abgeglichen {0}', 'synced {0}'), zeit(l.liste.zuletzt)) : '…')}${n ? ' · ' + esc(fuelle(bi.wartet ? L('{0} Bilder warten auf WLAN', '{0} pictures wait for Wi-Fi') : L('noch {0} Bilder', '{0} pictures to go'), n)) : ''}</span></p></div>
+     <div class="abg-stand">${l.liste ? `<p>${ic('einkauf')}<span>${L('Einkaufsliste', 'Shopping list')}</span></p>` : ''}${b ? `<p>${ic('buch')}<span>${b.ruht ? esc(fuelle(L('Rezepte ruhen: abgeglichen wird „{0}“', 'Recipes paused: “{0}” is synced'), b.buch || L('Ohne Buch', 'No book'))) : esc(L('Rezepte', 'Recipes') + (b.buch ? ` · ${b.buch}` : ''))}</span>${b.ruht ? `<button class="chip" data-a="abg-dieses">${L('Dieses Buch abgleichen', 'Sync this book')}</button>` : ''}</p>` : ''}
+     <p>${ic('geraete')}<span>${h.geraete.map((g) => esc(g.name) + (g.ich ? ` (${L('dieses', 'this one')})` : '')).join(' · ')}</span></p>
+     <p class="${f ? 'abg-fehler' : ''}">${ic('abgleich')}<span>${esc(f ? fehlerSatz(f) : h.zuletzt ? fuelle(L('abgeglichen {0}', 'synced {0}'), zeit(h.zuletzt)) : '…')}${n ? ' · ' + esc(fuelle(bi.wartet ? L('{0} Bilder warten auf WLAN', '{0} pictures wait for Wi-Fi') : L('noch {0} Bilder', '{0} pictures to go'), n)) : ''}${bi?.zuGross ? ' · ' + esc(fuelle(L('{0} Bilder sind zu groß zum Abgleichen', '{0} pictures are too large to sync'), bi.zuGross)) : ''}${bi?.voll ? ' · ' + esc(fehlerSatz('voll')) : ''}</span></p></div>
      <div class="reihe"><button class="knopf akz" data-a="abg-jetzt">${ic('abgleich')}${L('Jetzt', 'Now')}</button><button class="knopf" data-a="abg-weiteres">${ic('plus')}${L('Weiteres Gerät', 'Another device')}</button>${zu}</div>
      <div class="liste" style="margin-top:12px">${korb.length ? zeile('abg-korb', 'zurueck', L('Anderswo gelöscht', 'Deleted elsewhere'), String(korb.length)) : ''}${zeile('abg-ende', 'x', L('Abgleich beenden', 'End syncing'), '')}</div>`;
   }
@@ -98,7 +106,7 @@ export function abgleichUi(app) {
     'abg-hier': () => { void jetzt({ buch: 'hier' }); }, 'abg-dort': () => { void jetzt({ buch: 'dort' }); }, 'abg-dieses': () => { x.diesesBuch().catch(() => {}); },
     'abg-korb': () => { ansicht = 'korb'; zeige(`${kopf}</h2><p class="ftext">${L('Auf einem anderen Gerät gelöscht, hier noch 30 Tage zurückzuholen:', 'Deleted on another device, can be brought back here for 30 days:')}</p><div class="liste">${x.korb().map((r) => `<div class="zeile abg-korbzeile"><span>${esc(r.name)}<small>${esc(zeit(r.zeit))}</small></span><button class="chip" data-a="abg-zurueck" data-uid="${esc(r.uid)}">${L('Zurückholen', 'Restore')}</button></div>`).join('')}</div><div class="reihe" style="margin-top:10px">${zu}</div>`); },
     'abg-zurueck': async (e) => { const r = await x.zurueck(e.dataset.uid); if (!r) return; const z = app.Z(); if (!z.rezepte.some((y) => y.uid === r.uid)) app.setzeZ({ ...z, rezepte: [...z.rezepte, r] }); app.sichern(); app.zeichne(); melde(fuelle(L('„{0}“ ist wieder da', '“{0}” is back'), r.name)); if (x.korb().length) A['abg-korb'](); else auf(); },
-    'abg-ende': () => { ansicht = 'ende'; zeige(`${kopf}</h2><p class="ftext">${L('Rezepte und Liste bleiben auf jedem Gerät.', 'Recipes and list stay on every device.')}</p><div class="reihe"><button class="knopf" data-a="abg-ende-hier">${L('Nur dieses Gerät abmelden', 'Sign off only this device')}</button><button class="knopf rot" data-a="abg-ende-alle">${L('Für alle beenden', 'End for all')}</button>${zu}</div>`); },
+    'abg-ende': () => { ansicht = 'ende'; zeige(`${kopf}</h2><p class="ftext">${L('Rezepte und Liste bleiben auf jedem Gerät.', 'Recipes and list stay on every device.')}</p><div class="reihe"><button class="knopf" data-a="abg-ende-hier">${L('Nur dieses Gerät abmelden', 'Sign off only this device')}</button>${x.lage().liste?.nurGast ? '' : `<button class="knopf rot" data-a="abg-ende-alle">${L('Für alle beenden', 'End for all')}</button>`}${zu}</div>`); },
     'abg-ende-hier': () => void beenden(false), 'abg-ende-alle': () => void beenden(true),
   });
   async function beenden(alle) { try { await x.beenden(alle); ende(); fensterZu(); app.zeichne(); melde(L('Abgleich beendet', 'Syncing ended')); } catch (f) { melde(fehlerSatz(f)); } }
@@ -111,7 +119,10 @@ export function abgleichUi(app) {
     } catch (e) { if (imFenster) zeige(f === 'abg-code' ? codeHtml(fehlerSatz(e)) : dazuHtml(fehlerSatz(e))); if (f === 'abg-code' && imFenster) { document.querySelector('[data-form=abg-code] [name=c]').value = d.get('c'); } }
   });
 
-  return { auf, start, geaendert, vorWechsel: x.vorWechsel, lage: () => ({ ...x.lage(), stand: kurzStand(), dreht }),
+  return { auf, start, geaendert, vorWechsel: x.vorWechsel, umbenannt: x.umbenannt, lage: () => ({ ...x.lage(), stand: kurzStand(), schlecht: schlecht(), dreht }),
+    /** Für „Rückgängig“: merkt den Zeitpunkt und trägt danach ein, was seitdem von anderen Geräten kam (true = es war etwas dabei). Fünf Sekunden Vorlauf: der alte Stand kann etwas älter sein als die Meldung, zweimal eintragen schadet nicht. */
+    marke: () => Date.now() - 5000,
+    nachtragen(seit) { let z = app.Z(); for (const y of fremdes) if (y.zeit >= seit) z = nachtragen(z, y.vor, y.nach); if (z === app.Z()) return false; app.setzeZ(z); return true; },
     /** Von Hand (⟳): sagt danach, was war. */
-    async jetzt() { const l = await jetzt(), f = l?.liste?.fehler; if (f) melde(fehlerSatz(f)); else if (!imFenster && l?.liste) { const n = Object.keys(E().ekNeu || {}).length; melde(n ? fuelle(L('Abgeglichen · {0} neu auf der Liste', 'Synced · {0} new on the list'), n) : L('Abgeglichen', 'Synced')); } } };
+    async jetzt() { const l = await jetzt(), f = l?.liste ? l.liste.fehler : 'listeaus'; if (l?.buch?.frage && !document.querySelector('#fensterort .abg-frage')) auf(); else if (f) melde(fehlerSatz(f)); else if (!imFenster && l?.liste) { const n = Object.keys(E().ekNeu || {}).length; melde(n ? fuelle(L('Abgeglichen · {0} neu auf der Liste', 'Synced · {0} new on the list'), n) : L('Abgeglichen', 'Synced')); } } };
 }
