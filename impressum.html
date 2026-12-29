@@ -63,7 +63,9 @@ const LANGS = {
 <p>Diese Anwendung wird über GitHub Pages bereitgestellt. Beim Aufruf der App werden technische Daten (z. B. IP-Adresse, Browserinformationen) an GitHub übertragen, um die Inhalte der App auszuliefern.</p>
 <p>Einzelne Funktionen laden beim Gebrauch Inhalte von fremden Servern: cdnjs.cloudflare.com (PDF.js), cdn.jsdelivr.net (Eruda). Dabei werden technische Daten wie die IP-Adresse an diese Dienste übertragen; es gelten deren Datenschutzbestimmungen.</p>
 <h3>3. Lokale Datenverarbeitung</h3>
-<p>Alle vom Nutzer eingegebenen Inhalte (z. B. Rezepte) werden ausschließlich lokal im Browser gespeichert (z. B. LocalStorage oder IndexedDB). Es erfolgt keine Speicherung dieser Daten auf Servern des Betreibers.</p>
+<p>Alle vom Nutzer eingegebenen Inhalte (z. B. Rezepte) werden ausschließlich lokal im Browser gespeichert (z. B. LocalStorage oder IndexedDB). Es erfolgt keine Speicherung dieser Daten auf Servern des Betreibers, außer du schaltest den Abgleich zwischen Geräten ein (Abschnitt 3a).</p>
+<h3>3a. Abgleich zwischen Geräten (nur, wenn du ihn einschaltest)</h3>
+<p>Einkaufsliste und, wenn du es wählst, Rezepte mit Bildern, Ordnern, Wochenplan und Notizen werden auf deinem Gerät verschlüsselt und über den Server dateien.family-projekt.de an die Geräte weitergegeben, die du verbunden hast. Der Server kann den Inhalt nicht lesen. Er verarbeitet die IP-Adresse, Zeitpunkte und die Größe der verschlüsselten Teile. Jeder verschlüsselte Teil wird spätestens 15 Tage nach dem Hochladen gelöscht. Danach bleibt nur der Eintrag der Verbindung ohne Inhalt, höchstens 400 Tage ab der letzten Nutzung. Beendest du den Abgleich für alle, wird der Inhalt dort sofort gelöscht. Sprichst du auf die Einkaufsliste, gilt dasselbe wie für die Spracheingabe an den anderen Feldern.</p>
 <h3>4. Nutzung von KI-Diensten</h3>
 <p>Für die Funktion „KI-Scan" werden Inhalte (z. B. Bilder oder Texte) an externe KI-Dienste übermittelt, insbesondere an Anthropic (Claude).</p>
 <p>Welcher Anbieter genutzt wird, legt der Nutzer in den Einstellungen fest: Anthropic (Claude, USA), Mistral AI (EU, Frankreich) oder OpenAI (USA). Eine Übermittlung erfolgt nur, wenn der Nutzer eine KI-Funktion auslöst; bei Anbietern in den USA werden Daten in ein Drittland übertragen.</p>
@@ -112,7 +114,9 @@ const LANGS = {
 <p>This application is hosted via GitHub Pages. When accessing the app, technical data (e.g. IP address, browser information) is transmitted to GitHub in order to deliver the app content.</p>
 <p>Some functions load content from third-party servers when used: cdnjs.cloudflare.com (PDF.js), cdn.jsdelivr.net (Eruda). Technical data such as the IP address is transmitted to these services; their privacy policies apply.</p>
 <h3>3. Local Data Processing</h3>
-<p>All content entered by the user (e.g. recipes) is stored exclusively locally in the browser (e.g. LocalStorage or IndexedDB). No such data is stored on servers operated by the developer.</p>
+<p>All content entered by the user (e.g. recipes) is stored exclusively locally in the browser (e.g. LocalStorage or IndexedDB). No such data is stored on servers operated by the developer, unless you switch on syncing between devices (section 3a).</p>
+<h3>3a. Syncing between devices (only if you switch it on)</h3>
+<p>The shopping list and, if you choose so, recipes with pictures, folders, weekly plan and notes are encrypted on your device and passed on via the server dateien.family-projekt.de to the devices you have connected. The server cannot read the content. It processes the IP address, times and the size of the encrypted parts. Each encrypted part is deleted no later than 15 days after it was uploaded. After that only the record of the connection remains, without content, for at most 400 days from last use. If you end syncing for everyone, the content there is deleted immediately. If you speak to the shopping list, the same applies as for voice input in the other fields.</p>
 <h3>4. Use of AI Services</h3>
 <p>The "AI Scan" feature transmits content (e.g. images or text) to external AI services, in particular to Anthropic (Claude).</p>
 <p>The user selects the provider in the settings: Anthropic (Claude, USA), Mistral AI (EU, France) or OpenAI (USA). Data is only transmitted when the user triggers an AI function; with US providers, data is transferred to a third country.</p>
@@ -161,7 +165,9 @@ const LANGS = {
 <p>Данное приложение размещено на GitHub Pages. При открытии приложения технические данные (например, IP-адрес, информация о браузере) передаются на серверы GitHub для доставки содержимого приложения.</p>
 <p>Некоторые функции при использовании загружают содержимое со сторонних серверов: cdnjs.cloudflare.com (PDF.js), cdn.jsdelivr.net (Eruda). При этом этим сервисам передаются технические данные, например IP-адрес; действуют их правила конфиденциальности.</p>
 <h3>3. Локальная обработка данных</h3>
-<p>Весь контент, введённый пользователем (например, рецепты), хранится исключительно локально в браузере (например, в LocalStorage или IndexedDB). Эти данные не сохраняются на серверах разработчика.</p>
+<p>Весь контент, введённый пользователем (например, рецепты), хранится исключительно локально в браузере (например, в LocalStorage или IndexedDB). Эти данные не сохраняются на серверах разработчика, если только ты не включишь синхронизацию между устройствами (раздел 3a).</p>
+<h3>3a. Синхронизация между устройствами (только если ты её включишь)</h3>
+<p>Список покупок и, если ты это выберешь, рецепты с изображениями, папками, планом на неделю и заметками шифруются на твоём устройстве и передаются через сервер dateien.family-projekt.de на подключённые тобой устройства. Сервер не может прочитать содержимое. Он обрабатывает IP-адрес, время и размер зашифрованных частей. Каждая зашифрованная часть удаляется не позднее чем через 15 дней после загрузки. После этого остаётся только запись о соединении без содержимого, не дольше 400 дней с последнего использования. Если ты завершишь синхронизацию для всех, содержимое там удаляется сразу. Если ты диктуешь в список покупок, действует то же, что и для голосового ввода в других полях.</p>
 <h3>4. Использование сервисов ИИ</h3>
 <p>Функция «Сканирование через ИИ» передаёт контент (например, изображения или тексты) внешним сервисам ИИ, в частности Anthropic (Claude).</p>
 <p>Поставщика пользователь выбирает в настройках: Anthropic (Claude, США), Mistral AI (ЕС, Франция) или OpenAI (США). Данные передаются только тогда, когда пользователь запускает функцию ИИ; у поставщиков из США данные передаются в третью страну.</p>
@@ -210,7 +216,9 @@ const LANGS = {
 <p>本应用通过 GitHub Pages 托管。访问应用时，技术数据（如 IP 地址、浏览器信息）将传输至 GitHub 服务器以提供应用内容。</p>
 <p>部分功能在使用时会从第三方服务器加载内容：cdnjs.cloudflare.com (PDF.js), cdn.jsdelivr.net (Eruda)。此时 IP 地址等技术数据会传输给这些服务，并适用其隐私政策。</p>
 <h3>3. 本地数据处理</h3>
-<p>用户输入的所有内容（如食谱）仅在浏览器本地存储（如 LocalStorage 或 IndexedDB）。开发者服务器上不存储任何此类数据。</p>
+<p>用户输入的所有内容（如食谱）仅在浏览器本地存储（如 LocalStorage 或 IndexedDB）。开发者服务器上不存储任何此类数据，除非你开启设备间同步（第 3a 节）。</p>
+<h3>3a. 设备间同步（仅在你开启时）</h3>
+<p>购物清单，以及在你选择时的食谱（含图片、文件夹、周计划和备注），会在你的设备上加密，并通过服务器 dateien.family-projekt.de 传送到你已连接的设备。服务器无法读取内容。它会处理 IP 地址、时间以及加密部分的大小。每个加密部分最迟在上传后 15 天删除。此后仅保留不含内容的连接记录，自最后一次使用起最多 400 天。如果你为所有设备结束同步，服务器上的内容会立即删除。如果你对购物清单说话，适用与其他字段语音输入相同的规定。</p>
 <h3>4. 使用 AI 服务</h3>
 <p>「AI 扫描」功能会将内容（如图片或文本）传输至外部 AI 服务，特别是 Anthropic（Claude）。</p>
 <p>使用哪家服务商由用户在设置中决定：Anthropic（Claude，美国）、Mistral AI（欧盟，法国）或 OpenAI（美国）。只有在用户触发 AI 功能时才会传输数据；使用美国服务商时，数据会被传输到第三国。</p>
@@ -259,7 +267,9 @@ const LANGS = {
 <p>Esta aplicación está alojada en GitHub Pages. Al acceder a la app, se transmiten datos técnicos (p. ej. dirección IP, información del navegador) a GitHub para entregar el contenido de la app.</p>
 <p>Algunas funciones cargan contenidos de servidores de terceros al usarse: cdnjs.cloudflare.com (PDF.js), cdn.jsdelivr.net (Eruda). Se transmiten datos técnicos como la dirección IP a estos servicios; se aplican sus políticas de privacidad.</p>
 <h3>3. Procesamiento local de datos</h3>
-<p>Todo el contenido introducido por el usuario (p. ej. recetas) se almacena exclusivamente de forma local en el navegador (p. ej. LocalStorage o IndexedDB). El desarrollador no almacena estos datos en ningún servidor.</p>
+<p>Todo el contenido introducido por el usuario (p. ej. recetas) se almacena exclusivamente de forma local en el navegador (p. ej. LocalStorage o IndexedDB). El desarrollador no almacena estos datos en ningún servidor, salvo que actives la sincronización entre dispositivos (sección 3a).</p>
+<h3>3a. Sincronización entre dispositivos (solo si la activas)</h3>
+<p>La lista de la compra y, si lo eliges, las recetas con imágenes, carpetas, plan semanal y notas se cifran en tu dispositivo y se transmiten a través del servidor dateien.family-projekt.de a los dispositivos que has conectado. El servidor no puede leer el contenido. Procesa la dirección IP, los momentos y el tamaño de las partes cifradas. Cada parte cifrada se elimina a más tardar 15 días después de subirse. Después solo queda el registro de la conexión, sin contenido, durante un máximo de 400 días desde el último uso. Si finalizas la sincronización para todos, el contenido se elimina allí de inmediato. Si dictas a la lista de la compra, se aplica lo mismo que para la entrada de voz en los demás campos.</p>
 <h3>4. Uso de servicios de IA</h3>
 <p>La función «Escaneo con IA» transmite contenido (p. ej. imágenes o textos) a servicios de IA externos, en particular a Anthropic (Claude).</p>
 <p>El usuario elige el proveedor en los ajustes: Anthropic (Claude, EE. UU.), Mistral AI (UE, Francia) u OpenAI (EE. UU.). Los datos solo se transmiten cuando el usuario activa una función de IA; con proveedores de EE. UU., los datos se transfieren a un tercer país.</p>
@@ -308,7 +318,9 @@ const LANGS = {
 <p>Cette application est hébergée via GitHub Pages. Lors de l'accès à l'application, des données techniques (p. ex. adresse IP, informations sur le navigateur) sont transmises à GitHub pour livrer le contenu de l'application.</p>
 <p>Certaines fonctions chargent, lors de leur utilisation, des contenus depuis des serveurs tiers : cdnjs.cloudflare.com (PDF.js), cdn.jsdelivr.net (Eruda). Des données techniques comme l'adresse IP sont alors transmises à ces services ; leurs politiques de confidentialité s'appliquent.</p>
 <h3>3. Traitement local des données</h3>
-<p>Tout le contenu saisi par l'utilisateur (p. ex. des recettes) est stocké exclusivement en local dans le navigateur (p. ex. LocalStorage ou IndexedDB). Ces données ne sont pas stockées sur des serveurs du développeur.</p>
+<p>Tout le contenu saisi par l'utilisateur (p. ex. des recettes) est stocké exclusivement en local dans le navigateur (p. ex. LocalStorage ou IndexedDB). Ces données ne sont pas stockées sur des serveurs du développeur, sauf si tu actives la synchronisation entre appareils (section 3a).</p>
+<h3>3a. Synchronisation entre appareils (seulement si tu l’actives)</h3>
+<p>La liste de courses et, si tu le choisis, les recettes avec images, dossiers, plan de la semaine et notes sont chiffrées sur ton appareil et transmises par le serveur dateien.family-projekt.de aux appareils que tu as connectés. Le serveur ne peut pas lire le contenu. Il traite l’adresse IP, les horaires et la taille des parties chiffrées. Chaque partie chiffrée est supprimée au plus tard 15 jours après son envoi. Ensuite, il ne reste que l’enregistrement de la connexion, sans contenu, au maximum 400 jours à compter de la dernière utilisation. Si tu mets fin à la synchronisation pour tous, le contenu y est supprimé immédiatement. Si tu dictes dans la liste de courses, les mêmes règles s’appliquent que pour la saisie vocale dans les autres champs.</p>
 <h3>4. Utilisation de services d'IA</h3>
 <p>La fonctionnalité « Scan IA » transmet des contenus (p. ex. images ou textes) à des services d'IA externes, notamment à Anthropic (Claude).</p>
 <p>L'utilisateur choisit le fournisseur dans les paramètres : Anthropic (Claude, États-Unis), Mistral AI (UE, France) ou OpenAI (États-Unis). Les données ne sont transmises que lorsque l'utilisateur déclenche une fonction d'IA ; avec des fournisseurs américains, les données sont transférées vers un pays tiers.</p>
@@ -357,7 +369,9 @@ const LANGS = {
 <p>Questa applicazione è ospitata tramite GitHub Pages. Quando si accede all'app, dati tecnici (ad es. indirizzo IP, informazioni sul browser) vengono trasmessi a GitHub per fornire i contenuti dell'app.</p>
 <p>Alcune funzioni, quando utilizzate, caricano contenuti da server di terzi: cdnjs.cloudflare.com (PDF.js), cdn.jsdelivr.net (Eruda). Dati tecnici come l'indirizzo IP vengono trasmessi a tali servizi; si applicano le rispettive informative sulla privacy.</p>
 <h3>3. Elaborazione locale dei dati</h3>
-<p>Tutti i contenuti inseriti dall'utente (ad es. ricette) vengono archiviati esclusivamente in locale nel browser (ad es. LocalStorage o IndexedDB). Questi dati non vengono archiviati sui server dello sviluppatore.</p>
+<p>Tutti i contenuti inseriti dall'utente (ad es. ricette) vengono archiviati esclusivamente in locale nel browser (ad es. LocalStorage o IndexedDB). Questi dati non vengono archiviati sui server dello sviluppatore, a meno che tu non attivi la sincronizzazione tra dispositivi (sezione 3a).</p>
+<h3>3a. Sincronizzazione tra dispositivi (solo se la attivi)</h3>
+<p>La lista della spesa e, se lo scegli, le ricette con immagini, cartelle, piano settimanale e note vengono cifrate sul tuo dispositivo e trasmesse tramite il server dateien.family-projekt.de ai dispositivi che hai collegato. Il server non può leggere il contenuto. Elabora l’indirizzo IP, gli orari e la dimensione delle parti cifrate. Ogni parte cifrata viene eliminata al più tardi 15 giorni dopo il caricamento. Poi resta solo la registrazione del collegamento, senza contenuto, per al massimo 400 giorni dall’ultimo utilizzo. Se termini la sincronizzazione per tutti, il contenuto viene eliminato subito. Se detti alla lista della spesa, vale lo stesso che per l’inserimento vocale negli altri campi.</p>
 <h3>4. Utilizzo di servizi di IA</h3>
 <p>La funzionalità «Scansione IA» trasmette contenuti (ad es. immagini o testi) a servizi di IA esterni, in particolare ad Anthropic (Claude).</p>
 <p>L'utente sceglie il fornitore nelle impostazioni: Anthropic (Claude, USA), Mistral AI (UE, Francia) o OpenAI (USA). I dati vengono trasmessi solo quando l'utente avvia una funzione di IA; con fornitori statunitensi i dati vengono trasferiti in un paese terzo.</p>
@@ -406,7 +420,9 @@ const LANGS = {
 <p>Esta aplicação é alojada através do GitHub Pages. Ao aceder à app, são transmitidos dados técnicos (p. ex. endereço IP, informações do navegador) para o GitHub para disponibilizar o conteúdo da app.</p>
 <p>Algumas funções carregam, ao serem usadas, conteúdos de servidores de terceiros: cdnjs.cloudflare.com (PDF.js), cdn.jsdelivr.net (Eruda). São transmitidos dados técnicos como o endereço IP a esses serviços; aplicam-se as respetivas políticas de privacidade.</p>
 <h3>3. Processamento local de dados</h3>
-<p>Todo o conteúdo introduzido pelo utilizador (p. ex. receitas) é armazenado exclusivamente de forma local no navegador (p. ex. LocalStorage ou IndexedDB). Estes dados não são armazenados em servidores do programador.</p>
+<p>Todo o conteúdo introduzido pelo utilizador (p. ex. receitas) é armazenado exclusivamente de forma local no navegador (p. ex. LocalStorage ou IndexedDB). Estes dados não são armazenados em servidores do programador, a não ser que atives a sincronização entre dispositivos (secção 3a).</p>
+<h3>3a. Sincronização entre dispositivos (só se a ativares)</h3>
+<p>A lista de compras e, se o escolheres, as receitas com imagens, pastas, plano semanal e notas são cifradas no teu dispositivo e transmitidas através do servidor dateien.family-projekt.de aos dispositivos que ligaste. O servidor não consegue ler o conteúdo. Processa o endereço IP, os momentos e o tamanho das partes cifradas. Cada parte cifrada é eliminada, o mais tardar, 15 dias após o carregamento. Depois fica apenas o registo da ligação, sem conteúdo, no máximo 400 dias a contar da última utilização. Se terminares a sincronização para todos, o conteúdo é aí eliminado de imediato. Se ditares para a lista de compras, aplica-se o mesmo que para a introdução por voz nos outros campos.</p>
 <h3>4. Utilização de serviços de IA</h3>
 <p>A funcionalidade «Digitalização IA» transmite conteúdo (p. ex. imagens ou textos) a serviços de IA externos, nomeadamente à Anthropic (Claude).</p>
 <p>O utilizador escolhe o fornecedor nas definições: Anthropic (Claude, EUA), Mistral AI (UE, França) ou OpenAI (EUA). Os dados só são transmitidos quando o utilizador aciona uma função de IA; com fornecedores dos EUA, os dados são transferidos para um país terceiro.</p>

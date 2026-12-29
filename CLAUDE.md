@@ -2909,3 +2909,38 @@ Byte-gleich aus Sage `src/modules/` @ `77bce5d3`, sha256 geprüft: `03_embedding
   größer; sie laden in der alten App erst nach dem Laden der Seite (Kette mit requestIdleCallback).
 - ⚠ **Benannte Grenzen:** am Gerät nicht gemessen · transformers.js ist in der Probe gestellt (jsDelivr gesperrt), das echte Laden aus dem Vorrat ist nicht
   gemessen · die neue App nutzt `reload()` und die eigenen Fristen von 03 noch nicht; der Kern fängt das Hängen weiter selbst ab (`frischLaden`, 20 s je Einbettung).
+
+## 🔄 Abgleich zwischen Geräten · Einkaufsliste per Sprache · Neues in Rot (Klaus 29.12.2026, PWA 0.46.0, Kern 0.58.0)
+
+Klaus: *„Mach mit den Rezepten und der Einkaufsliste weiter“* · *„Wenn jemand zu Hause noch etwas der Einkaufsliste hinzufügt, dann passiert das auch … auf seinem Handy. … Das, was dann noch zusätzlich
+kommt, wird rot markiert“* · *„per Sprache … Füge 10 Eier hinzu … einem neuen Laden zu oder dem bestimmten Laden, den ich angeklickt habe“*. Gebaut von HS-GELD.
+- **Ab Werk aus.** Einstellungen › Sichern › „Mit anderen Geräten abgleichen“ (auch „Abgleichen“ an der Einkaufsliste). Erstes Gerät mit dem Zugangscode der Datei-Post (derselbe wie fürs Portemonnaie), jedes
+  weitere mit vier Ziffern und einer Prüfzahl auf beiden. **„Einkaufsliste und Rezepte“** oder **„Nur die Einkaufsliste“** (jemand zu Hause; bekommt den Schlüssel der Rezepte nie).
+- **Kern `kern/abgleich/`:** `gleich.mjs` mischt Feld für Feld (Zeit und Gerät, das jüngere gewinnt), `kueche.mjs` übersetzt Zustand ↔ Heft, `briefkasten.mjs` redet mit dem Server und verschlüsselt (weiß
+  nichts von Rezepten), `abgleich.mjs` ist der Ablauf. App: `neu/abgleich.mjs`, lädt nur, wenn eingeschaltet. Server: Repo Datei-Post; `tests/briefkasten/briefkasten.mjs` ist dessen Kopie.
+- **⛔ Regeln:** (1) Was im Heft des anderen fehlt, löscht nie etwas; gelöscht ist nur, was hier zuletzt da war (`hier`) und jetzt fehlt. (2) **Zustand und Merker werden in EINEM Schreiben gespeichert**
+  (`schreibeMit`) und tragen dasselbe Siegel (`ABG.siegel`). Passt es nicht (zweites Fenster, Absturz), gilt das Heft, und nichts zählt als gelöscht. **Wer den ganzen Stand austauscht, setzt das Siegel:**
+  `''` = anderes Buch, `'ersetzt'` = erst fragen. (3) Fehlen auf einmal mehr als fünf und mehr als ein Drittel der Rezepte, fragt die App, bevor es woanders verschwindet. (4) Der Inhalt eines Rezepts (Name,
+  Zutaten, Schritte, Portionen) wird nie gemischt: unabhängig geändert → beide Fassungen im Buch. (5) Abgeglichen wird EIN Buch der Bibliothek; ist ein anderes offen, ruhen die Rezepte, die Liste läuft weiter.
+  Sie gehört dann zu keinem Buch und wechselt nicht mit. (6) **Der Server behält jeden Teil höchstens 15 Tage** (Klaus 29.12.2026 nur für dieses Buch, `teilTage` in `neu/abgleich.mjs`; Vorgabe des Servers und Mein Mixarium: sieben; die Zahl steht in `impressum.html` Abschnitt 3a, beides nur zusammen ändern). Von selbst neu hingelegt wird nur das kleine Verzeichnis
+  (`kern`, darin `dir`: was je Teil zuletzt galt); wer etwas anderes hat, legt es hin. Bilder gehen nur noch einmal hinaus, wenn ein Gerät darum bittet (`g:<Gerät>.b`). (7) Nur 410 heißt „beendet“.
+  (8) **Löschen trifft nur, was der Löschende gesehen hat:** jedes Anlegen trägt eine Nummer je Gerät (`_da`), `_weg` nennt die gemeinten. Nie auf Uhrzeiten zurückbauen: ein unterwegs neu daraufgesetztes Gericht verschwände.
+  (9) **Wer einen alten Stand zurücksetzt („Rückgängig“), nimmt den Weg über `melde(…, L('Rückgängig', 'Undo'), …)`:** dort wird nachgetragen, was inzwischen von anderen kam. Ein Formular merkt sich, wovon es ausging
+  (`s.form.von`, am Stift `s.abschnitt.von`); nur Angefasstes gilt. **Jede neue Stelle, die ein Rezept bearbeitet, braucht dasselbe**, sonst dreht sie die Änderung des anderen Geräts zurück.
+  (10) **Ein Gericht auf der Liste heißt im Heft wie sein Rezept** (nur alte Nummern `alt-…` mit dem Namen dahinter) und trägt das Nötigste selbst; vor einem Wechsel des Buchs `listeMit()`, danach `listeBinden`, sonst verschwindet es überall.
+  (11) Eine offene Frage hält den Abgleich der Rezepte an: sie kommt von selbst auf den Schirm, an der Liste steht „Frage offen“. (12) Wer nur die Liste hat, kann sie nicht für die anderen beenden.
+  (13) Wer löscht, vermerkt, welche Fassungen er kannte (`_s`): „Rückgängig“ behält, was inzwischen ein anderes Gerät daran geändert hat. (14) Wer ein Buch öffnet, ruft danach `ABG.ui?.geoeffnet()`,
+  sonst geht eine Bearbeitung vor der ersten Runde verloren. (15) Gekürztes trägt `_k`; nie nach der eigenen Uhr allein kürzen, sonst schreiben zwei Geräte endlos hin und her.
+  (16) **Nach jedem Warten auf den Server gilt der Zustand als neu:** vor `lokal`/`anwenden` erst `bereit()`, dann `gewechselt()`. Sonst mischt ein Buchwechsel während einer Runde zwei Bücher auf allen Geräten.
+  (17) Entferntes lebt wieder auf, wenn jemand ungesehen etwas dazugetan hat (`beleben` je Art). Eine Abschrift als neues Buch ist ein eigenes Buch, der Abgleich bleibt beim bisherigen.
+- **Bilder** stehen im Heft nur als Fingerabdruck und reisen einzeln, nach den Texten, nicht über mobile Daten. Ist eines noch unterwegs, gilt es nie als gelöscht (`halb`).
+- **Rot** (`E.ekNeu`, nur auf diesem Gerät): neue Zeilen, und Zeilen, von denen mehr gebraucht wird; war so eine schon abgehakt, ist sie wieder offen. Weg beim Abhaken oder über ×. Auch die Zahl in der Navi wird rot.
+- **Sprache:** Knopf „Sprechen“ (ganze Liste) und das Mikrofon an jedem Laden (dieser Laden). Ohne KI: `kern/modell/einkauf-sprache.mjs` (dazu, neuer Laden, zuordnen, abhaken, herunternehmen; Deutsch und
+  Englisch, in den übrigen Sprachen wird jeder Satz ein Posten). Immer mit „Rückgängig“. Getipptes bleibt wörtlich.
+- Takt: Liste offen 15 s, sonst 1 min, dazu beim Öffnen, Zurückkehren, nach jeder Änderung und über ⟳. **Bei geschlossener App nicht.**
+- Dreimal unabhängig geprüft 29.12.2026 (zuletzt am Mixarium): 14, 14 und 9 Funde, die mit Datenverlust alle behoben und als Probe festgehalten (`test/kern-abgleich.test.js` 49, `tests/smoke_neu_abgleich.mjs` 72).
+  **Grenze:** nach „Ersetzen“ und einem Neustart, bevor die Frage beantwortet ist, zählen Bearbeitungen dazwischen zum ersetzten Buch.
+- Proben: `test/kern-abgleich.test.js` 50 (zwei und drei gestellte Geräte über den echten Briefkasten, Abstürze, zwei Fenster, sieben Tage Ruhe, Zufallsläufe), `test/kern-einkauf-sprache.test.js` 9, `tests/smoke_neu_abgleich.mjs` (A Sprache, B Liste
+  und Rot, C nur Liste, Löschen, Beenden, D nichts geht verloren) 61.
+- ⚠ **Benannte Grenzen:** am Gerät und über den echten Server nicht gemessen · Kreativbuch und Food-Zine-Bilder, die Reihenfolge der Rezepte und Einstellungen gehen nicht mit · dasselbe Rezept mit zwei verschiedenen
+  Kennungen steht danach doppelt da („Doppelte“ findet es) · Rezepte mit einer anderen Person teilen ist bei Klaus offen und nicht gebaut.

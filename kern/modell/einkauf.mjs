@@ -87,3 +87,17 @@ export function zuordnungAufraeumen(lae, schluesselDa) {
   for (const [n, r] of Object.entries(obj(lae?.reihen))) { const f = Array.isArray(r) ? r.filter((k) => da.has(k)) : []; if (!Array.isArray(r) || f.length !== r.length) anders = true; reihen[n] = f; }
   return anders ? { ...lae, zuLaden, zuGruppe, reihen } : lae;
 }
+
+/* ---------- Gemeinsame Einkaufsliste (Abgleich, Klaus 29.12.2026): ein Gericht kann auf der Liste stehen, ohne dass es das Rezept hier gibt (jemand zu Hause hat es daraufgesetzt, oder ein
+   anderes Buch ist offen). Dann trägt der Posten das Nötigste selbst (`kurz`) und heißt „uid|name“. Alte Nummern (alt-5) meinen in zwei Büchern oft zwei verschiedene Gerichte, dort zählt der
+   Name mit, ebenso in einem Buch, das nicht abgeglichen wird. Jede andere Kennung ist im gemeinsamen Buch eindeutig: da bleibt es dasselbe Gericht, auch umbenannt. ---------- */
+export const alteNummer = (uid) => /^alt-/.test(String(uid));
+export const gerichtName = (name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+/** Das Nötigste vom Rezept, damit die Liste auch ohne das Rezept stimmt. */
+export const kurzRezept = (r) => ({ name: r.name, servings: r.servings, ings: (r.ings || []).filter((z) => z.name).map(({ amt, unit, name }) => ({ amt, unit, name })) });
+const nachUid = (rezepte) => new Map((rezepte || []).map((r) => [r.uid, r]));
+/** Vor einem Wechsel des Buchs: jeder Posten trägt sein Gericht selbst. */
+export function listeLoesen(einkauf, rezepte) { const m = nachUid(rezepte), l = einkauf?.posten || []; if (!l.some((p) => m.has(p.uid))) return einkauf; return { ...einkauf, posten: l.map((p) => { const r = m.get(p.uid); return r ? { uid: `${p.uid}|${gerichtName(r.name)}`, portionen: p.portionen, kurz: kurzRezept(r) } : p; }) }; }
+/** Danach: wo es das Rezept (wieder) gibt, gilt es selbst. `gemeinsam`: es ist das abgeglichene Buch, ein anderer Name ist dann nur umbenannt. */
+export function listeBinden(einkauf, rezepte, gemeinsam) { const m = nachUid(rezepte), l = einkauf?.posten || [], da = new Set(l.filter((p) => m.has(p.uid)).map((p) => p.uid)); let anders = false;
+  const posten = l.flatMap((p) => { const i = String(p.uid).indexOf('|'); if (i < 0) return [p]; const uid = p.uid.slice(0, i), r = m.get(uid); if (!r || ((!gemeinsam || alteNummer(uid)) && gerichtName(r.name) !== p.uid.slice(i + 1))) return [p]; anders = true; if (da.has(uid)) return []; da.add(uid); return [{ uid, portionen: p.portionen }]; }); return anders ? { ...einkauf, posten } : einkauf; }

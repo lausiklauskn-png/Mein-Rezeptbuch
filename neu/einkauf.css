@@ -15,6 +15,14 @@
 .ek-zeile.ek-ziel-nach{box-shadow:inset 0 -3px 0 0 var(--akz)}
 .ek-zeile.zieht{opacity:.35}
 .ek-zeile,.quelle-chip{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#ek-abg-stand:not(:empty)::before{content:' · '}
+@media (max-width:699px){#ek-abg-stand:not(.abg-fehler){display:none}}   /* am Handy zählt die Höhe; wann zuletzt abgeglichen wurde, steht im Fenster */
+/* Neu von einem anderen Gerät (Klaus 29.12.2026: „wird rot markiert“) */
+.ek-zeile.neu{box-shadow:inset 4px 0 0 0 #c62828}
+.ek-zeile.neu .was,.ek-neu{color:#b3261e}.ek-neu{font-style:normal;font-weight:650}
+.ek-neu-zeile{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:2px 10px;min-height:30px;border-radius:9px;color:#b3261e;font-size:13px;font-weight:650;border:1px solid currentColor}
+.ek-neu-zeile .ic{width:14px;height:14px}
+:root[data-hell="dunkel"] :is(.ek-zeile.neu .was,.ek-neu,.ek-neu-zeile){color:#ff9d9d}
 @media (hover:hover){.ek-laden .ek-zeile,.quellen .quelle-chip{cursor:grab}}
 .ek-geist{background:var(--fl);border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.28);opacity:.96;display:flex;align-items:center;gap:10px}
 .ek-geist.quelle-chip{width:auto!important}

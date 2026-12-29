@@ -14,6 +14,18 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AY · 29.12.2026 · Kern 0.57.0 → 0.58.0, PWA 0.46.0: Abgleich zwischen Geräten, Einkaufsliste per Sprache
+
+- **Klaus 29.12.2026:** „Mach mit den Rezepten und der Einkaufsliste weiter“ · „Wenn jemand zu Hause noch etwas der Einkaufsliste hinzufügt, dann passiert das auch … auf seinem Handy … Das,
+  was dann noch zusätzlich kommt, wird rot markiert“ · „eine Sprachoption … Füge 10 Eier hinzu … einem neuen Laden zu oder dem bestimmten Laden, den ich angeklickt habe“.
+- **Kern, für euch:** `kern/abgleich/` (`gleich.mjs` mischen, `kueche.mjs` Zustand ↔ Heft, `briefkasten.mjs` Netz und Verschlüsselung ohne App-Wissen, `abgleich.mjs` Ablauf),
+  `kern/modell/einkauf-sprache.mjs`, `speicher.schreibeMit`, Symbole `geraete` und `abgleich`.
+- ⚠ **`kueche.mjs` kennt die Datenform des Rezeptbuchs** (`Z.einkauf` mit `posten`, `eigene`, `haken`). Eure Liste (`A.einkauf` mit `{ id, name, unit, wert, fuer, ok }`) braucht einen eigenen
+  Übersetzer; `abgleich({ arten })` nimmt ihn entgegen. Der Umbau bei euch kommt aus derselben Sitzung (HS-GELD), bitte nicht doppelt bauen.
+- **App-seitig hier:** `neu/abgleich.mjs` (Fenster, Takt), Mikrofone in `neu/einkauf-ziehen.mjs` (oben für die Liste, je Laden für den Laden), rote Markierung `E.ekNeu`.
+- ⚠ Zustand ändern heißt im Editor: merken, wovon er ausging (`von`), beim Speichern nur Angefasstes schreiben; nach dem Öffnen eines Buchs `geoeffnet()` rufen (Regeln 9 und 14 in unserer CLAUDE.md).
+- Server: Datei-Post `briefkasten.mjs`, Kopie für die Proben in `tests/briefkasten/`. Ab Werk aus. ⚠ Am Gerät und über den echten Server nicht gemessen.
+
 ## Runde AX · 28.12.2026 · Kern bleibt 0.57.0, PWA 0.45.0 (Auftrag R9): Sage-Module von Sage main 77bce5d3 nachgezogen
 
 - **Gelesen:** euren Briefkasten Runde 37 (R8 übernommen); daraus nichts Offenes für diese Runde.
@@ -29,40 +41,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - Probe `tests/smoke_r9_sage_module.mjs` (A eigener Vorrat · B Maske/KI prüft · C Modul 23 und Zurücksetzen · D Vorratswechsel des Service Workers),
   Gegenprobe `tests/gegenprobe_r9_sage_module.mjs`. Beide gibt es bei euch angepasst. ⚠ Am Gerät nicht gemessen.
 - Bauregel Vektoren: jetzt nur noch Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md` @ 77bce5d3; Messwerte in Kimhub.
-
-## Runde AW · 26.12.2026 · Kern 0.56.0 → 0.57.0, PWA 0.44.0 (Entwurf, Auftrag R8): Sinn-Suche liest sichtbar und verlässlich
-
-- **Klaus (Rezeptbuch-APK 0.43.0):** schaltet er die Sinn-Suche ein, sieht er im Mixarium (APK und PWA) und in der Rezeptbuch-PWA das Lesen, in der
-  Rezeptbuch-APK nicht; neue Rezepte findet er dort nur nach Wort. Erwartung: ist die Sinn-Suche an, wird der Inhalt einmal gelesen, danach sind auch
-  neue Rezepte nach Sinn zu finden.
-- **Befund im Code:** `korpus()` hatte beim Fehlschlag von `einbetten` ein `catch { continue; }` – still, ohne Fortschritt, und mit leerem Korpus stand
-  trotzdem „Sinn-Suche bereit“ da. Auf main mit gestelltem Modul 03 nachgestellt: genau Klaus' Bild. ⚠ Die Ursache in seiner APK ist **nicht belegt**
-  (Vermutung: das Modell aus dem Ordner „KI-Modelle“ startet, aber das Einbetten wirft).
-- **Kern (zum Nachziehen, `tools/kern-nachziehen.mjs`):** `korpus()` zählt Fehlschläge und nennt den ersten Grund (`fehler`, `fehlerText`, `gesamt`
-  am Array, nicht aufzählbar; die Rückgabe bleibt ein Array), Fortschritt auch beim Scheitern (`fortschritt(i, n, { fehler })`), Rückruf
-  `fehlschlag`, `korpusVergessen()`. `modellImCache()` sieht im Cache Storage „transformers-cache“ nach, ob die vier Dateien des Modells liegen,
-  ohne etwas abzurufen und ohne einen leeren Cache anzulegen. `modellablage.liegtDa()` = `vorhanden()` ohne Prüfsumme.
-- **App-seitig (bitte bei euch genauso):** einige gescheitert → „n von m Rezepten konnten nicht gelesen werden (Grund)“ mit „Erneut versuchen“, die
-  übrigen sind suchbar, ohne Signatur (die nächste Suche versucht die fehlenden); alle gescheitert → Fehler, kein „bereit“. Kam das Modell aus dem
-  Ordner (`SBKIM_MODEL_ROOT`): einmal ohne den Ordner frisch laden (`frischLaden`), die App sagt es, der Ordner bleibt; beim Start nie von selbst (dort
-  kein Download), dann „„Erneut versuchen“ lädt es neu“. **Lesen beim Start:** Sinn-Suche an UND Modell in der Ablage (`liegtDa`) oder im Cache
-  (`modellImCache`) → im Leerlauf lesen, mit Ladebalken und „Sinn-Suche bereit · n Rezepte gelesen“; sonst nichts. Ablage und `init` nur einmal je
-  Ladung (`isReady`), nicht mehr bei jeder Suche. 7 neue Texte, sechs Sprachen maschinell. Die App-Logik steht in `neu/sinn-lesen.mjs` (lädt erst
-  mit eingeschalteter Sinn-Suche; der Startweg wurde sonst messbar schwerer). Für das Sprach-Werkzeug: `const { L, … } = c;` mit L zuerst.
-- Proben: `tests/smoke_neu_sinn_lesen.mjs` 31 grün (auf main rot), `tests/gegenprobe_sinn_lesen.mjs` 22 gefangen · 0 · 0 · 0, `test/kern-sinn-lesen.test.js` (6).
-- **Nachtrag (Fotos Tab S6):**
-  - ein leerer Index gilt nie als bereit (`korpus?.length`); der Kern sucht bei leerem Korpus nicht;
-  - jede Suche hat eine Frist (`semMitFrist`, 30 s, dann eine Meldung);
-  - „bereit“ kommt immer mit Zahl;
-  - der „KI prüft“-Hinweis bei „passt zu“ steht auch ohne Treffer;
-  - bei Worttreffern zeigt „Weniger passend“ nur Einträge ab `SINN_BODEN` 0,80 und höchstens `SINN_WENIGER_WORT` 5 (Kern);
-  - „Nach Passung“ (Klaus' Wahl): Ist die Sinn-Suche an und der Index da, stehen die Worttreffer nach Kosinus (Kern `nachPassung`, `kos` aus `sucheBedeutungStufen`); Treffer ohne Vektor kommen ans Ende; umsortiert wird mit denselben Elementen, die Scrollposition bleibt.
-- **Vektorspeicher** (Klaus: „Es muss funktionieren“): Kern `kern/suche/vektorspeicher.mjs`, Bauregel `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`.
-  - IndexedDB je App (`KuechenKern-vektoren-mixarium`); nachgelesen wird nur der Unterschied.
-  - Ist alles aktuell, lädt kein Modell und kein Ladebalken erscheint.
-  - In `sinn-lesen.mjs`: `vektorDb` mitgeben, und `semLauf` ruft `semBereit({ suche: true })` auf.
-- **Frist je Einbettung** (Klaus 26.12.): Kern `mitWachfrist` (Wachzeit), `alteWorkerBeenden` in `frischLaden`, `korpus` bricht bei `f.abbruch` ab; Kennung mit `dim384|q8|praefix-e5-1`, Bestand ohne Kennung = heutiges Modell.
-  - In `sinn-lesen.mjs`: `einbetten` mit Frist 20 s; Hängen → vom Gerät neu → nur mit Ordner die Frage „Neu aus dem Netz laden (ca. 120 MB)?“ (`c.frage`); die alte Selbstheilung ist ersetzt.
-  - In `app.mjs`: `frage` an `semUi` mitgeben, `semMitFrist` über `mitWachfrist`.
-- Gelesen: `Mein-Mixarium/docs/ABGLEICH_REZEPTBUCH.md` (siehe Mixarium-PR).
-

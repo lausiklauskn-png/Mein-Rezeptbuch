@@ -12,7 +12,7 @@
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
 
 /** app: { L, esc, ic, s, E(), t() (Tresor-Ordner des Kerns oder null), m() (Kern-Modul tresorordner), tresor() → Promise<t>, bereit(), stand(),
- *         klar(wahlAnbieten), waehlen(), satz(), navNeu(), fenster, fensterZu, melde, sichern(ohneBuch), W, text(), leerText(), lies(text),
+ *         klar(wahlAnbieten), waehlen(), vorWechsel() (Abgleich: letzte Änderungen festhalten), umbenannt(alt, neu) (Abgleich), satz(), navNeu(), fenster, fensterZu, melde, sichern(ohneBuch), W, text(), leerText(), lies(text),
  *         ersetzeBuch(eingang), dazu(eingang), tresorAuto(), anzahl() } */
 export function bibliothek(app) {
   const { L, esc, ic, melde } = app;
@@ -92,7 +92,7 @@ export function bibliothek(app) {
         return;
       }
       if (String(E().buch?.name || '').toLowerCase() === r.alt.toLowerCase()) E().buch = { ...E().buch, name: r.name };   /* das offene Buch speichert ab jetzt in die neue Datei */
-      E().bibFolge = app.m().folgeUmbenennen(E().bibFolge, r.alt, r.name);
+      void app.umbenannt?.(r.alt, r.name)?.catch?.(() => {});   /* wartet nicht auf einen Server, der gerade hängt */ E().bibFolge = app.m().folgeUmbenennen(E().bibFolge, r.alt, r.name);
       app.sichern(true); neu();
       melde(fuelle(L('„{0}“ heißt jetzt „{1}“', '“{0}” is now called “{1}”'), r.alt, r.name));
     });
@@ -103,7 +103,7 @@ export function bibliothek(app) {
     app.fensterZu(); if (!(await app.klar(false))) return;
     return reihe(async () => {
       const t = app.t(), offen = E().buch?.name || null;
-      if (!offen) await app.tresorAuto();
+      if (!offen) await app.tresorAuto(); await app.vorWechsel?.();
       let r, eingang;
       try { r = await app.W.mit(L('Buch wird geöffnet …', 'Opening the book …'), () => t.buchWechseln(offen, offen ? app.text() : '', E().buch, name)); eingang = app.lies(r.text); }
       catch (f) { melde(fuelle(L('Das Buch ließ sich nicht öffnen: {0}', 'The book could not be opened: {0}'), fehlerText(f))); return; }
@@ -137,7 +137,7 @@ export function bibliothek(app) {
     if (!name) { melde(L('Bitte einen Namen eingeben.', 'Please enter a name.')); return; }
     app.fensterZu(); if (!(await app.klar())) return;
     return reihe(async () => {
-      const t = app.t(), offen = E().buch;
+      const t = app.t(), offen = E().buch; await app.vorWechsel?.();
       try {
         if (offen) { const r0 = await t.buchSpeichern(offen.name, app.text(), offen); E().buch = r0.merker; }
         else await app.tresorAuto();
@@ -148,7 +148,7 @@ export function bibliothek(app) {
           return;
         }
         E().buch = r.merker;
-        if (leer) app.ersetzeBuch(app.lies(app.leerText()));
+        if (leer) app.ersetzeBuch(app.lies(app.leerText())); else if (offen) app.eigenesBuch?.();   /* Abgleich: eine Abschrift ist ein eigenes Buch, der Abgleich bleibt beim bisherigen */
         E().buch = { ...E().buch, pruef: await app.m().inhaltPruef(app.text()) };
         app.sichern(true); neu();
         melde(fuelle(L('Neues Buch „{0}“ angelegt und geöffnet', 'New book “{0}” created and opened'), r.name));
