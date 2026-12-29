@@ -35,10 +35,12 @@ export function abgleichUi(app) {
   function fragenZeigen() { if (!x.lage().buch?.frage || document.querySelector('#fensterort .abg-frage')) return; if (document.querySelector('#fensterort .fenster, .zieht, .ek-geist, .vollbild, .bildvoll') || ['form', 'kochen'].includes(s.ansicht) || app.diktatLaeuft()) { setTimeout(fragenZeigen, 900); return; } void auf(); }
   let sagen = null; const spaeterSagen = (t) => { sagen = t; };
 
+  /** Getipptes, das sich nach dem Zeichnen nicht zurückholen ließe (nur das Feld mit der Schreibmarke und mit Kennung geht mit). */
+  const angefangen = () => [...document.querySelectorAll('#main textarea, #main input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=hidden])')].some((f) => f.value !== f.defaultValue && !(f.id && f === document.activeElement));
   /** Nach einer Änderung von außen neu zeichnen, ohne jemandem das Feld unter den Fingern wegzunehmen. */
   function neuZeichnen() {
-    clearTimeout(neuZeichnen.uhr); if (['form', 'kochen'].includes(s.ansicht)) { app.kopf(); return; }
-    if (app.diktatLaeuft() || document.querySelector('.zieht, .ek-geist, .vollbild, .bildvoll')) { neuZeichnen.uhr = setTimeout(neuZeichnen, 900); return; }
+    clearTimeout(neuZeichnen.uhr); if (['form', 'kochen'].includes(s.ansicht) || document.querySelector('#main .abschnitt')) { app.kopf(); return; }   /* hier wird gerade geschrieben: gezeichnet wird nach dem Speichern oder Abbrechen */
+    if (app.diktatLaeuft() || document.querySelector('.zieht, .ek-geist, .vollbild, .bildvoll') || angefangen()) { neuZeichnen.uhr = setTimeout(neuZeichnen, 900); return; }
     const f = document.activeElement, id = f?.closest?.('main') && 'value' in f ? f.id : '', wert = id && f.value, m = id && [f.selectionStart, f.selectionEnd];
     if (s.ansicht === 'rezept' && !app.rezept(s.uid)) app.geh('start', { uid: null }, true); else app.zeichne();
     const n = id && $(id); if (n) { n.value = wert; n.focus({ preventScroll: true }); try { n.setSelectionRange(...m); } catch { /* Feld ohne Schreibmarke */ } }
@@ -119,10 +121,10 @@ export function abgleichUi(app) {
     } catch (e) { if (imFenster) zeige(f === 'abg-code' ? codeHtml(fehlerSatz(e)) : dazuHtml(fehlerSatz(e))); if (f === 'abg-code' && imFenster) { document.querySelector('[data-form=abg-code] [name=c]').value = d.get('c'); } }
   });
 
-  return { auf, start, geaendert, vorWechsel: x.vorWechsel, umbenannt: x.umbenannt, lage: () => ({ ...x.lage(), stand: kurzStand(), schlecht: schlecht(), dreht }),
-    /** Für „Rückgängig“: merkt den Zeitpunkt und trägt danach ein, was seitdem von anderen Geräten kam (true = es war etwas dabei). Fünf Sekunden Vorlauf: der alte Stand kann etwas älter sein als die Meldung, zweimal eintragen schadet nicht. */
-    marke: () => Date.now() - 5000,
-    nachtragen(seit) { let z = app.Z(); for (const y of fremdes) if (y.zeit >= seit) z = nachtragen(z, y.vor, y.nach); if (z === app.Z()) return false; app.setzeZ(z); return true; },
+  return { auf, start, geaendert, vorWechsel: x.vorWechsel, geoeffnet: x.geoeffnet, umbenannt: x.umbenannt, lage: () => ({ ...x.lage(), stand: kurzStand(), schlecht: schlecht(), dreht }),
+    /** Für „Rückgängig“: merkt den Zeitpunkt und trägt danach ein, was seitdem von anderen Geräten kam (true = es war etwas dabei). Der alte Stand kann etwas älter sein als die Meldung: was bis zu fünf Sekunden davor kam, zählt mit, aber nur wo hier seitdem nichts geändert wurde. */
+    marke: () => Date.now(),
+    nachtragen(seit) { let z = app.Z(); for (const y of fremdes) if (y.zeit >= seit - 5000) z = nachtragen(z, y.vor, y.nach, false, y.zeit < seit); if (z === app.Z()) return false; app.setzeZ(z); return true; },
     /** Von Hand (⟳): sagt danach, was war. */
     async jetzt() { const l = await jetzt(), f = l?.liste ? l.liste.fehler : 'listeaus'; if (l?.buch?.frage && !document.querySelector('#fensterort .abg-frage')) auf(); else if (f) melde(fehlerSatz(f)); else if (!imFenster && l?.liste) { const n = Object.keys(E().ekNeu || {}).length; melde(n ? fuelle(L('Abgeglichen · {0} neu auf der Liste', 'Synced · {0} new on the list'), n) : L('Abgeglichen', 'Synced')); } } };
 }

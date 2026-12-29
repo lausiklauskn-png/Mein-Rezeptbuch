@@ -2926,15 +2926,19 @@ kommt, wird rot markiert“* · *„per Sprache … Füge 10 Eier hinzu … eine
   (`kern`, darin `dir`: was je Teil zuletzt galt); wer etwas anderes hat, legt es hin. Bilder gehen nur noch einmal hinaus, wenn ein Gerät darum bittet (`g:<Gerät>.b`). (7) Nur 410 heißt „beendet“.
   (8) **Löschen trifft nur, was der Löschende gesehen hat:** jedes Anlegen trägt eine Nummer je Gerät (`_da`), `_weg` nennt die gemeinten. Nie auf Uhrzeiten zurückbauen: ein unterwegs neu daraufgesetztes Gericht verschwände.
   (9) **Wer einen alten Stand zurücksetzt („Rückgängig“), nimmt den Weg über `melde(…, L('Rückgängig', 'Undo'), …)`:** dort wird nachgetragen, was inzwischen von anderen kam. Ein Formular merkt sich, wovon es ausging
-  (`s.form.von`); nur Angefasstes gilt. (10) **Ein Gericht auf der Liste heißt im Heft `uid|name`** und trägt das Nötigste selbst; vor einem Wechsel des Buchs `listeMit()`, danach `listeBinden`, sonst verschwindet es überall.
+  (`s.form.von`, am Stift `s.abschnitt.von`); nur Angefasstes gilt. **Jede neue Stelle, die ein Rezept bearbeitet, braucht dasselbe**, sonst dreht sie die Änderung des anderen Geräts zurück.
+  (10) **Ein Gericht auf der Liste heißt im Heft wie sein Rezept** (nur alte Nummern `alt-…` mit dem Namen dahinter) und trägt das Nötigste selbst; vor einem Wechsel des Buchs `listeMit()`, danach `listeBinden`, sonst verschwindet es überall.
   (11) Eine offene Frage hält den Abgleich der Rezepte an: sie kommt von selbst auf den Schirm, an der Liste steht „Frage offen“. (12) Wer nur die Liste hat, kann sie nicht für die anderen beenden.
+  (13) Wer löscht, vermerkt, welche Fassungen er kannte (`_s`): „Rückgängig“ behält, was inzwischen ein anderes Gerät daran geändert hat. (14) Wer ein Buch öffnet, ruft danach `ABG.ui?.geoeffnet()`,
+  sonst geht eine Bearbeitung vor der ersten Runde verloren. (15) Gekürztes trägt `_k`; nie nach der eigenen Uhr allein kürzen, sonst schreiben zwei Geräte endlos hin und her.
 - **Bilder** stehen im Heft nur als Fingerabdruck und reisen einzeln, nach den Texten, nicht über mobile Daten. Ist eines noch unterwegs, gilt es nie als gelöscht (`halb`).
 - **Rot** (`E.ekNeu`, nur auf diesem Gerät): neue Zeilen, und Zeilen, von denen mehr gebraucht wird; war so eine schon abgehakt, ist sie wieder offen. Weg beim Abhaken oder über ×. Auch die Zahl in der Navi wird rot.
 - **Sprache:** Knopf „Sprechen“ (ganze Liste) und das Mikrofon an jedem Laden (dieser Laden). Ohne KI: `kern/modell/einkauf-sprache.mjs` (dazu, neuer Laden, zuordnen, abhaken, herunternehmen; Deutsch und
   Englisch, in den übrigen Sprachen wird jeder Satz ein Posten). Immer mit „Rückgängig“. Getipptes bleibt wörtlich.
 - Takt: Liste offen 15 s, sonst 1 min, dazu beim Öffnen, Zurückkehren, nach jeder Änderung und über ⟳. **Bei geschlossener App nicht.**
-- Unabhängig geprüft 29.12.2026: 14 Funde (sechs davon verloren Daten auf mehreren Geräten), alle behoben und als Probe festgehalten.
-- Proben: `test/kern-abgleich.test.js` 35 (zwei und drei gestellte Geräte über den echten Briefkasten, Abstürze, zwei Fenster, sieben Tage Ruhe, Zufallsläufe), `test/kern-einkauf-sprache.test.js` 9, `tests/smoke_neu_abgleich.mjs` (A Sprache, B Liste
+- Zweimal unabhängig geprüft 29.12.2026: 14 und noch einmal 14 Funde, die mit Datenverlust alle behoben und als Probe festgehalten (`test/kern-abgleich.test.js` 43, `tests/smoke_neu_abgleich.mjs` 72).
+  **Grenze:** nach „Ersetzen“ und einem Neustart, bevor die Frage beantwortet ist, zählen Bearbeitungen dazwischen zum ersetzten Buch.
+- Proben: `test/kern-abgleich.test.js` 43 (zwei und drei gestellte Geräte über den echten Briefkasten, Abstürze, zwei Fenster, sieben Tage Ruhe, Zufallsläufe), `test/kern-einkauf-sprache.test.js` 9, `tests/smoke_neu_abgleich.mjs` (A Sprache, B Liste
   und Rot, C nur Liste, Löschen, Beenden, D nichts geht verloren) 61.
 - ⚠ **Benannte Grenzen:** am Gerät und über den echten Server nicht gemessen · Kreativbuch und Food-Zine-Bilder, die Reihenfolge der Rezepte und Einstellungen gehen nicht mit · dasselbe Rezept mit zwei verschiedenen
   Kennungen steht danach doppelt da („Doppelte“ findet es) · Rezepte mit einer anderen Person teilen ist bei Klaus offen und nicht gebaut.

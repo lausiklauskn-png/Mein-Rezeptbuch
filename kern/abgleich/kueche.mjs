@@ -1,12 +1,12 @@
 // Küchen-Kern · Abgleich: was die Küche abgleicht (Klaus 29.12.2026). Übersetzt zwischen dem Zustand der App und dem Heft (gleich.mjs). Rein, ohne Netz.
 // Zwei Fächer mit eigenem Schlüssel: `liste` (die Einkaufsliste; auch für jemanden zu Hause, der die Rezepte nicht hat) und `buch` (Rezepte, Ordner, Kategorien, Wochenplan, Notizen).
-//   liste  p:<uid>|<name> Gericht { n: Portionen, r: das Nötigste vom Rezept } · e:<id> selbst notiert { t } · h:<schluessel> abgehakt { an } · l:<Laden> { f: Gruppenfolge, r: Reihe, o: Platz } · z:<schluessel> { l: Laden, g: Gruppe }
-//          (mit dem Namen: alte Nummern wie alt-5 meinen in zwei Büchern oft zwei verschiedene Gerichte)
+//   liste  p:<uid> Gericht { n: Portionen, r: das Nötigste vom Rezept } · e:<id> selbst notiert { t } · h:<schluessel> abgehakt { an } · l:<Laden> { f: Gruppenfolge, r: Reihe, o: Platz } · z:<schluessel> { l: Laden, g: Gruppe }
+//          (alte Nummern wie alt-5 meinen in zwei Büchern oft zwei verschiedene Gerichte: dort p:<uid>|<name>. Sonst ohne Namen, dann bleibt es beim Umbenennen dasselbe Gericht)
 //   buch   r:<uid> Rezept { i: Inhalt, …alle übrigen Felder einzeln } · o:<id> Ordner · k:<id> eigene Kategorie · kn:<id> eigener Name · kat Reihenfolge · t:<Tag> Wochenplan · n:<id> Notiz
 // Bilder stehen im Heft nur als Fingerabdruck ({ '§b': hash }); die Bilder selbst reisen einzeln (briefkasten.mjs).
 import { fest, wert, lebt, offenAus, grundlage } from './gleich.mjs';
 import { normalisiere, istInhalt } from '../modell/rezept.mjs';
-import { ladenListe, gerichtName, kurzRezept, listeLoesen, listeBinden } from '../modell/einkauf.mjs';
+import { ladenListe, gerichtName, kurzRezept, listeLoesen, listeBinden, alteNummer } from '../modell/einkauf.mjs';
 import { notizFeld } from '../modell/notiz.mjs';
 
 const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
@@ -29,14 +29,17 @@ export function markenIn(heft) { const aus = new Set(), geh = (w) => { if (istBi
 const postenListe = (e) => (Array.isArray(e?.posten) ? e.posten : []).filter((p) => p && p.uid);
 const eigeneListe = (e) => (Array.isArray(e?.eigene) ? e.eigene : []).filter((x) => x && x.id && x.text);
 
+const kahl = (u) => String(u).split('|')[0];
+
 export const liste = {
   art: 'liste',
-  /** Der Zustand hier als { ding: { feld: wert } }. `heft` und `ich`: das Nötigste vom Rezept schreibt nur, wer das Gericht daraufgesetzt hat; sonst schrieben zwei verschiedene Fassungen hin und her. */
-  flach(z, heft, ich) {
+  /** Der Zustand hier als { ding: { feld: wert } }. `heft` und `ich`: das Nötigste vom Rezept schreibt nur, wer das Gericht
+   *  daraufgesetzt hat oder das Rezept zuletzt geändert hat (`meins(uid)`); sonst schrieben zwei verschiedene Fassungen hin und her. */
+  flach(z, heft, ich, { meins } = {}) {
     const e = obj(z.einkauf), aus = {}, rez = new Map((z.rezepte || []).map((r) => [r.uid, r]));
     for (const p of postenListe(e)) {
-      const r = rez.get(p.uid), kurz = r ? kurzRezept(r) : p.kurz, id = p.uid.includes('|') ? `p:${p.uid}` : kurz ? `p:${p.uid}|${gerichtName(kurz.name)}` : Object.keys(heft).find((x) => x.startsWith(`p:${p.uid}|`) && lebt(heft[x])); if (!id) continue;
-      const da = heft[id]?.r, k = da && da[0] && (da[2] !== ich || !kurz) ? da[0] : kurz; aus[id] = { n: Number(p.portionen) || 1, r: k || null }; }   /* ein vorhandenes `r` wird nie leer: sonst verschwände das Gericht bei allen, die das Rezept nicht haben */
+      const r = rez.get(p.uid), kurz = r ? kurzRezept(r) : p.kurz, u = kahl(p.uid), id = !alteNummer(u) ? (kurz || lebt(heft[`p:${u}`]) ? `p:${u}` : '') : p.uid.includes('|') ? `p:${p.uid}` : kurz ? `p:${p.uid}|${gerichtName(kurz.name)}` : Object.keys(heft).find((x) => x.startsWith(`p:${p.uid}|`) && lebt(heft[x])); if (!id) continue;
+      const da = heft[id]?.r, k = da && da[0] && (!kurz || !(r && meins?.(p.uid)) && da[2] !== ich) ? da[0] : kurz; aus[id] = { n: Number(p.portionen) || 1, r: k || null }; }   /* ein vorhandenes `r` wird nie leer: sonst verschwände das Gericht bei allen, die das Rezept nicht haben */
     for (const x of eigeneListe(e)) aus[`e:${x.id}`] = { t: String(x.text) };
     for (const [k, v] of Object.entries(obj(e.haken))) if (v) aus[`h:${k}`] = { an: 1 };
     const laeden = obj(e.laeden); ladenListe(e).forEach((l, i) => { const r = obj(e.reihen)[l]; aus[`l:${l}`] = { f: Array.isArray(laeden[l]) && laeden[l].length ? laeden[l] : null, r: Array.isArray(r) && r.length ? r : null, o: i }; });
@@ -47,11 +50,11 @@ export const liste = {
   loeschbar: /^[pel]:/,
   /** Wer dazukommt (`gast`), übernimmt Läden und Reihenfolge der anderen; seine Posten kommen dazu. */
   zeit: (_z, jetzt, _heft, gast) => (id) => (gast && /^[lz]:/.test(id) ? 1 : jetzt),
-  /** Heft → Zustand. Gibt den neuen Zustand zurück (denselben, wenn sich nichts ändert). */
-  anwenden(z, heft) {
-    const e = obj(z.einkauf), dinge = (v) => Object.entries(heft).filter(([id, d]) => id.startsWith(v) && lebt(d)).map(([id, d]) => [id.slice(v.length), offenAus(d)]), rez = new Map((z.rezepte || []).map((r) => [r.uid, r])), kahl = (u) => String(u).split('|')[0];
+  /** Heft → Zustand. Gibt den neuen Zustand zurück (denselben, wenn sich nichts ändert). `gemeinsam`: hier ist das abgeglichene Buch offen. */
+  anwenden(z, heft, { gemeinsam } = {}) {
+    const e = obj(z.einkauf), dinge = (v) => Object.entries(heft).filter(([id, d]) => id.startsWith(v) && lebt(d)).map(([id, d]) => [id.slice(v.length), offenAus(d)]), rez = new Map((z.rezepte || []).map((r) => [r.uid, r]));
     const ordne = (l, alt, k) => { const p = new Map(alt.map((x, i) => [kahl(x[k]), i])); return l.map((x, i) => [x, p.has(kahl(x[k])) ? p.get(kahl(x[k])) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(([x]) => x); };   /* hier bekannte Reihenfolge bleibt, Neues steht hinten */
-    const posten = ordne(dinge('p:').map(([k, d]) => { const uid = kahl(k), r = rez.get(uid), n = Number(d.n) || 1; return r && k === `${uid}|${gerichtName(r.name)}` ? { uid, portionen: n } : d.r ? { uid: k, portionen: n, kurz: d.r } : null; }).filter(Boolean), postenListe(e), 'uid');
+    const posten = ordne(dinge('p:').map(([k, d]) => { const uid = kahl(k), r = rez.get(uid), n = Number(d.n) || 1; return r && ((k === uid && (gemeinsam || !d.r || gerichtName(d.r.name) === gerichtName(r.name))) || k === `${uid}|${gerichtName(r.name)}`) ? { uid, portionen: n } : d.r ? { uid: k === uid ? `${uid}|${gerichtName(d.r.name)}` : k, portionen: n, kurz: d.r } : null; }).filter(Boolean), postenListe(e), 'uid');
     const eigene = ordne(dinge('e:').filter(([, d]) => d.t).map(([id, d]) => ({ id, text: String(d.t) })), eigeneListe(e), 'id');
     const haken = Object.fromEntries(dinge('h:').filter(([, d]) => d.an).map(([k]) => [k, true]));
     let ls = dinge('l:').sort((a, b) => (a[1].o ?? 99) - (b[1].o ?? 99) || (a[0] < b[0] ? -1 : 1)); if (!ls.length) ls = ladenListe(e).map((l) => [l, { f: obj(e.laeden)[l] }]);
@@ -135,7 +138,7 @@ export const buch = {
     const nimm = (name, neu) => { if (fest(auslagern(z[name] ?? (Array.isArray(neu) ? [] : {}), hash)) === fest(auslagern(neu, hash))) return z[name]; anders = true; return neu; };
     const zustand = { ...z, rezepte: anders ? rezepte : z.rezepte, ordner: nimm('ordner', ordner), kategorien: nimm('kategorien', kategorien), plan: nimm('plan', plan), planPortionen: nimm('planPortionen', planPortionen), notizen: nimm('notizen', notizen) };
     if (zustand.rezepte === z.rezepte && anders && rezepte.some((r, i) => r !== z.rezepte[i])) zustand.rezepte = rezepte;
-    if (z.einkauf?.posten && anders) zustand.einkauf = listeBinden(listeLoesen(z.einkauf, z.rezepte), zustand.rezepte);   /* umbenannt oder weg: das Gericht auf der Liste bleibt, bis es dort jemand herunternimmt */
+    if (z.einkauf?.posten && anders) zustand.einkauf = listeBinden(listeLoesen(z.einkauf, z.rezepte), zustand.rezepte, true);   /* umbenannt oder weg: das Gericht auf der Liste bleibt, bis es dort jemand herunternimmt */
     return { zustand: anders ? zustand : z, halb, fehlt, weg };
   },
   /** Beim ersten Verbinden: Ordner und eigene Kategorien mit demselben Namen sind dieselben, auch wenn sie auf zwei Geräten verschiedene Kennungen haben. */

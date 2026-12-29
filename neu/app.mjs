@@ -188,7 +188,7 @@ function druckNavi(ort) {
 function ersetzeBuch(eingang) {
   const liste = listeMit(); if (ABG.siegel.buch !== undefined) ABG.siegel.buch = '';   /* Abgleich: ein anderes Buch ist keine Löschung, und die gemeinsame Einkaufsliste gehört zu keinem Buch */
   Z = fuehreZusammen(Z, eingang, 'ersetzen').zustand; if (!eingang.plan && eingang.menu.length) Z.plan = null; if (liste) Z.einkauf = listeBinden(liste, Z.rezepte);
-  ergaenze(); s.frage = ''; s.kat = 'alle'; sichern(true); geh('start', { uid: null }, true);
+  ergaenze(); ABG.ui?.geoeffnet(); s.frage = ''; s.kat = 'alle'; sichern(true); geh('start', { uid: null }, true);
 }
 const monatText = (d) => { const x = new Date(String(d) + 'T12:00:00'); return Number.isNaN(+x) ? String(d) : x.toLocaleDateString(geb(), { month: 'long', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };   /* „vorher 2,60 € (März)“ wie in Klaus’ Beispiel; ein anderes Jahr steht dabei */
 /** Werte für `n` Portionen, oder null (nie berechnet; Kern noch nicht geladen – dann wird er geholt und neu gezeichnet). */
@@ -494,12 +494,15 @@ function abschnittForm(roh, teil) {
   return `<form class="abschnitt" data-form="abschnitt" data-t="steps">${hin}<ol class="ab-schritte">${(z.steps.length ? z.steps : [{ txt: '' }]).map((x, i) => abSchrittFeld(i, x.txt)).join('')}</ol><button class="knopf" type="button" data-a="ab-schritt-dazu">${ic('plus')}${L('Schritt', 'Step')}</button>${knoepfe}</form>`;
 }
 function abschnittSpeichern(form) {
+  if (s.abschnitt?.von && !rezept(s.abschnitt.uid)) Z.rezepte = [...Z.rezepte, s.abschnitt.von];   /* inzwischen anderswo gelöscht: wer hier daran schreibt, will es behalten */
   const roh = rezept(s.abschnitt?.uid); if (!roh) return;
   const teil = form.dataset.t, d = new FormData(form), ueb = uebGezeigt(roh), basis = ueb ? sicht(roh, ueb) : roh;
   const neuTeil = teil === 'ings' ? String(d.get('ings') || '').split('\n').filter((t) => t.trim()).map(zutatAusZeile) : schritteMitNotiz(d.getAll('s').map(String).map((t) => t.trim()).filter(Boolean), roh.steps);
   const neu = normalisiere({ ...basis, [teil]: neuTeil });
-  const fertig = () => { s.abschnitt = null; zeichne(); melde(L('Gespeichert', 'Saved')); };
-  if (JSON.stringify((neu[teil] || []).map(teil === 'ings' ? zutatZeile : (x) => x.txt)) === JSON.stringify((basis[teil] || []).map(teil === 'ings' ? zutatZeile : (x) => x.txt))) { s.abschnitt = null; zeichne(); return; }   /* nichts geändert */
+  /* Wovon die Bearbeitung ausging (`von`), kann inzwischen überholt sein (Abgleich): hier nichts geändert → es gilt, was jetzt im Buch steht. Beide geändert → die andere Fassung bleibt als eigenes Rezept. */
+  const von = s.abschnitt.von || roh, wie = (r) => JSON.stringify((r?.[teil] || []).map(teil === 'ings' ? zutatZeile : (x) => x.txt)), alt = wie(von === roh || !ueb ? von : sicht(von, ueb)), jetzt = wie(basis), hier = wie(neu);
+  if (hier === jetzt || hier === alt) { s.abschnitt = null; zeichne(); return; }   /* nichts geändert */
+  const zwei = alt !== jetzt, fertig = () => { s.abschnitt = null; zeichne(); melde(zwei ? zweiSatz(roh.name) : L('Gespeichert', 'Saved')); }; if (zwei) { andereFassung(roh); s.abschnitt.von = roh; }
   if (!ueb) { rezeptSetzen(neu); fertig(); return; }
   fassungFrage(roh, neu, ueb, fertig);
 }
@@ -1429,18 +1432,19 @@ function formNachtragen(f) {
   const jetzt = f.uid ? rezept(f.uid) : null; if (!f.von || !jetzt || jetzt === f.von) return '';
   const wie = (r) => formAus(f.ueb ? sicht(r, f.ueb) : r), a = wie(f.von), b = wie(jetzt), t = (x) => String(x ?? '').replace(/\r\n?/g, '\n').trim(); let streit = false;
   for (const k of ['name', 'cat', 'folder', 'servings', 'prepTime', 'img', 'ings', 'steps']) { if (t(f[k]) === t(a[k])) f[k] = b[k]; else if (t(a[k]) !== t(b[k]) && t(f[k]) !== t(b[k]) && ['name', 'servings', 'ings', 'steps'].includes(k)) streit = true; }
-  f.von = jetzt; if (!streit) return '';
-  const name = `${jetzt.name} (${L('andere Fassung', 'other version')})`; Z.rezepte = [...Z.rezepte, { ...structuredClone(jetzt), uid: neueUid(), id: Z.rezepte.reduce((m, r) => Math.max(m, +r.id || 0), 0) + 1, name, modified: new Date().toISOString() }]; return jetzt.name;
+  f.von = jetzt; if (!streit) return ''; andereFassung(jetzt); return jetzt.name;
 }
+const andereFassung = (r) => { Z.rezepte = [...Z.rezepte, { ...structuredClone(r), uid: neueUid(), id: Z.rezepte.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1, name: `${r.name} (${L('andere Fassung', 'other version')})`, modified: new Date().toISOString() }]; };
+const zweiSatz = (name) => fuelle(L('„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.', '“{0}” was changed on two devices. Both versions are in the book.'), name);
 async function formSpeichern(form, wahl = '') {
   const d = formLesen(form), f = s.form;
   if (!String(f.name).trim()) { melde(L('Bitte einen Namen eintragen.', 'Please enter a name.')); return; }
-  let cat = f.cat; const katneu = String(d.get('katneu') || '').trim();
+  const zwei = formNachtragen(f); let cat = f.cat; const katneu = String(d.get('katneu') || '').trim();   /* erst nachtragen: die Kategorie kann inzwischen anderswo geändert sein */
   if (katneu) {
     const da = alleKategorien(Z.rezepte, Z.kategorien).find((c) => katName(c).toLowerCase() === katneu.toLowerCase());
     if (da) cat = da.id; else { cat = 'eig_' + Date.now().toString(36); Z.kategorien = { ...Z.kategorien, eigene: [...Z.kategorien.eigene, { id: cat, de: katneu, symbol: 'karte' }] }; }
   }
-  const zwei = formNachtragen(f); const alt = f.uid ? rezept(f.uid) : null, basis = alt && f.ueb ? sicht(alt, f.ueb) : alt, vor = basis ? formAus(basis) : null, zeilen = (t) => String(t ?? '').replace(/\r\n?/g, '\n');
+  const alt = f.uid ? rezept(f.uid) : null, basis = alt && f.ueb ? sicht(alt, f.ueb) : alt, vor = basis ? formAus(basis) : null, zeilen = (t) => String(t ?? '').replace(/\r\n?/g, '\n');
   const textBlieb = !!vor && ['name', 'ings', 'steps'].every((k) => zeilen(vor[k]) === zeilen(f[k]));   /* nur Kategorie, Portionen, Zeit oder Foto geändert: eine Übersetzung bleibt */
   const roh = normalisiere({ ...(alt || { id: Z.rezepte.reduce((m, r) => Math.max(m, +r.id || 0), 0) + 1, uid: neueUid(), created: new Date().toISOString() }), name: f.name, cat, ...(findeOrdner(Z.ordner, f.folder) || f.folder === '' ? { folder: f.folder || '' } : {}), servings: f.servings, prepTime: f.prepTime === '' ? undefined : +f.prepTime, zeiten: alt?.zeiten && f.prepTime !== '' && +f.prepTime === alt.zeiten.zubereitung + alt.zeiten.kochen ? alt.zeiten : undefined /* Kochuhr: von Hand geänderte Zeit → die Aufteilung gilt nicht mehr */, img: f.img,
     ings: String(f.ings).split('\n').filter((t) => t.trim()).map(zutatAusZeile), steps: schritteMitNotiz(String(f.steps).split(/\n\s*\n|\n/).filter((t) => t.trim()), alt ? alt.steps : []), modified: new Date().toISOString() });
@@ -1453,7 +1457,7 @@ async function formSpeichern(form, wahl = '') {
   /* Klaus 28.11.: nach einem Foto-Scan ist das Bild meist die abfotografierte Seite – das Foto war nur zum Lesen da. Darum gleich ein
      KI-Bild anbieten. Ohne OpenAI-Schlüssel öffnet „KI-Bild“ erst das Schlüsselfenster und macht danach mit dem Bild weiter. */
   const kiAngebot = !alt && f.ausScan;
-  const danach = (uid) => { s.form = null; if (!(f.notiz && NB.uebernommen(f.notiz, uid))) { if (kiAngebot) melde(SK.openai ? L('Gespeichert. Ein schöneres Bild von der KI?', 'Saved. A nicer picture from AI?') : L('Gespeichert. Für ein KI-Bild fehlt noch der OpenAI-Schlüssel.', 'Saved. An AI picture still needs the OpenAI key.'), SK.openai ? L('KI-Bild erzeugen', 'Create AI picture') : L('Schlüssel eintragen', 'Enter key'), () => A['ki-bild']({ dataset: { uid } })); else melde(zwei ? fuelle(L('„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.', '“{0}” was changed on two devices. Both versions are in the book.'), zwei) : L('Gespeichert', 'Saved')); } geh(s.formVon === 'baum' && breit() ? 'baum' : 'rezept', { uid }, true); };
+  const danach = (uid) => { s.form = null; if (!(f.notiz && NB.uebernommen(f.notiz, uid))) { if (kiAngebot) melde(SK.openai ? L('Gespeichert. Ein schöneres Bild von der KI?', 'Saved. A nicer picture from AI?') : L('Gespeichert. Für ein KI-Bild fehlt noch der OpenAI-Schlüssel.', 'Saved. An AI picture still needs the OpenAI key.'), SK.openai ? L('KI-Bild erzeugen', 'Create AI picture') : L('Schlüssel eintragen', 'Enter key'), () => A['ki-bild']({ dataset: { uid } })); else melde(zwei ? zweiSatz(zwei) : L('Gespeichert', 'Saved')); } geh(s.formVon === 'baum' && breit() ? 'baum' : 'rezept', { uid }, true); };
   if (alt && f.ueb && !textBlieb) { fassungFrage(alt, roh, f.ueb, () => danach(alt.uid)); return; }   /* eine Übersetzung bearbeitet: einmal fragen */
   const neu = ohneAlteUebersetzung(alt, alt && (f.ueb || textBlieb) ? { ...roh, name: alt.name, ings: alt.ings, steps: alt.steps } : roh, textBlieb);   /* Text unverändert: Name, Zutaten und Schritte bleiben, wie sie waren (nichts wird neu zerlegt, etwa „1 kleine Zwiebel“) */
   delete neu.beispiel; if (f.neu && f.flavors?.length) neu.flavors = f.flavors; if (f.neu && f.source) neu.source = f.source; if (f.kiEntfernt?.length) vermerken(neu, f.kiEntfernt, 'scan');   /* was vor der KI herausgenommen wurde, steht am Rezept */
@@ -2189,7 +2193,7 @@ const A = {
     }
     melde(L('Neueste Fassung wird geholt …', 'Fetching the latest version …')); const e = await aktualisieren({ cachePrefix: 'rezeptbuch-neu-', probe: './sw.js' }); if (e === 'offline') melde(L('Ohne Netz – die App bleibt, wie sie ist', 'Offline – the app stays as it is')); else location.reload(); },
   bearbeiten: () => { const r = rezept(s.uid); if (!r) return; const ueb = uebGezeigt(r); s.form = { ...formAus(ueb ? sicht(r, ueb) : r), ueb, von: r }; geh('form'); },   /* bearbeitet wird, was dasteht (Klaus 25.11.) */
-  abschnitt: (e) => { const t = e.dataset.t; s.abschnitt = s.abschnitt?.uid === s.uid && s.abschnitt.teil === t ? null : { uid: s.uid, teil: t }; zeichne(); document.querySelector('.abschnitt textarea')?.focus(); },
+  abschnitt: (e) => { const t = e.dataset.t; s.abschnitt = s.abschnitt?.uid === s.uid && s.abschnitt.teil === t ? null : { uid: s.uid, teil: t, von: rezept(s.uid) }; zeichne(); document.querySelector('.abschnitt textarea')?.focus(); },
   'ab-zu': () => { s.abschnitt = null; zeichne(); },
   'ab-schritt-dazu': () => { const ol = document.querySelector('.ab-schritte'); if (!ol) return; ol.insertAdjacentHTML('beforeend', abSchrittFeld(ol.children.length, '')); ol.lastElementChild.querySelector('textarea').focus(); },
   'fassung-haupt': async () => { const f = fassungOffen, alt = f && rezept(f.uid); if (!alt) return; const quelle = await quellSprache(alt, f.ziel); if (!quelle) return;

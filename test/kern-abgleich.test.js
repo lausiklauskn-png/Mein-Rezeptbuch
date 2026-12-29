@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { briefkastenStarten } from '../tests/briefkasten/server.mjs';
 import { abgleich } from '../kern/abgleich/abgleich.mjs';
 import { dazugekommen } from '../kern/abgleich/kueche.mjs';
-import { mischen, fest, nachtragen } from '../kern/abgleich/gleich.mjs';
+import { mischen, merken, schlank, lebt, fest, nachtragen } from '../kern/abgleich/gleich.mjs';
 import { normalisiere } from '../kern/modell/rezept.mjs';
 import { leererZustand } from '../kern/modell/zustand.mjs';
 import { leereKategorien } from '../kern/modell/kategorien.mjs';
@@ -171,3 +171,40 @@ test('Sieben Tage Ruhe: nur das kleine Verzeichnis geht neu hinaus; wem etwas fe
   S.verfallen(); text(a, 'r-3', 'Nach der Ruhe'); a.tun((z) => ({ ...z, rezepte: z.rezepte.map((r) => (r.uid === 'r-4' ? { ...r, img: zufall(41000) } : r)) })); await a.ab(); S.verfallen(); await beide(b, a); await beide(b, a); await beide(b, a); assert.equal(b.rez('r-3').steps[0].txt, 'Nach der Ruhe', 'wer länger weg war, bekommt das Verpasste'); assert.equal(b.rez('r-4').img, a.rez('r-4').img);
 });
 test('Ruhe heißt Ruhe: nichts geht hinaus, nichts wird gespeichert', async () => { const [a, b] = await paar([R('r-1', 'Eins', E1, { img: bild(3) }), R('r-2', 'Zwei', E1)]); b.tun((z) => ({ ...z, rezepte: z.rezepte.slice(1) })); await beide(b, a); await beide(a, b); const v = a.setz, p = S.log.filter((x) => /^(PUT|DELETE)/.test(x)).length; for (let i = 0; i < 10; i++) await a.ab(); assert.equal(a.setz - v, 0); assert.equal(S.log.filter((x) => /^(PUT|DELETE)/.test(x)).length, p); });
+
+/* ---------- Zweite unabhängige Prüfung 29.12.2026: jeder Fund als Probe ---------- */
+const schritt = (g, uid) => g.rez(uid)?.steps[0].txt, alleTexte = (g) => g.Z.rezepte.map((r) => r.steps[0].txt).sort();
+test('„Rückgängig“ nach Löschen: was ein anderer inzwischen daran geändert hat, bleibt', async () => {
+  const [a, b] = await paar([R('r-1', 'Eins', E1), R('r-2', 'Zwei', E1)]); const vorher = a.Z; text(b, 'r-1', 'vom Handy'); b.tun((z) => ({ ...z, rezepte: z.rezepte.map((r) => (r.uid === 'r-1' ? { ...r, rating: { ...r.rating, stars: 5 } } : r)) }));
+  a.tun((z) => ({ ...z, rezepte: z.rezepte.filter((r) => r.uid !== 'r-1') })); await a.ab(); await b.ab(); await a.ab(); assert.equal(a.rez('r-1'), undefined); a.tun(() => vorher); await beide(a, b);
+  for (const g of [a, b]) { assert.deepEqual(alleTexte(g), ['Alles mischen.', 'Alles mischen.', 'vom Handy']); assert.equal(g.rez('r-1').rating.stars, 5); } gleich(a, b);
+});
+test('„Rückgängig“ nach Löschen ohne fremde Änderung: keine zweite Fassung, auch nach eigenem Bearbeiten', async () => {
+  const [a, b] = await paar([R('r-1', 'Eins', E1)]); text(b, 'r-1', 'neu'); await beide(b, a); const vorher = a.Z; a.tun((z) => ({ ...z, rezepte: [] })); await beide(a, b); assert.equal(b.Z.rezepte.length, 0); a.tun(() => vorher); await beide(a, b); assert.deepEqual(b.namen(), ['Eins']); assert.equal(schritt(b, 'r-1'), 'neu');
+  a.tun((z) => ({ ...z, rezepte: [] })); await beide(a, b); a.tun((z) => ({ ...z, rezepte: [R('r-1', 'Eins', E1)] })); await beide(a, b); assert.deepEqual(b.namen(), ['Eins']); gleich(a, b);
+});
+test('Zurück im abgeglichenen Buch: eine Bearbeitung vor der ersten Runde zählt; eine ältere Datei überschreibt nichts', async () => {
+  const [a, b] = await paar([R('r-1', 'Eins', E1), R('r-2', 'Zwei', E1)]); await a.x.vorWechsel(); const altes = a.Z; a.siegel.buch = ''; a.buchName = 'Anderes'; a.tun((z) => ({ ...z, rezepte: [R('w-1', 'Fremd', E1)] })); a.x.geoeffnet(); await a.ab(); text(b, 'r-2', 'unterwegs'); await b.ab();
+  a.siegel.buch = ''; a.buchName = ''; a.Z = { ...a.Z, rezepte: altes.rezepte }; a.x.geoeffnet(); text(a, 'r-1', 'gleich bearbeitet'); await beide(a, b); for (const g of [a, b]) { assert.equal(schritt(g, 'r-1'), 'gleich bearbeitet'); assert.equal(schritt(g, 'r-2'), 'unterwegs'); assert.equal(g.Z.rezepte.length, 2); }
+  text(b, 'r-1', 'jünger'); await beide(b, a); a.siegel.buch = ''; a.Z = { ...a.Z, rezepte: altes.rezepte }; a.x.geoeffnet(); text(a, 'r-1', 'aus alter Datei'); await beide(a, b); for (const g of [a, b]) assert.deepEqual(alleTexte(g), ['aus alter Datei', 'jünger', 'unterwegs'].sort()); gleich(a, b);
+});
+test('Viele gelöscht im zweiten Fenster oder gleich nach dem Öffnen: auch dann wird gefragt', async () => {
+  const zehn = Array.from({ length: 10 }, (_, i) => R(`r-${i}`, `Rezept ${i}`, E1)), [a, b] = await paar(zehn); await a.x.vorWechsel(); a.siegel.buch = ''; a.x.geoeffnet(); a.tun((z) => ({ ...z, rezepte: z.rezepte.slice(0, 1) })); await beide(a, b);
+  assert.deepEqual(a.x.lage().buch.frage, { art: 'viele', zahl: 9 }); assert.equal(b.Z.rezepte.length, 10); assert.equal(a.Z.rezepte.length, 1); await a.ab({ buch: 'hier' }); await beide(b, a); assert.equal(b.Z.rezepte.length, 1); assert.equal(a.x.lage().buch.frage, null);
+  const [c, d] = await paar(zehn); await c.x.vorWechsel(); c.siegel.buch = ''; c.x.geoeffnet(); c.tun((z) => ({ ...z, rezepte: [] })); await c.ab(); await c.ab({ buch: 'dort' }); await beide(c, d); assert.equal(c.Z.rezepte.length, 10); assert.equal(d.Z.rezepte.length, 10);
+});
+test('Lange Gelöschtes: verschiedene Uhren schreiben nicht hin und her', () => {
+  const T = 86400000, alt = () => ({ 'r:1': { i: [{ name: 'A' }, 5, 'x'], _da: [{ x: 5 }, 0, ''], _weg: [{ x: 5 }, 10, 'x'], _s: [['i:5.x'], 0, ''] } }), a = alt(), b = alt(); schlank(a, 31 * T); assert.ok(!a['r:1'].i); const vor = fest(a); mischen(a, structuredClone(b)); schlank(a, 31 * T); assert.equal(fest(a), vor); mischen(b, structuredClone(a)); schlank(b, 5 * T); assert.equal(fest(b), vor);
+  merken(b, { 'r:1': { i: { name: 'A' } } }, 'y', () => 40 * T); mischen(a, structuredClone(b)); mischen(b, structuredClone(a)); assert.equal(fest(a), fest(b)); assert.ok(lebt(a['r:1']) && a['r:1'].i[0].name === 'A' && !a['r:1']._k);
+});
+test('Ein Gericht auf zwei Geräten verschieden umbenannt, dazu die Portionen: es bleibt eines', async () => {
+  const [a, b] = await paar([R('r-1', 'Suppe', KAROTTE)]); a.ek((e) => ({ ...e, posten: [{ uid: 'r-1', portionen: 4 }] })); await beide(a, b); const name = (g, n) => g.tun((z) => ({ ...z, rezepte: z.rezepte.map((r) => ({ ...r, name: n })) }));
+  name(a, 'Möhrensuppe'); name(b, 'Karottensuppe'); b.ek((e) => ({ ...e, posten: [{ uid: 'r-1', portionen: 8 }] })); await beide(a, b); await beide(a, b); for (const g of [a, b]) { assert.deepEqual(g.zeilen(), ['Karotte 2']); assert.deepEqual(g.Z.einkauf.posten, [{ uid: 'r-1', portionen: 8 }]); assert.equal(g.Z.rezepte.length, 2); }
+});
+test('Rezept von jemand anderem geändert: auch wer nur die Liste hat, sieht die neuen Mengen', async () => {
+  const [a, b] = await paar([R('r-1', 'Suppe', KAROTTE)]), c = geraet('Gast'); await verbinden(a, c, 'liste'); a.ek((e) => ({ ...e, posten: [{ uid: 'r-1', portionen: 4 }] })); await beide(a, b, c); b.tun((z) => ({ ...z, rezepte: z.rezepte.map((r) => ({ ...r, ings: [{ id: 1, amt: '3', unit: '', name: 'Karotte', note: '', ck: false }] })) }));
+  await b.ab(); await b.x.jetzt(); await c.ab(); assert.deepEqual(c.zeilen(), ['Karotte 3']); await beide(a, b, c); const n = a.setz; await a.ab(); await b.ab(); await a.ab(); assert.deepEqual(a.zeilen(), ['Karotte 3']); assert.ok(a.setz - n <= 2, 'kein Hin und Her');
+});
+test('„Rückgängig“: was kurz vorher von anderen kam, überschreibt hier Geändertes nicht', () => {
+  const z0 = { einkauf: { posten: [{ uid: 'r-1', portionen: 4 }] } }, nach = { einkauf: { posten: [{ uid: 'r-1', portionen: 6 }] } }, hier = { einkauf: { posten: [{ uid: 'r-1', portionen: 9 }] } }; assert.equal(nachtragen(hier, z0, nach, false, true).einkauf.posten[0].portionen, 9); assert.equal(nachtragen(z0, z0, nach, false, true).einkauf.posten[0].portionen, 6); assert.equal(nachtragen(hier, z0, nach).einkauf.posten[0].portionen, 6);
+});

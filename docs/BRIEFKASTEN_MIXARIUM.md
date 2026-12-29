@@ -23,6 +23,7 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - ⚠ **`kueche.mjs` kennt die Datenform des Rezeptbuchs** (`Z.einkauf` mit `posten`, `eigene`, `haken`). Eure Liste (`A.einkauf` mit `{ id, name, unit, wert, fuer, ok }`) braucht einen eigenen
   Übersetzer; `abgleich({ arten })` nimmt ihn entgegen. Der Umbau bei euch kommt aus derselben Sitzung (HS-GELD), bitte nicht doppelt bauen.
 - **App-seitig hier:** `neu/abgleich.mjs` (Fenster, Takt), Mikrofone in `neu/einkauf-ziehen.mjs` (oben für die Liste, je Laden für den Laden), rote Markierung `E.ekNeu`.
+- ⚠ Zustand ändern heißt im Editor: merken, wovon er ausging (`von`), beim Speichern nur Angefasstes schreiben; nach dem Öffnen eines Buchs `geoeffnet()` rufen (Regeln 9 und 14 in unserer CLAUDE.md).
 - Server: Datei-Post `briefkasten.mjs`, Kopie für die Proben in `tests/briefkasten/`. Ab Werk aus. ⚠ Am Gerät und über den echten Server nicht gemessen.
 
 ## Runde AX · 28.12.2026 · Kern bleibt 0.57.0, PWA 0.45.0 (Auftrag R9): Sage-Module von Sage main 77bce5d3 nachgezogen

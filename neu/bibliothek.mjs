@@ -92,7 +92,7 @@ export function bibliothek(app) {
         return;
       }
       if (String(E().buch?.name || '').toLowerCase() === r.alt.toLowerCase()) E().buch = { ...E().buch, name: r.name };   /* das offene Buch speichert ab jetzt in die neue Datei */
-      await app.umbenannt?.(r.alt, r.name); E().bibFolge = app.m().folgeUmbenennen(E().bibFolge, r.alt, r.name);
+      void app.umbenannt?.(r.alt, r.name)?.catch?.(() => {});   /* wartet nicht auf einen Server, der gerade hängt */ E().bibFolge = app.m().folgeUmbenennen(E().bibFolge, r.alt, r.name);
       app.sichern(true); neu();
       melde(fuelle(L('„{0}“ heißt jetzt „{1}“', '“{0}” is now called “{1}”'), r.alt, r.name));
     });
