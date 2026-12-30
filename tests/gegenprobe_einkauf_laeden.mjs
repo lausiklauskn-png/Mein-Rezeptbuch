@@ -10,7 +10,7 @@ const FAELLE = [
   // A · Läden als Listen, Ziehen, Notieren, Umbenennen, Löschen, Druck
   { teil: 'A', name: 'breit untereinander statt nebeneinander', datei: ZIEH, alt: "for (;; n--) { setz(n, 440);", neu: "for (n = 1;; n--) { setz(n, 440);", rot: 'breit: die Läden stehen nebeneinander' },
   { teil: 'A', name: 'kurze Spalte endet oben', datei: ZIEH, alt: 'letzte.forEach(([x, ab], s) => { x.style', neu: '[].forEach(([x, ab], s) => { x.style', rot: 'auch weit unter dem Inhalt einer kurzen Spalte' },
-  { teil: 'A', name: 'Spalten werden gequetscht', datei: ZIEH, alt: 'let n = viele;', neu: 'let n = l.length;', rot: 'keine Spalte schmaler als 280 px' },
+  { teil: 'A', name: 'Spalten werden gequetscht', datei: ZIEH, alt: 'setz(n, 440); if (passt()) break;', neu: 'n = l.length; setz(n, 440); break;', rot: 'keine Spalte schmaler als 280 px' },
   { teil: 'A', name: 'Läden bleiben in einer Reihe', datei: ZIEH, alt: 'const s = spalte.indexOf(Math.min(...spalte)); x.style.gridArea = `${spalte[s] + 1} / ${s + 1}', neu: 'const s = i; spalte[s] ??= 0; x.style.gridArea = `1 / ${s + 1}', rot: 'keine Spalte schmaler als 280 px' },
   { teil: 'A', name: 'ohne Zuordnung gilt der letzte Laden', datei: KERN, alt: 'return l && Object.prototype.hasOwnProperty.call(obj(lae?.laeden), l) ? l : ladenListe(lae)[0]; }', neu: 'return l && Object.prototype.hasOwnProperty.call(obj(lae?.laeden), l) ? l : ladenListe(lae).at(-1); }', rot: 'ohne Zuordnung steht alles im ersten Laden' },
   { teil: 'A', name: 'Gruppenfolge des Ladens vergessen', datei: KERN, alt: 'const gs = gruppenFolge(obj(lae?.laeden)[laden] || [], gruppen)', neu: 'const gs = gruppenFolge([], gruppen)', rot: 'Gruppenfolge des Ladens aus den alten Daten' },
