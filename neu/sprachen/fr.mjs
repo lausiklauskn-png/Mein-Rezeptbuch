@@ -1715,6 +1715,8 @@ export default {
   "Abteilung „{0}“": "Rayon « {0} »",
   "App von {0} öffnen": "Ouvrir l’appli de {0}",
   "Andere App wählen": "Choisir une autre appli",
+  "App suchen …": "Rechercher une appli …",
+  "Keine passende App auf diesem Handy.": "Aucune appli correspondante sur ce téléphone.",
   "Im Play Store suchen": "Chercher dans le Play Store",
   "Prospekt {0}": "Prospectus {0}",
   "Prospekt": "Prospectus",

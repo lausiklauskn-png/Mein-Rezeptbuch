@@ -1715,6 +1715,8 @@ export default {
   "Abteilung „{0}“": "Sección «{0}»",
   "App von {0} öffnen": "Abrir la app de {0}",
   "Andere App wählen": "Elegir otra app",
+  "App suchen …": "Buscar una app …",
+  "Keine passende App auf diesem Handy.": "No hay ninguna app adecuada en este teléfono.",
   "Im Play Store suchen": "Buscar en Play Store",
   "Prospekt {0}": "Folleto {0}",
   "Prospekt": "Folleto",

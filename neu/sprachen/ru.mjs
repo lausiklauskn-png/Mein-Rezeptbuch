@@ -1712,6 +1712,8 @@ export default {
   "Abteilung „{0}“": "Отдел «{0}»",
   "App von {0} öffnen": "Открыть приложение {0}",
   "Andere App wählen": "Выбрать другое приложение",
+  "App suchen …": "Найти приложение …",
+  "Keine passende App auf diesem Handy.": "На этом телефоне нет подходящего приложения.",
   "Im Play Store suchen": "Искать в Play Маркете",
   "Prospekt {0}": "Буклет {0}",
   "Prospekt": "Буклет",
