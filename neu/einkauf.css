@@ -43,3 +43,4 @@
  .ek-laeden{flex-direction:row;align-items:stretch;max-width:none;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
  .ek-laden{flex:1 0 290px;max-width:440px;scroll-snap-align:start}
 }
+.ek-zeile .was small{display:inline;color:inherit}   /* eine Zeile je Produkt (Klaus 30.12.2026: „Ich will nur wissen, wie das Produkt heißt“); nur „neu dazugekommen“ steht dahinter */

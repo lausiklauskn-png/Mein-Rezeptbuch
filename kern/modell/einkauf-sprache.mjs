@@ -62,7 +62,7 @@ export function abteilungFinden(gesagt, abteilungen = [], genannt = false) {
   const passt = (w) => w === g || (w.length >= 4 && stamm(w) === stamm(g)); return abteilungen.find((a) => klein(a.name) === g || String(a.name).split(/\s*&\s*/).map(klein).some(passt))?.id || (m && abteilungen.length ? erstesGross(glatt(g)) : null);   /* „in die Wurstabteilung“: gibt es sie nicht, entsteht sie */
 }
 const erster = (muster, t) => { for (const m of muster) { const x = m.exec(t); if (x) return x; } return null; };
-/** Ein Satz → Aufträge: { art: 'laden', name } · { art: 'dazu', text, laden|null, neuerLaden? } · { art: 'zuordnen', text, laden, neu } · { art: 'ab', text } · { art: 'weg', text } · { art: 'abteilung', name, id?, laden|null } (nur mit `abteilungen`: „Abteilung Gemüse“ eröffnet sie, was danach kommt, gehört hinein).
+/** Ein Satz → Aufträge: { art: 'laden', name } · { art: 'dazu', text, laden|null, neuerLaden? } · { art: 'zuordnen', text, laden, neu } · { art: 'umziehen', id, text, laden, neu } (eine ganze Abteilung in einen anderen Laden) · { art: 'ab', text } · { art: 'weg', text } · { art: 'abteilung', name, id?, laden|null } (nur mit `abteilungen`: „Abteilung Gemüse“ eröffnet sie, was danach kommt, gehört hinein).
  *  `laeden`: die Namen, die es gibt (so, wie sie gesprochen werden). `laden`: der angetippte Laden; er gilt für neue Posten, solange kein anderer genannt ist.
  *  `abteilungen` ([{ id, name }], darf fehlen): dann tragen `dazu` und `zuordnen` auch `gruppe`, wenn eine genannt ist („Milch in die Obstabteilung“, „Verschiebe Milch zu Obst“); `laden` ist beim Zuordnen dann null. */
 export function einkaufBefehl(satz, { laeden = [], laden = null, sprache = 'de', abteilungen = null } = {}) {
@@ -74,7 +74,7 @@ export function einkaufBefehl(satz, { laeden = [], laden = null, sprache = 'de',
     const w = name.split(' '), id = (n) => abteilungFinden(n, abteilungen); if (w.length > 1 && !id(name) && id(w[0]) && !/^(?:und|and|&)$/i.test(w[1])) { nach = [w.slice(1).join(' '), nach].filter(Boolean).join(', '); name = w[0]; }
     return [{ art: 'abteilung', name: erstesGross(name), ...(id(name) ? { id: id(name) } : {}), laden: wohin || laden }, ...(nach ? postenTeilen(nach, sprache).map((text) => ({ art: 'dazu', text, laden: wohin || laden })) : [])]; } }
   if ((m = erster(r.neuerLaden, t))) return [{ art: 'laden', name: erstesGross(ladenName(m[1])) }];
-  if ((m = erster(r.zuordnen, t))) { const da = ladenFinden(m[3], laeden); if (da || m[2]) return postenTeilen(m[1], sprache).map((text) => ({ art: 'zuordnen', text, laden: da || erstesGross(ladenName(m[3])), neu: !da })); const g = abteilungFinden(m[3], abteilungen || []); if (g) return postenTeilen(m[1], sprache).map((text) => ({ art: 'zuordnen', text, laden: null, neu: false, gruppe: g })); }
+  if ((m = erster(r.zuordnen, t))) { const da = ladenFinden(m[3], laeden); if (da || m[2]) return postenTeilen(m[1], sprache).map((text) => { const g = ganze(text, abteilungen); return { art: g ? 'umziehen' : 'zuordnen', text, laden: da || erstesGross(ladenName(m[3])), neu: !da, ...(g ? { id: g } : {}) }; }); const g = abteilungFinden(m[3], abteilungen || []); if (g) return postenTeilen(m[1], sprache).map((text) => ({ art: 'zuordnen', text, laden: null, neu: false, gruppe: g })); }
   if ((m = erster(r.ab, t))) return postenTeilen(m[1], sprache).map((text) => ({ art: 'ab', text }));
   if ((m = erster(r.weg, t))) return postenTeilen(m[1], sprache).map((text) => ({ art: 'weg', text }));
   /* Ein Posten: Tuwort vorn und Rest hinten weg. „auf“ und „ein“ am Ende zählen nur mit Tuwort davor („schreib Milch auf“). */
@@ -84,4 +84,6 @@ export function einkaufBefehl(satz, { laeden = [], laden = null, sprache = 'de',
   if ((m = r.ort.exec(ohne))) { const da = ladenFinden(m[3], laeden); if (da || m[2]) { ohne = m[1]; ziel = da || erstesGross(ladenName(m[3])); neu = !da; } else if ((gruppe = abteilungFinden(m[3], abteilungen || [], true))) ohne = m[1]; }
   return postenTeilen(ohne || t, sprache).map((text) => ({ art: 'dazu', text, laden: ziel, ...(neu ? { neuerLaden: true } : {}), ...(gruppe ? { gruppe } : {}) }));
 }
+/* „Verschiebe (die Abteilung, das ganze) Gemüse zum Wochenmarkt“: gemeint ist die Abteilung, wenn sie so heißt */
+function ganze(text, abteilungen) { if (!abteilungen) return null; const g = abteilungFinden(glatt(text).replace(/^(?:alles\s+(?:aus|von)|all(?:\s+of)?)\s+/i, '').replace(/^(?:der|die|das|dem|den|the)\s+/i, '').replace(/^(?:ganzen?|gesamten?|komplett\w*|whole|entire)\s+/i, ''), abteilungen); return g && abteilungen.some((a) => a.id === g) ? g : null; }
 function ladenName(s) { return glatt(s).replace(/^(?:den|die|das|dem|der|the)\s+/i, ''); }

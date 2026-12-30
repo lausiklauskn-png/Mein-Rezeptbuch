@@ -167,7 +167,6 @@ export default {
   'Laden umbenannt': 'Magasin renommé',
   '{0} Zutaten von „{1}“ stehen jetzt in „{2}“': '{0} ingrédients de « {1} » sont maintenant dans « {2} »',
   'Zum Verschieben lange drücken oder ziehen': 'Appui long ou glisser pour déplacer',
-  'selbst notiert': 'ajouté à la main',
   'Abgehaktes entfernen': 'Retirer les articles cochés',
   'Liste leeren': 'Vider la liste',
   'Noch etwas, z. B. Küchenrolle': 'Autre chose, p. ex. essuie-tout',

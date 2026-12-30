@@ -6,6 +6,7 @@
 //   abtNamen { kennung: Name }          umbenannt: „Fleisch & Fisch“ heißt „Wurst“, und jedes neue Fleisch steht dort
 import { WARENGRUPPEN, warengruppe, stamm } from './einkauf.mjs';
 import { zeigen } from './einkauf-teile.mjs';
+import { aufteilen, zeilenInLaden } from './laeden.mjs';
 const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), fest = new Set(WARENGRUPPEN.map((g) => g.id)), glatt = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 40), gleich = (a, b) => glatt(a).toLocaleLowerCase('de') === glatt(b).toLocaleLowerCase('de');
 const eigen = (o, k) => (Object.prototype.hasOwnProperty.call(obj(o), k) ? obj(o)[k] : undefined);
 /** Woran ein Produkt wiedererkannt wird: ohne Zahl und Maß, Einzahl und Mehrzahl zusammen. */
@@ -29,6 +30,11 @@ export function abteilungAus(name, gruppen, heisst) { const n = glatt(name); if 
 /** Eröffnen und wieder wegnehmen (nur die leere Überschrift; was darin steht, bleibt auf der Liste). */
 export function abteilungAuf(lae, laden, id) { const l = eigen(lae?.abtDa, laden) || []; return !id || l.includes(id) ? lae : { ...lae, abtDa: { ...obj(lae?.abtDa), [laden]: [...l, id] } }; }
 export function abteilungZu(lae, laden, id) { const l = eigen(lae?.abtDa, laden) || []; return l.includes(id) ? { ...lae, abtDa: { ...obj(lae?.abtDa), [laden]: l.filter((g) => g !== id) } } : lae; }
+/** Eine ganze Abteilung in einen anderen Laden (Klaus 30.12.2026: „eine ganze Abteilung auf dem Wochenmarkt einkaufen“): alles, was in `von` darin steht, und die eröffnete Überschrift. Gibt es nichts umzuziehen: dieselbe Liste. */
+export function abteilungInLaden(lae, zeilen, von, id, nach) {
+  if (von === nach || eigen(lae?.laeden, nach) === undefined) return lae; const g = aufteilen(lae, zeilen, abteilungen(lae, zeilen)).find((x) => x.laden === von)?.gruppen.find((x) => x.gid === id); if (!g) return lae;
+  const auf = (eigen(lae?.abtDa, von) || []).includes(id), neu = zeilenInLaden(lae, g.zeilen.map((x) => x.schluessel), nach); return auf ? abteilungAuf(abteilungZu(neu, von, id), nach, id) : neu;
+}
 /** Umbenennen. Eine bekannte bekommt einen anderen Namen (leer: wieder der alte), eine eigene heißt überall neu. { art: 'ok'|'da'|'gleich', lae, id } */
 export function abteilungNennen(lae, id, name, gruppen, heisst) {
   const n = glatt(name), da = n && gruppen.find((g) => g.id !== id && gleich(heisst(g), n)), hier = gruppen.find((g) => g.id === id); if (hier && gleich(heisst(hier), n)) return { art: 'gleich', lae, id };

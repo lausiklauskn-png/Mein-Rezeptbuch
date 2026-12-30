@@ -166,7 +166,6 @@ export default {
   'Laden umbenannt': '商店已重命名',
   '{0} Zutaten von „{1}“ stehen jetzt in „{2}“': '“{1}”的 {0} 项食材现在在“{2}”',
   'Zum Verschieben lange drücken oder ziehen': '长按或拖动以移动',
-  'selbst notiert': '手动添加',
   'Abgehaktes entfernen': '移除已勾选',
   'Liste leeren': '清空清单',
   'Noch etwas, z. B. Küchenrolle': '还要买什么，例如 厨房纸',

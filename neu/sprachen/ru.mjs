@@ -166,7 +166,6 @@ export default {
   'Laden umbenannt': 'Магазин переименован',
   '{0} Zutaten von „{1}“ stehen jetzt in „{2}“': '{0} ингредиентов из «{1}» теперь в «{2}»',
   'Zum Verschieben lange drücken oder ziehen': 'Удерживайте или перетащите, чтобы переместить',
-  'selbst notiert': 'добавлено вручную',
   'Abgehaktes entfernen': 'Убрать отмеченное',
   'Liste leeren': 'Очистить список',
   'Noch etwas, z. B. Küchenrolle': 'Что-нибудь ещё, напр. бумажные полотенца',

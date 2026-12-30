@@ -30,7 +30,7 @@ const FAELLE = [
   // B · Mitscrollen mit der Maus
   { teil: 'B', name: 'Gruppe ziehen ohne Mitscrollen', datei: APP, alt: 'if (EKZ.m?.randScroll(gz.x, gz.cy, gz.gr)) gzZiel();', neu: 'if (false) gzZiel();', rot: 'eine ganze Warengruppe: am oberen Rand' },
   { teil: 'B', name: 'Zutat ziehen ohne Mitscrollen', datei: ZIEH, alt: 'if (randScroll(ez.x, ez.y, ez.el)) ezZiel();', neu: 'if (false) ezZiel();', rot: 'eine Zutat: am oberen Rand' },
-  { teil: 'B', name: 'Gruppe wandert beim Mitscrollen nicht mit', datei: APP, alt: 'gz.gr.style.transform = `translateY(${gz.cy - gz.y + gzRahmenTop() - gz.s0}px)`;', neu: 'gz.gr.style.transform = `translateY(${gz.cy - gz.y}px)`;', rot: 'bleibt beim Mitscrollen unter dem Zeiger' },
+  { teil: 'B', name: 'Gruppe wandert beim Mitscrollen nicht mit', datei: APP, alt: '${gz.cy - gz.y + gzRahmenTop() - gz.s0}px', neu: '${gz.cy - gz.y}px', rot: 'bleibt beim Mitscrollen unter dem Zeiger' },
   // C · 360 px mit dem Finger
   { teil: 'C', name: 'schmal nebeneinander', datei: CSS, alt: '.ek-laeden{display:flex;flex-direction:column;', neu: '.ek-laeden{display:flex;flex-direction:row;', rot: 'schmal: die Läden stehen untereinander' },
   /* Benannte Grenze: „eine Bewegung vor dem Langdruck bricht ab“ (weg > 10 px) hat keinen Fall – in Chromium beendet der Browser selbst den Zug mit

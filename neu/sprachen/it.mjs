@@ -167,7 +167,6 @@ export default {
   'Laden umbenannt': 'Negozio rinominato',
   '{0} Zutaten von „{1}“ stehen jetzt in „{2}“': '{0} ingredienti di «{1}» ora sono in «{2}»',
   'Zum Verschieben lange drücken oder ziehen': 'Tieni premuto o trascina per spostare',
-  'selbst notiert': 'aggiunto a mano',
   'Abgehaktes entfernen': 'Rimuovi completati',
   'Liste leeren': 'Svuota lista',
   'Noch etwas, z. B. Küchenrolle': 'Altro, es. carta da cucina',

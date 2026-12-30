@@ -167,7 +167,6 @@ export default {
   'Laden umbenannt': 'Tienda renombrada',
   '{0} Zutaten von „{1}“ stehen jetzt in „{2}“': '{0} ingredientes de «{1}» están ahora en «{2}»',
   'Zum Verschieben lange drücken oder ziehen': 'Mantén pulsado o arrastra para mover',
-  'selbst notiert': 'añadido a mano',
   'Abgehaktes entfernen': 'Quitar lo ya comprado',
   'Liste leeren': 'Vaciar lista',
   'Noch etwas, z. B. Küchenrolle': 'Algo más, p. ej., papel de cocina',
