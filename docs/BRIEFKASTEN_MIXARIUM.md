@@ -20,7 +20,7 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **Kern, für euch:** `kern/abgleich/tuer.mjs` (eigener Code mit Prüfzeichen, zwei Sorten: `geraete` für die eigenen Geräte, `buecher` für die gemeinsame Bibliothek), dazu Wege in `briefkasten.mjs`, `abgleich.mjs`, `regal.mjs`.
 - ⛔ Die Ziffern öffnen nie etwas Gespeichertes, das Gerät merkt sie nicht. Ohne langen Druck ist nichts davon zu sehen. Der Code geht nie zum Server, der Geräte-Code nie an Freunde. Gäste können die Ziffern nicht festlegen.
 - **App-seitig hier:** `neu/ziffern.mjs`, Einbau in `neu/abgleich.mjs` und `neu/regal.mjs`, 43 neue Texte in sechs Sprachen.
-- Server: Datei-Post ab `4e3e82fe`. `anlegen` nimmt ein `besitz` (64 hex): ohne es kann niemand die Ziffern festlegen, nie an Gäste geben. ⚠ Noch nicht ausgegeben, bitte erst danach übernehmen.
+- Server: Datei-Post ab `91096120`. `anlegen` nimmt ein `besitz` (64 hex): ohne es kann niemand die Ziffern festlegen, nie an Gäste geben. ⚠ Noch nicht ausgegeben, bitte erst danach übernehmen.
 
 ## Runde AY · 29.12.2026 · Kern 0.57.0 → 0.58.0, PWA 0.46.0: Abgleich zwischen Geräten, Einkaufsliste per Sprache
 
