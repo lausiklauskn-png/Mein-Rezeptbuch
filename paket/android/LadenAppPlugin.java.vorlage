@@ -1,0 +1,261 @@
+package {appId};
+
+// Die App des Ladens öffnen, die Sprechleiste bleibt darüber (Klaus 30.12.2026: „besser, wenn die Apps aufgerufen werden statt die Prospekte … unten mit dem halbtransparenten Spracheingabe …
+// dann kann man in der App scrollen … alle Coupons aktivieren und auch dann weiter bezahlen“).
+// ⛔ Die fremde App läuft für sich: hier wird nichts aus ihr gelesen, nichts in ihr getippt, kein Bild von ihr gemacht (keine Bedienungshilfe, keine Bildschirmaufnahme).
+//  · apps                         {apps:[{paket, name}]}  was sich auf dem Gerät öffnen lässt; bleibt auf dem Gerät
+//  · darf                         {ueber}  darf die Leiste über anderen Apps stehen?
+//  · erlauben {info}              öffnet die Einstellung dazu (info: die App-Info), zurück {ueber}, sobald man wieder hier ist
+//  · oeffnen {paket, leiste, zu, klein, sprechen, gut, hinweis}   zurück {leiste}: steht sie da?
+//  · suchen {wort}                Play Store
+//  · sage {text, an, rueck} · schliessen · Ereignisse "mikro", "zurueck", "gut", "zu"   wie im Plugin „Prospekt“
+// Der Dienst (Art „microphone“) beginnt, solange die App noch vorn ist; nur dann lässt Android das Mikrofon danach weiter zu. Er endet mit dem Kreuz, beim Zurückkommen und nach einer Stunde ohne Tipp.
+// Bezahlseiten dürfen fremde Leisten ausblenden (ab Android 12); dann ist sie dort weg und danach wieder da.
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.pm.ServiceInfo;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.WebView;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.activity.result.ActivityResult;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.HashSet;
+import java.util.Set;
+
+@CapacitorPlugin(name = "LadenApp")
+public class LadenAppPlugin extends Plugin {
+    static final int GRUND = 0x99201810, KNOPF = 0xB3A3470B, HOERT = 0xD9C62828, GUT = 0xD92F6A4A;   // halbdurchsichtig wie über dem Prospekt
+    static final Handler HAUPT = new Handler(Looper.getMainLooper());
+    private static LadenAppPlugin aktuell;
+    private static Dienst dienst;
+    static String zu = "", klein = "", sprechen = "", gut = "", hinweis = "", titel = "";
+    private Runnable weiter;   // was nach dem Aufbau der Leiste geschieht: die App des Ladens öffnen
+    private View melder;
+
+    static boolean laeuft() { return dienst != null; }
+
+    @Override public void load() { aktuell = this; }
+
+    @PluginMethod
+    public void apps(PluginCall call) {
+        PackageManager p = getContext().getPackageManager(); JSArray l = new JSArray(); Set<String> da = new HashSet<>();
+        for (ResolveInfo r : p.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+            String paket = r.activityInfo.packageName; if (paket.equals(getContext().getPackageName()) || !da.add(paket)) continue;
+            l.put(new JSObject().put("paket", paket).put("name", String.valueOf(r.loadLabel(p))));
+        }
+        call.resolve(new JSObject().put("apps", l));
+    }
+
+    private boolean darfUeber() { return Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(getContext()); }
+
+    @PluginMethod
+    public void darf(PluginCall call) { call.resolve(new JSObject().put("ueber", darfUeber())); }
+
+    @PluginMethod
+    public void erlauben(PluginCall call) {
+        Uri ich = Uri.parse("package:" + getContext().getPackageName()); boolean info = Boolean.TRUE.equals(call.getBoolean("info", false));
+        try { startActivityForResult(call, new Intent(info ? Settings.ACTION_APPLICATION_DETAILS_SETTINGS : Settings.ACTION_MANAGE_OVERLAY_PERMISSION, ich), "erlaubt"); }
+        catch (Exception e) { call.resolve(new JSObject().put("ueber", darfUeber())); }
+    }
+
+    @ActivityCallback
+    private void erlaubt(PluginCall call, ActivityResult r) { if (call != null) call.resolve(new JSObject().put("ueber", darfUeber())); }
+
+    @PluginMethod
+    public void oeffnen(PluginCall call) {
+        final Intent i = getContext().getPackageManager().getLaunchIntentForPackage(call.getString("paket", "")); if (i == null) { call.reject("APP_FEHLT"); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean leiste = Boolean.TRUE.equals(call.getBoolean("leiste", true)) && darfUeber() && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        zu = call.getString("zu", ""); klein = call.getString("klein", ""); sprechen = call.getString("sprechen", ""); gut = call.getString("gut", ""); hinweis = call.getString("hinweis", ""); titel = call.getString("titel", "");
+        getActivity().runOnUiThread(() -> {
+            weiter = () -> { weiter = null; try { getActivity().startActivity(i); call.resolve(new JSObject().put("leiste", laeuft())); } catch (Exception e) { beenden(); call.reject("APP_FEHLT"); } };
+            if (!leiste) { beenden(); weiter.run(); return; }
+            try { ContextCompat.startForegroundService(getContext(), new Intent(getContext(), Dienst.class)); HAUPT.postDelayed(() -> { if (weiter != null) weiter.run(); }, 2500); }   // kommt der Dienst nicht, öffnet die App ohne Leiste
+            catch (Exception e) { weiter.run(); }
+        });
+    }
+
+    @PluginMethod
+    public void suchen(PluginCall call) {
+        String w = Uri.encode(call.getString("wort", ""));
+        for (String a : new String[] { "market://search?c=apps&q=" + w, "https://play.google.com/store/search?c=apps&q=" + w }) {
+            try { getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(a)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(); return; } catch (Exception e) { /* kein Play Store: die Seite */ }
+        }
+        call.reject("KEIN_STORE");
+    }
+
+    @PluginMethod
+    public void sage(PluginCall call) {
+        final String text = call.getString("text"), wort = call.getString("rueck"); final Boolean an = call.getBoolean("an");
+        HAUPT.post(() -> { if (dienst != null) dienst.sage(text, wort, an); call.resolve(); });
+    }
+
+    @PluginMethod
+    public void schliessen(PluginCall call) { HAUPT.post(() -> { beenden(); call.resolve(); }); }
+
+    static void melde(String was) { if (aktuell != null) aktuell.notifyListeners(was, new JSObject()); }
+    private static void beenden() { if (dienst != null) dienst.schluss(); }
+
+    /** Der Dienst steht (oder nicht): jetzt erst geht die andere App auf. */
+    private static void bereit() { if (aktuell == null) return; aktuell.wachHalten(dienst != null); if (aktuell.weiter != null) aktuell.weiter.run(); }
+
+    /** Fünf Minuten verdeckt, und die WebView friert die Seite ein; dann käme kein gesprochener Satz mehr an. Solange die Leiste steht, gilt das Fenster ihr als sichtbar (Weg aus Private Brain Pro). */
+    private void wachHalten(boolean an) {
+        final WebView w = getBridge() == null ? null : getBridge().getWebView(); if (w == null || Build.VERSION.SDK_INT < 26) return;
+        try {
+            w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !an);
+            if (melder == null && an && w.getParent() instanceof ViewGroup) {
+                melder = new View(w.getContext()) {
+                    @Override protected void onWindowVisibilityChanged(int s) { super.onWindowVisibilityChanged(s); if (s != VISIBLE) HAUPT.post(() -> { if (laeuft() && aktuell == LadenAppPlugin.this) w.dispatchWindowVisibilityChanged(VISIBLE); }); }
+                };
+                melder.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); ((ViewGroup) w.getParent()).addView(melder, new ViewGroup.LayoutParams(0, 0));
+            }
+            if (w.getWindowVisibility() != View.VISIBLE) w.dispatchWindowVisibilityChanged(an ? View.VISIBLE : w.getWindowVisibility());
+        } catch (RuntimeException e) { /* nur eine Hilfe, nie ein Grund abzustürzen */ }
+    }
+
+    /** Wieder in der eigenen App: die Leiste hat hier nichts zu suchen. */
+    @Override protected void handleOnResume() { super.handleOnResume(); if (weiter == null) beenden(); }
+    @Override protected void handleOnDestroy() { beenden(); if (aktuell == this) aktuell = null; super.handleOnDestroy(); }
+
+    public static class Dienst extends Service {
+        private static final String KANAL = "laden-app", ENDE = "ende";
+        private static final int NUMMER = 4711;
+        private WindowManager fenster;
+        private WindowManager.LayoutParams lage;
+        private LinearLayout leiste, mitte, antwort;
+        private TextView zeile, rueck;
+        private ImageButton mikro;
+        private View weg, minus;
+        private boolean schmal;
+        private final Runnable ruhe = this::schluss;
+
+        private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+        private static GradientDrawable flaeche(int farbe, float rund) { GradientDrawable d = new GradientDrawable(); d.setColor(farbe); d.setCornerRadius(rund); return d; }
+        private SharedPreferences merk() { return getSharedPreferences("laden-app", MODE_PRIVATE); }
+
+        @Override public IBinder onBind(Intent i) { return null; }
+
+        @Override public int onStartCommand(Intent i, int flags, int id) {
+            try {
+                ServiceCompat.startForeground(this, NUMMER, mitteilung(), Build.VERSION.SDK_INT >= 30 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0);
+                if (i == null || ENDE.equals(i.getAction()) || aktuell == null) { schluss(); return START_NOT_STICKY; }
+                if (leiste != null) fenster.removeView(leiste);
+                bauen(); dienst = this; SprachePlugin.weiter = true; angefasst();   // das Mikrofon hört weiter, obwohl gleich eine andere App vorn ist
+            } catch (Exception e) { leiste = null; schluss(); }
+            bereit(); return START_NOT_STICKY;
+        }
+
+        private Notification mitteilung() {
+            NotificationManager n = getSystemService(NotificationManager.class);
+            if (Build.VERSION.SDK_INT >= 26) { NotificationChannel k = new NotificationChannel(KANAL, sprechen.isEmpty() ? "Sprechen" : sprechen, NotificationManager.IMPORTANCE_LOW); k.setShowBadge(false); n.createNotificationChannel(k); }
+            NotificationCompat.Builder b = new NotificationCompat.Builder(this, KANAL).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle(titel).setOngoing(true).setSilent(true).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .addAction(0, zu, PendingIntent.getService(this, 1, new Intent(this, Dienst.class).setAction(ENDE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            Intent auf = heim(); if (auf != null) b.setContentIntent(PendingIntent.getActivity(this, 0, auf, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            return b.build();
+        }
+        private Intent heim() { Intent a = getPackageManager().getLaunchIntentForPackage(getPackageName()); return a == null ? null : a.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP); }
+
+        private TextView zeichen(String z, String name, float gross) { TextView t = new TextView(this); t.setText(z); t.setTextColor(Color.WHITE); t.setTextSize(gross); t.setGravity(Gravity.CENTER); t.setContentDescription(name); return t; }
+
+        private void bauen() {
+            fenster = getSystemService(WindowManager.class); schmal = false;
+            leiste = new LinearLayout(this); leiste.setGravity(Gravity.CENTER_VERTICAL); leiste.setBackground(flaeche(GRUND, dp(30)));
+            weg = zeichen("\u2715", zu, 18); weg.setOnClickListener(v -> { Intent a = heim(); if (a != null) try { startActivity(a); } catch (Exception e) { /* bleibt, wo man ist */ } schluss(); });   // fertig: zurück zur Einkaufsliste
+            minus = zeichen("\u2013", klein, 22); minus.setOnClickListener(v -> schmal(true));                                                                                                          // aus dem Weg, etwa an der Kasse
+            leiste.addView(weg, new LinearLayout.LayoutParams(dp(44), dp(56))); leiste.addView(minus, new LinearLayout.LayoutParams(dp(40), dp(56)));
+            mitte = new LinearLayout(this); mitte.setOrientation(LinearLayout.VERTICAL); mitte.setPadding(dp(4), dp(2), dp(8), dp(2));
+            zeile = new TextView(this); zeile.setTextColor(Color.WHITE); zeile.setTextSize(14); zeile.setMaxLines(2); zeile.setEllipsize(TextUtils.TruncateAt.END); zeile.setText(hinweis); zeile.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            mitte.addView(zeile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            // „Rückgängig“ und der Haken weit auseinander, wie über dem Prospekt
+            antwort = new LinearLayout(this); antwort.setGravity(Gravity.CENTER_VERTICAL); antwort.setVisibility(View.GONE); mitte.addView(antwort, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            rueck = zeichen("", "", 14); rueck.setContentDescription(null); rueck.setTypeface(null, Typeface.BOLD); rueck.setPadding(0, 0, dp(10), 0); rueck.setOnClickListener(v -> { angefasst(); melde("zurueck"); }); antwort.addView(rueck, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
+            antwort.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            TextView haken = zeichen("\u2713", gut, 22); haken.setTypeface(null, Typeface.BOLD); haken.setBackground(flaeche(GUT, dp(22))); haken.setOnClickListener(v -> { angefasst(); melde("gut"); }); antwort.addView(haken, new LinearLayout.LayoutParams(dp(56), dp(44)));
+            leiste.addView(mitte, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            mikro = new ImageButton(this); mikro.setImageResource(android.R.drawable.ic_btn_speak_now); mikro.setColorFilter(Color.WHITE); mikro.setScaleType(ImageView.ScaleType.CENTER); mikro.setBackground(flaeche(KNOPF, dp(28))); mikro.setContentDescription(sprechen);
+            mikro.setOnClickListener(v -> { angefasst(); if (schmal) schmal(false); melde("mikro"); }); leiste.addView(mikro, new LinearLayout.LayoutParams(dp(56), dp(56)));
+            ziehbar(zeile); ziehbar(mikro);
+            // Über der unteren Leiste der Laden-App (dort liegt meist der Knopf für die Kasse); verschiebbar, die Höhe ist gemerkt. Alles daneben gehört der anderen App.
+            lage = new WindowManager.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+            lage.setTitle("Sprechleiste"); lage.gravity = Gravity.BOTTOM | Gravity.END; lage.y = hoehe(merk().getInt("y", dp(104))); breite();
+            fenster.addView(leiste, lage);
+        }
+        private int schirm() { return getResources().getDisplayMetrics().heightPixels; }
+        private int hoehe(int y) { return Math.max(0, Math.min(y, Math.max(0, schirm() - dp(150)))); }
+        private void breite() { int b = getResources().getDisplayMetrics().widthPixels; lage.width = schmal ? dp(56) : Math.min(b - dp(20), dp(560)); lage.x = schmal || b - dp(20) <= dp(560) ? dp(10) : (b - dp(560)) / 2; }
+        @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (leiste != null) { breite(); lage.y = hoehe(lage.y); neu(); } }
+        private void neu() { try { fenster.updateViewLayout(leiste, lage); } catch (Exception e) { /* gerade weg */ } }
+
+        private void schmal(boolean an) { angefasst(); schmal = an; int s = an ? View.GONE : View.VISIBLE; weg.setVisibility(s); minus.setVisibility(s); mitte.setVisibility(s); breite(); neu(); }
+
+        private void ziehbar(View v) {
+            final int weit = ViewConfiguration.get(this).getScaledTouchSlop(); final float[] ab = new float[2]; final boolean[] zieht = new boolean[1];
+            v.setOnTouchListener((x, e) -> {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN: ab[0] = e.getRawY(); ab[1] = lage.y; zieht[0] = false; return true;
+                    case MotionEvent.ACTION_MOVE: float d = ab[0] - e.getRawY(); if (!zieht[0] && Math.abs(d) < weit) return true; zieht[0] = true; lage.y = hoehe(Math.round(ab[1] + d)); neu(); return true;
+                    case MotionEvent.ACTION_UP: if (zieht[0]) { angefasst(); merk().edit().putInt("y", lage.y).apply(); } else x.performClick(); return true;
+                    default: return true;
+                }
+            });
+        }
+
+        void sage(String text, String wort, Boolean an) {
+            if (leiste == null) return; angefasst();
+            if (text != null) zeile.setText(text);
+            if (wort != null) { rueck.setText(wort); antwort.setVisibility(wort.isEmpty() ? View.GONE : View.VISIBLE); }
+            if (an != null) { mikro.setBackground(flaeche(an ? HOERT : KNOPF, dp(28))); mikro.setSelected(an); }
+        }
+        private void angefasst() { HAUPT.removeCallbacks(ruhe); HAUPT.postDelayed(ruhe, 3600000L); }
+
+        void schluss() {
+            HAUPT.removeCallbacks(ruhe); boolean war = dienst == this;
+            if (leiste != null) { try { fenster.removeView(leiste); } catch (Exception e) { /* schon weg */ } leiste = null; }
+            if (war) { dienst = null; SprachePlugin.weiter = false; if (aktuell != null) aktuell.wachHalten(false); melde("zu"); }
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf();
+        }
+        /** App aus der Übersicht gewischt: niemand hört mehr zu. */
+        @Override public void onTaskRemoved(Intent i) { schluss(); }
+        @Override public void onDestroy() { schluss(); super.onDestroy(); }
+    }
+}

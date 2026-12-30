@@ -45,9 +45,13 @@
 //      USE_FULL_SCREEN_INTENT (Meldung über dem Sperrbildschirm) und der
 //      Empfänger KochuhrPlugin$Wecker (nicht exportiert).
 //  15. Prospekt (Klaus 30.12.2026, Mikrofon über dem Prospekt): das Plugin „Prospekt“ aus paket/android/ProspektPlugin.java.vorlage. Keine Stelle im Manifest.
+//  16. App des Ladens (Klaus 30.12.2026, Sprechleiste über der Laden-App): das Plugin „LadenApp“ aus paket/android/LadenAppPlugin.java.vorlage. Dazu im Manifest SYSTEM_ALERT_WINDOW (über anderen
+//      Apps anzeigen, fragt der Mensch selbst frei), FOREGROUND_SERVICE und FOREGROUND_SERVICE_MICROPHONE, der Dienst LadenAppPlugin$Dienst (nicht exportiert, Art microphone) und <queries> auf
+//      startbare Apps (nur ihre Namen, bleibt auf dem Gerät).
 //  14. Portemonnaie (Klaus 29.12.2026, Verbinden ohne Ziffern): das Plugin „Portemonnaie“ aus paket/android/PortemonnaiePlugin.java.vorlage reicht den
 //      Schlüssel der Einkaufsliste an die Private Akte auf demselben Handy weiter (Paketname und Signatur geprüft). Dazu im Manifest <queries> mit
-//      genau diesem Paket (Sichtbarkeit ab Android 11).
+//      genau diesen Paketen (Private Akte, Familienakte; Sichtbarkeit ab Android 11). Seit 0.55.0 ohne Server (Klaus 30.12.2026: „innerhalb des Handys“): HandyLager und HandyFach, ein Briefkasten im eigenen Speicher;
+//      der Anbieter im Manifest ist exportiert, hinein lässt er nur die Private Akte (Paketname und Signatur).
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
@@ -102,7 +106,11 @@ if (!m.includes('android.intent.action.SEND')) m = einmal(m, /^([ \t]*)<\/activi
    nachgebessertes Projekt die neuen Filter auch bekommt). */
 if (!m.includes('android:mimeType="application/pdf"')) m = einmal(m, /^([ \t]*)<\/activity>[ \t]*$/m, ['VIEW', 'SEND'].map((a) => `$1    <intent-filter>\n$1        <action android:name="android.intent.action.${a}" />\n$1        <category android:name="android.intent.category.DEFAULT" />\n$1        <data android:mimeType="application/pdf" />\n$1        <data android:mimeType="text/plain" />\n$1    </intent-filter>\n`).join('') + '$&', 'Öffnen mit / Teilen (Bons: application/pdf, text/plain)');
 if (!m.includes('android.speech.RecognitionService')) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, '    <queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService" />\n        </intent>\n    </queries>\n$&', 'Spracheingabe (queries RecognitionService)');
-if (!m.includes('android:name="de.familyprojekt.privateakte"')) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, '    <queries>\n        <package android:name="de.familyprojekt.privateakte" />\n    </queries>\n$&', 'Portemonnaie (queries Private Akte)');
+for (const app of ['de.familyprojekt.privateakte', 'de.familyprojekt.familienakte']) if (!m.includes(`android:name="${app}"`)) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, `    <queries>\n        <package android:name="${app}" />\n    </queries>\n$&`, 'Portemonnaie (queries ' + app + ')');
+if (!m.includes('android.intent.category.LAUNCHER" /></intent>')) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, '    <queries>\n        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>\n    </queries>\n$&', 'Laden-App (queries startbare Apps)');
+if (!m.includes('android.permission.SYSTEM_ALERT_WINDOW')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&' + ['SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE'].map((r) => `\n$1<uses-permission android:name="android.permission.${r}" />`).join(''), 'Laden-App-Erlaubnisse');
+if (!m.includes('LadenAppPlugin$Dienst')) m = einmal(m, /^([ \t]*)<\/application>[ \t]*$/m, (_, e) => `${e}    <service android:name=".LadenAppPlugin$Dienst" android:exported="false" android:foregroundServiceType="microphone" />\n${_}`, 'Laden-App-Dienst');
+if (!m.includes('".HandyFach"')) m = einmal(m, /^([ \t]*)<\/application>[ \t]*$/m, (_, e) => `${e}    <provider android:name=".HandyFach" android:authorities="${cap.appId}.handyfach" android:exported="true" />\n${_}`, 'Handy-Briefkasten');
 if (!m.includes('android.permission.POST_NOTIFICATIONS')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n$1<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />', 'Kochuhr-Erlaubnisse');
 if (!m.includes('android.permission.USE_FULL_SCREEN_INTENT')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.SCHEDULE_EXACT_ALARM" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />', 'Kochuhr über dem Sperrbildschirm');
 if (!m.includes('KochuhrPlugin$Wecker')) m = einmal(m, /^([ \t]*)<\/application>[ \t]*$/m, (_, e) => `${e}    <receiver android:name=".KochuhrPlugin$Wecker" android:exported="false" />\n${_}`, 'Kochuhr-Empfänger');
@@ -113,7 +121,9 @@ writeFileSync(join(javaOrdner, 'TresorOrdnerPlugin.java'), readFileSync(join(dir
 writeFileSync(join(javaOrdner, 'KochuhrPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'KochuhrPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'SprachePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'SprachePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'PortemonnaiePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'PortemonnaiePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
+for (const d of ['HandyLager', 'HandyFach']) writeFileSync(join(javaOrdner, d + '.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), d + '.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ProspektPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ProspektPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
+writeFileSync(join(javaOrdner, 'LadenAppPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'LadenAppPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
 
@@ -132,6 +142,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(KochuhrPlugin.class);
         registerPlugin(PortemonnaiePlugin.class);
         registerPlugin(ProspektPlugin.class);
+        registerPlugin(LadenAppPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
     }
@@ -175,4 +186,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Tresor-Ordner · Drucken · Spracheingabe · Kochuhr · Portemonnaie · Prospekt · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Tresor-Ordner · Drucken · Spracheingabe · Kochuhr · Portemonnaie · Prospekt · Laden-App · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);

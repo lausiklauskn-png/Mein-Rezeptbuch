@@ -35,3 +35,16 @@ test('Prospekt: eingesetzt, einmal angemeldet; die fremde Seite bekommt nichts v
     assert.match(code, /onRenderProcessGone[^}]*return true/, 'stürzt die fremde Seite ab, bleibt die App'); assert.match(code, /handleOnDestroy\(\) \{ abbauen\(\)/);
   } finally { rmSync(o, { recursive: true, force: true }); }
 });
+
+test('Laden-App: Dienst, Rechte und Sichtbarkeit genau einmal; aus der fremden App wird nichts gelesen', () => {
+  const o = vorlage();
+  try {
+    const r = lauf(o); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /· Laden-App ·/); const java = join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.')), p = readFileSync(join(java, 'LadenAppPlugin.java'), 'utf8'), m = manifest(o), n = (x) => m.split(x).length - 1;
+    assert.match(p, new RegExp('^package ' + ID.replace(/\./g, '\\.') + ';')); assert.doesNotMatch(p, /\{appId\}/); assert.equal((readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(LadenAppPlugin\.class\)/g) || []).length, 1);
+    for (const x of ['SYSTEM_ALERT_WINDOW"', 'FOREGROUND_SERVICE"', 'FOREGROUND_SERVICE_MICROPHONE"']) assert.equal(n('android.permission.' + x), 1, x); assert.equal(n('<service android:name=".LadenAppPlugin$Dienst" android:exported="false" android:foregroundServiceType="microphone" />'), 1); assert.doesNotMatch(m, /QUERY_ALL_PACKAGES|BIND_ACCESSIBILITY|MEDIA_PROJECTION/);
+    const code = p.replace(/^\s*\/\/.*$/gm, ''); assert.doesNotMatch(code, /Accessibility(Service|Event|NodeInfo)|MediaProjection|PixelCopy|UsageStats|Log\.|HttpURL|FileOutputStream/); assert.match(code, /FLAG_NOT_FOCUSABLE \| WindowManager\.LayoutParams\.FLAG_NOT_TOUCH_MODAL/, 'neben der Leiste gehört jeder Tipp der anderen App');
+    assert.match(code, /handleOnResume\(\)[^}]*beenden\(\)/, 'zurück in der App: die Leiste ist weg'); assert.match(code, /onTaskRemoved\(Intent i\) \{ schluss\(\)/); assert.match(code, /dienst = null; SprachePlugin\.weiter = false/, 'ohne Leiste hört im Hintergrund niemand zu');
+    assert.match(readFileSync(join(java, 'SprachePlugin.java'), 'utf8'), /if \(!weiter\) getActivity\(\)\.runOnUiThread\(\(\) -> beenden\("aborted"\)\)/);
+    const vorher = m; const zwei = lauf(o); assert.ok(zwei.status !== 0 || manifest(o) === vorher, 'ein zweiter Lauf verdoppelt nichts');
+  } finally { rmSync(o, { recursive: true, force: true }); }
+});

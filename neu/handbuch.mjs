@@ -106,6 +106,7 @@ export const handbuch = (L) => ({
       p(L('„Sprechen“ → „Füge 10 Eier hinzu“, „Neuer Laden Fischladen“, „Ordne Milch dem Fischladen zu“, „Hake Milch ab“', '“Speak” → “Add 10 eggs”, “New shop fish shop”, “Move milk to the fish shop”, “Tick off milk”'), 'ek-sprich').zeig('einkauf', '.laeden [data-a=ek-sprich]'),
       p(L('Mikrofon an einem Laden → das Gesagte landet genau dort', 'Microphone at a shop → what you say goes exactly there'), 'ek-sprich'),
       p(L('Einstellungen → Sichern → „Mit anderen Geräten abgleichen“ → Liste und Rezepte auf Tablet und Handy gleich', 'Settings → Backup → “Sync with other devices” → list and recipes the same on tablet and phone'), 'abg-auf').zeig('werkstatt:sichern', '[data-a=abg-auf]'),
+      p(L('Prospekt-Zeichen am Laden → Prospekt; am Android-Handy die App des Ladens, das Mikrofon bleibt darüber', 'Leaflet sign at the shop → leaflet; on Android the shop’s own app, the microphone stays on top')),
       p(L('Rot auf der Liste → auf einem anderen Gerät dazugekommen; abhaken oder × → gesehen', 'Red on the list → added on another device; tick off or × → seen'), 'ek-neu-gesehen'),
       p(L('✎ am Laden → umbenennen oder löschen', '✎ at the shop → rename or delete'), 'ek-laden-menue').zeig('einkauf', '[data-a=ek-laden-menue]'),
       p(L('Zutat ziehen (Finger: lange drücken) → in einen anderen Laden oder eine andere Gruppe', 'Drag an ingredient (finger: long-press) → into another shop or group')),

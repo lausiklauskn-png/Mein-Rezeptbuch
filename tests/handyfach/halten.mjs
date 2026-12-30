@@ -1,0 +1,8 @@
+// Der Briefkasten auf dem Handy für die Proben: der echte Java-Code (HandyLager), auf dem Rechner übersetzt. ruf(q) wie das Plugin: { art, pfad, token, fach, stand, bytes } → { status, stand, bytes }.
+import { execFileSync, spawn } from 'node:child_process'; import { mkdtempSync, writeFileSync, readFileSync, copyFileSync, rmSync } from 'node:fs'; import { join, dirname } from 'node:path'; import { tmpdir } from 'node:os'; import { createInterface } from 'node:readline'; import { fileURLToPath } from 'node:url';
+const HIER = dirname(fileURLToPath(import.meta.url));
+export function handyfachStarten(vorlage = join(HIER, '..', '..', 'paket', 'android', 'HandyLager.java.vorlage'), aendern = (t) => t) {
+  const o = mkdtempSync(join(tmpdir(), 'handyfach-')); writeFileSync(join(o, 'HandyLager.java'), aendern(readFileSync(vorlage, 'utf8').replace(/^package .*;$/m, ''))); copyFileSync(join(HIER, 'Halter.java'), join(o, 'Halter.java')); execFileSync('javac', ['-encoding', 'UTF-8', '-d', o, join(o, 'HandyLager.java'), join(o, 'Halter.java')]);
+  let p, warten = []; const log = [], auf = () => { p = spawn('java', ['-cp', o, 'Halter', join(o, 'daten')]); createInterface({ input: p.stdout }).on('line', (z) => { const [s, n, b] = z.split('\t'); warten.shift()?.({ status: Number(s), stand: Number(n), bytes: b }); }); }; auf();
+  return { log, ordner: join(o, 'daten'), ruf: (q) => new Promise((ja) => { log.push(`${q.art} ${q.pfad}`); warten.push(ja); p.stdin.write([q.art, q.pfad, q.token || '', q.fach || '', q.stand || 0, q.bytes || ''].join('\t') + '\n'); }), neustart: () => { p.kill(); warten = []; auf(); }, zu: () => { p.kill(); rmSync(o, { recursive: true, force: true }); } };
+}

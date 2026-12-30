@@ -6,6 +6,12 @@
 //  - Geschrieben wird ein Teil nur auf den Stand, den man gelesen hat (409 = neu lesen, mischen). Nur 410 heißt „beendet“; 403, 404 und 500 trennen nie.
 /** Vorgabe; jede App und jedes Fach kann einen anderen Server nennen (`netz(server)`). */
 export const SERVER = 'https://dateien.family-projekt.de';
+/** Statt eines Servers: der Briefkasten auf demselben Handy (Klaus 30.12.2026: „innerhalb des Handys“). `handy:<App>` nennt die App, in der er liegt; dorthin kommt man nur über Android (paket/android/HandyFach.java.vorlage),
+ *  nie über das Netz. Die App reicht den Weg herein: ruf(adresse, { art, pfad, token, fach, stand, bytes }) → { status, stand, bytes } (Bytes als Base64). */
+const HANDY = /^handy:[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
+let handyRuf = null;
+export const handySetzen = (ruf) => { handyRuf = ruf; };
+export const istHandy = (server) => HANDY.test(String(server || ''));
 let FORMAT = 'kueche-abgleich-1';
 /** Kennwort des Formats: gehört zu jedem abgeleiteten Schlüssel. Eine App setzt es einmal beim Laden; danach nie ändern, sonst findet kein verbundenes Gerät sein Fach mehr. */
 export const formatSetzen = (f) => { FORMAT = String(f); };
@@ -47,6 +53,8 @@ export async function bildAuspacken(b, name, roh) { const a = await auf(b, name,
 /** `bereich`: wofür das Fach ist; ein Zugangscode kann auf einen Bereich begrenzt sein (Datei-Post: Rezepte und Akten sind getrennt). */
 export function netz(server = SERVER, bereich = 'kueche') {
   async function ruf(pfad, { method = 'GET', json, bytes, kopf = {}, frist = 30000 } = {}) {
+    if (istHandy(server)) { if (!handyRuf) nein('netz'); let r; try { r = await handyRuf(server, { art: method, pfad, token: kopf['x-fach-token'] || json?.token, ...(json?.fach ? { fach: json.fach } : {}), stand: Number(kopf['x-stand']) || 0, ...(bytes ? { bytes: b64(bytes) } : {}) }); } catch { nein('netz'); }
+      if (!r?.status || r.status >= 500) nein('netz'); return { status: r.status, ok: r.status < 300, stand: r.stand || 0, bytes: unb64(r.bytes || '') }; }
     const ende = new AbortController(), uhr = setTimeout(() => ende.abort(), frist);
     try { const r = await fetch(`${server}/api/briefkasten${pfad}`, { method, signal: ende.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { ...(json ? { 'content-type': 'application/json' } : {}), ...kopf }, body: bytes || (json ? JSON.stringify(json) : undefined) });
       return { status: r.status, ok: r.ok, stand: Number(r.headers.get('x-stand')), bytes: new Uint8Array(await r.arrayBuffer()) }; }   /* der Inhalt gehört mit in die Frist */
@@ -75,7 +83,7 @@ export function codeForm(t) { const s = String(t || '').toUpperCase().replace(/[
 /** Was jemand eintippt oder einfügt: eine Einladung (`https://…/#einladung=CODE`, auch mitten in einer Nachricht) nennt Server und Zugangscode, sonst nur der Code. */
 export function zugangLesen(t) { const m = /(https?:\/\/[^\s#]+)#einladung=([A-Za-z0-9-]+)/.exec(String(t || '')), c = codeForm(m ? m[2] : t); return c ? { code: c, server: m ? serverForm(m[1]) : null } : null; }
 /** Adresse eines eigenen Servers: nur https (auf dem eigenen Rechner auch http), ohne Pfad. null = keine Adresse. */
-export function serverForm(t) { const s = String(t || '').trim(); if (!s) return null; try { const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`), hier = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname); return !u.username && (u.protocol === 'https:' || (u.protocol === 'http:' && hier)) && (hier || u.hostname.includes('.')) ? u.origin : null; } catch { return null; } }
+export function serverForm(t) { const s = String(t || '').trim(); if (!s) return null; if (istHandy(s)) return s; try { const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`), hier = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname); return !u.username && (u.protocol === 'https:' || (u.protocol === 'http:' && hier)) && (hier || u.hostname.includes('.')) ? u.origin : null; } catch { return null; } }
 export async function codeKennung(code) { const k = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']); return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('datei-post:akte'), iterations: 600000 }, k, 512)).slice(32)); }
 
 // ---------- Verbinden ----------
