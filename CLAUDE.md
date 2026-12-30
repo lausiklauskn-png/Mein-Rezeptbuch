@@ -2970,7 +2970,7 @@ Klaus: *„feste Rezepte, die in der Bibliothek sind … über das Plus … aus 
   entziehen) · wird der Zugang dessen entzogen, der die Bibliothek angelegt hat, verschwindet sie vom Server.
 - **Datenschutz:** eigener Abschnitt 3b in `impressum.html` (acht Sprachen), von Klaus freigegeben 29.12.2026. Fristen darin nie ändern, ohne den Text zu ändern.
 
-## 🛒 Einkaufsliste ändern, Abteilungen, Einklappen, Prospekt (Klaus 30.12.2026, PWA 0.49.0 und 0.50.0, Kern 0.62.0)
+## 🛒 Einkaufsliste ändern, Abteilungen, Einklappen, Prospekt (Klaus 30.12.2026, PWA 0.49.0 bis 0.51.0, Kern 0.63.0)
 
 Klaus: *„einmal draufdrücken und den Text in dem Textfeld ändern … die Zahl und die Zutat getrennt“* · *„sollen die Läden auch einklappbar sein“* · *„einzelne Abteilung … dann darunter die einzelnen Produkte“* ·
 *„Spracheingabe … für das einzelne Abteilung“* · *„ein kleines Prospekt-Icon, Strich-Icon“*. Gebaut von HS-GELD.
@@ -2982,6 +2982,9 @@ Klaus: *„einmal draufdrücken und den Text in dem Textfeld ändern … die Zah
   Was von Hand zugeordnet wurde, merkt sich die Liste je Produkt für alle Läden (`einkauf.abtMerk`, **Gelerntes: kein Leeren nimmt es weg**); Namen in `abtNamen`, eröffnete leere je Laden in `abtDa`. Im Abgleich `a:`, `n:`, `d:`. Beim Ziehen steht ein einziges Ziel mehr da, „+ Neue Abteilung“, danach kommt die Frage nach dem Namen.
   Mikrofon an jeder Abteilung; gesprochen gehen „Äpfel in die Obstabteilung“ und „Verschiebe Milch zu Getränke“. **Das Mikrofon steht im Griff der Abteilung: `pointerdown` dort nie als Ziehen nehmen** (die Maus blieb sonst festgehalten, der Klick kam nie an).
 - **⛔ Eine Zeile je Produkt** (Klaus: „Ich will nur wissen, wie das Produkt heißt … solche Infos kannst du weglassen“): kein „selbst notiert“, keine Rezeptnamen darunter (die Gerichte stehen oben als Chips). Nur „neu dazugekommen“ und Verwandtes steht rot dahinter.
+- **Einzelnes entfernen (0.51.0, Kern 0.63.0; Klaus: „einen falschen Eintrag beiseite schieben und löschen“):** Kreuz am Ende jeder Zeile oder die Zeile zur Seite wischen (ab einem Drittel, vorher schnappt sie zurück), immer mit „Rückgängig“; „Lösche Milch“ gesprochen gilt jetzt auch für Zutaten aus Rezepten.
+  `postenWeg`/`ohneRaus` in `kern/modell/einkauf.mjs`: selbst Notiertes geht aus `eigene`, eine Rezept-Zutat steht in `einkauf.raus {k: gerechnete Menge}` (Abgleich `w:`) und **kommt wieder, sobald die Rezepte etwas anderes ergeben**. **Wer die gerechnete Liste zeigt oder zählt, nimmt sie durch `ohneRaus`.** Ältere Fassungen zeigen sie weiter.
+  **⛔ Wischen auf einem Produkt bewegt nur das Produkt, überall sonst blättert es** (Klaus: „dass es nicht kollidiert mit dem großen Seitwisch“; Ausnahme im `touchstart` in `app.mjs`). Am Rand (Leiste) und in waagrecht rollenden Läden wischt die Zeile nicht, dort das Kreuz. Probe `smoke_neu_liste_aendern` `lauf6`, GEGEN=7…9.
 - **Ganze Abteilung in einen anderen Laden** (Klaus: „eine ganze Abteilung auf dem Wochenmarkt einkaufen“): am Kopf fassen und auf den Laden ziehen (`gzZiel` in `app.mjs`, auch auf einen eingeklappten), „Verschiebe Gemüse zum Wochenmarkt“ oder im Stift-Fenster der Abteilung den Laden wählen. Kern `abteilungInLaden`, mit Rückgängig.
 - **Einklappen:** Laden und Abteilung (`E.ekZu`, nur auf diesem Gerät), am Laden erledigt/alle und ein Balken.
 - **Prospekt** (`kern/modell/prospekt.mjs`): Zeichen nur bei bekannten Läden, öffnet „Prospekt zum Blättern“ bei marktguru im Browser, der Standort wird dort gewählt. „Aldi“ allein: Nord oder Süd, gemerkt. **⛔ Nichts von dort laden, kopieren oder einbetten:** Prospekte gehören den Läden, die Seite verbietet das Einbetten

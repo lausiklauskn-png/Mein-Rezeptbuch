@@ -150,6 +150,7 @@ export default {
   'Zu den Rezepten': 'К рецептам',
   'Zum Wochenplan': 'К плану на неделю',
   '{0} von der Liste nehmen': 'Убрать из списка: {0}',
+  '„{0}“ entfernt': '«{0}» убрано',
   'Laden': 'Магазин',
   'Auf einen Laden ziehen: alle Zutaten dorthin': 'Перетащи на магазин: все его ингредиенты окажутся там',
   'Jeder Laden ist eine eigene Liste. Eine Zutat mit der Maus festhalten oder mit dem Finger lange drücken und in einen anderen Laden, eine andere Gruppe oder an eine andere Stelle ziehen. Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten gehen dorthin. Eine Gruppe an der Überschrift ziehen: jeder Laden merkt sich seine Reihenfolge.': 'Каждый магазин — отдельный список. Удерживай ингредиент мышью или долго нажми пальцем и перетащи в другой магазин, другую группу или на другое место. Перетащи блюдо сверху на магазин: все его ингредиенты окажутся там. Перетащи группу за заголовок: каждый магазин запоминает свой порядок.',

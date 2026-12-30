@@ -151,6 +151,7 @@ export default {
   'Zu den Rezepten': 'Aller aux recettes',
   'Zum Wochenplan': 'Voir le plan',
   '{0} von der Liste nehmen': 'Retirer {0} de la liste',
+  '„{0}“ entfernt': '« {0} » retiré',
   'Laden': 'Magasin',
   'Auf einen Laden ziehen: alle Zutaten dorthin': 'Glisser sur un magasin : tous ses ingrédients y vont',
   'Jeder Laden ist eine eigene Liste. Eine Zutat mit der Maus festhalten oder mit dem Finger lange drücken und in einen anderen Laden, eine andere Gruppe oder an eine andere Stelle ziehen. Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten gehen dorthin. Eine Gruppe an der Überschrift ziehen: jeder Laden merkt sich seine Reihenfolge.': 'Chaque magasin est une liste à part. Tiens un ingrédient avec la souris ou appuie longuement avec le doigt et fais-le glisser vers un autre magasin, un autre groupe ou un autre endroit. Fais glisser un plat du haut sur un magasin : tous ses ingrédients y vont. Fais glisser un groupe par son titre : chaque magasin retient son ordre.',

@@ -150,6 +150,7 @@ export default {
   'Zu den Rezepten': 'Para as receitas',
   'Zum Wochenplan': 'Para o plano semanal',
   '{0} von der Liste nehmen': 'Retirar {0} da lista',
+  '„{0}“ entfernt': '“{0}” removido',
   'Laden': 'Loja',
   'Auf einen Laden ziehen: alle Zutaten dorthin': 'Arrasta para uma loja: todos os seus ingredientes vão para lá',
   'Jeder Laden ist eine eigene Liste. Eine Zutat mit der Maus festhalten oder mit dem Finger lange drücken und in einen anderen Laden, eine andere Gruppe oder an eine andere Stelle ziehen. Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten gehen dorthin. Eine Gruppe an der Überschrift ziehen: jeder Laden merkt sich seine Reihenfolge.': 'Cada loja é uma lista própria. Segura um ingrediente com o rato ou mantém o dedo premido e arrasta-o para outra loja, outro grupo ou outro lugar. Arrasta um prato de cima para uma loja: todos os seus ingredientes vão para lá. Arrasta um grupo pelo título: cada loja guarda a sua ordem.',

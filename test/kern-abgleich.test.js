@@ -10,7 +10,7 @@ import { mischen, merken, schlank, lebt, fest, nachtragen } from '../kern/abglei
 import { normalisiere } from '../kern/modell/rezept.mjs';
 import { leererZustand } from '../kern/modell/zustand.mjs';
 import { leereKategorien } from '../kern/modell/kategorien.mjs';
-import { einkaufsliste, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
+import { postenWeg, ohneRaus, einkaufsliste, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
 
 const ZUGANG = '7K4M-P2QX-9TRB';
 const bild = (n) => 'data:image/webp;base64,' + Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * n + n) % 256)).toString('base64');
@@ -52,6 +52,12 @@ test('Einkaufsliste: zu Hause dazugesetzt, unterwegs da und als neu erkannt; abh
   b.ek((e) => ({ ...e, haken: { 'eig:k1': true } })); await beide(b, a); assert.deepEqual(a.Z.einkauf.haken, { 'eig:k1': true });
   a.ek((e) => ({ ...e, haken: {} })); await beide(a, b); assert.deepEqual(b.Z.einkauf.haken, {});
   b.ek((e) => ({ ...e, posten: [], eigene: [], haken: {} })); await beide(b, a); assert.deepEqual(a.zeilen(), [], 'geleert heißt überall geleert');
+});
+test('Einzelne Zutat von der Liste genommen: auch beim anderen weg, bei mehr Portionen bei beiden wieder da', async () => {
+  const [a, b] = await paar([R('r-1', 'Suppe', [['500', 'ml', 'Milch'], ['2', '', 'Eier']])]), sicht = (g) => ohneRaus(g.Z.einkauf, einkaufsliste(g.Z.einkauf.posten.map((p) => ({ rezept: g.rez(p.uid), portionen: p.portionen })))).map((x) => x.name + ' ' + x.menge);
+  a.ek((e) => ({ ...e, posten: [{ uid: 'r-1', portionen: 4 }] })); await beide(a, b); a.ek((e) => postenWeg(e, { schluessel: 'milch', menge: '500 ml' })); await beide(a, b); assert.deepEqual(sicht(b), ['Eier 2']); assert.deepEqual(sicht(a), ['Eier 2']);
+  b.ek((e) => { const { raus, ...x } = e; return { ...x, raus: {} }; }); await beide(b, a); assert.deepEqual(sicht(a), ['Eier 2', 'Milch 500 ml'], 'zurückgeholt gilt auch dort');
+  a.ek((e) => postenWeg(e, { schluessel: 'milch', menge: '500 ml' })); await beide(a, b); b.ek((e) => ({ ...e, posten: [{ uid: 'r-1', portionen: 8 }] })); await beide(b, a); for (const g of [a, b]) assert.deepEqual(sicht(g), ['Eier 4', 'Milch 1 l']);
 });
 test('Auf demselben Gerät an eine andere App: nur die Liste, ohne Ziffern; noch einmal übergeben ändert nichts', async () => {
   const [a] = await paar([R('r-1', 'Geheime Suppe', [['3', '', 'Karotten']])]), c = geraet('Portemonnaie'), n = S.log.length; a.ek((e) => ({ ...e, eigene: [{ id: 'k', text: 'Hefe' }] })); await a.ab();
