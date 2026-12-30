@@ -175,7 +175,7 @@ try {
     }
     /* ruhend: Doppeltipp stellt nur um, startet nichts */
     const p = await seite(1280, 800, { lauf: false }); await geh(p, 'rezept', p.uid); await warte(300);
-    await p.dblclick('#main .uhr-pille .uhr-p-sym'); await warte(600); const z = await zustand(p);
+    await p.dblclick('#main .uhr-pille .uhr-p-sym'); await warte(600); let z = await zustand(p); for (let i = 0; i < 20 && z.phase !== 'koch'; i++) { await warte(150); z = await zustand(p); }   /* gelesen wird der Speicher; geschrieben wird gebündelt, auf einem langsamen Gerät etwas später */
     ok(z.phase === 'koch' && !z.lauf, 'ruhend: Doppeltipp stellt auf Kochen um, ohne zu starten', JSON.stringify(z));
     await p.context().close();
   } catch (f) { rot++; console.log('  ✗ ROT: Teil 3 abgebrochen — ' + f.message); }

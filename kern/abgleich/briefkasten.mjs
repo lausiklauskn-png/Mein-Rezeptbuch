@@ -61,19 +61,31 @@ export function netz(server = SERVER, bereich = 'kueche') {
     catch { return nein('netz'); } finally { clearTimeout(uhr); }
   }
   const lies = (r) => { let d = {}; try { d = JSON.parse(dec.decode(r.bytes)); } catch { /* kein JSON */ } if (!r.ok) throw new AbgleichFehler(typeof d.fehler === 'string' ? d.fehler : String(r.status)); return d; };
-  const mit = (b) => ({ 'x-fach-token': b.token });
+  const mit = (b, besitz) => ({ 'x-fach-token': b.token, ...(besitz ? { 'x-fach-besitz': besitz } : {}) }), ausweis = (k) => (typeof k === 'string' ? { kennung: k } : { pass: k.pass });   /* Zugangscode, oder der Schein nach den vier Ziffern */
   return {
+    /** Die vier Ziffern statt einer Einladung (Datei-Post `freischalten.mjs`): richtig → ein Schein für eigene Fächer, eine Stunde lang. Sie öffnen nie etwas Vorhandenes. */
+    frei: async (ziffern) => { try { return { pass: lies(await ruf(`/frei/${bereich}`, { method: 'POST', json: { ziffern } })).pass }; } catch (e) { throw e?.art === 'ziffern' ? new AbgleichFehler('freiziffern') : e; } },
+    /** `besitz`: Gäste einer Liste oder Bibliothek hängen am selben Fach; vergeben darf die Ziffern nur, wer auch das Geheimnis vom Anlegen kennt. */
+    freiLage: async (b, besitz) => lies(await ruf(`/${b.fach}/frei/${bereich}`, { kopf: mit(b, besitz) })),
+    freiSetzen: async (b, ziffern, besitz) => { lies(await ruf(`/${b.fach}/frei/${bereich}`, { method: 'PUT', json: { ziffern }, kopf: mit(b, besitz) })); },
+    /** Eine Tür vor ein Fach (kern/abgleich/tuer.mjs): eigener Weg, dort zählt der Server falsche Versuche. */
+    tuerAnlegen: async (b, t) => { lies(await ruf(`/${b.fach}/tuer`, { method: 'POST', json: { fach: t.fach, token: t.token }, kopf: mit(b) })); },
+    tuerListe: async (t) => lies(await ruf(`/tuer/${t.fach}`, { kopf: mit(t) })).teile || {},
+    tuerHolen: async (t, name) => { const r = await ruf(`/tuer/${t.fach}/teil/${name}`, { kopf: mit(t) }); if (r.status === 404) return null; if (!r.ok) lies(r); return r.bytes; },
+    tuerTeil: async (t, name, stand, bytes) => { const r = await ruf(`/tuer/${t.fach}/teil/${name}`, { method: 'PUT', bytes, kopf: { ...mit(t), 'x-stand': String(stand), 'content-type': 'application/octet-stream' } }); if (r.status !== 409) lies(r); },
     /** `tage`: wie lange ein Teil liegen bleibt (höchstens 15; ohne Angabe die Vorgabe des Servers, 7). Die Datenschutzerklärung der App nennt dieselbe Zahl. */
-    anlegen: async (kennung, b, tage) => lies(await ruf('/faecher', { method: 'POST', json: { kennung, bereich, fach: b.fach, token: b.token, ...(tage ? { teilTage: tage } : {}) } })),
+    anlegen: async (kennung, b, tage, besitz) => lies(await ruf('/faecher', { method: 'POST', json: { ...ausweis(kennung), bereich, fach: b.fach, token: b.token, ...(tage ? { teilTage: tage } : {}), ...(besitz ? { besitz } : {}) } })),
+    /** { teile, platz? }: `platz` nennt der Server nur, wer über die vier Ziffern kam (Bytes für alles zusammen). */
+    inhalt: async (b) => { const d = lies(await ruf(`/${b.fach}`, { kopf: mit(b) })); return { teile: d.teile || {}, platz: d.platz || 0 }; },
     liste: async (b) => lies(await ruf(`/${b.fach}`, { kopf: mit(b) })).teile || {},
     /** { stand, bytes } oder null, wenn es den Teil nicht gibt. */
     holen: async (b, name) => { const r = await ruf(`/${b.fach}/teil/${name}`, { kopf: mit(b), frist: 120000 }); if (r.status === 404) return null; if (!r.ok) lies(r); return { stand: r.stand, bytes: r.bytes }; },
     /** Ein Fach, dessen Teile liegen bleiben (gemeinsame Rezeptbücher). `besitz`: nur wer das kennt, kann es für alle beenden. Ein älterer Server kennt das nicht und würde nach Tagen löschen: dann lieber gar nicht. */
-    anlegenBleibt: async (kennung, b, besitz) => { const d = lies(await ruf('/faecher', { method: 'POST', json: { kennung, bereich, fach: b.fach, token: b.token, bleibt: true, besitz } })); if (d.bleibt !== true) { await ruf(`/${b.fach}`, { method: 'DELETE', kopf: mit(b) }).catch(() => {}); nein('altserver'); } return d; },
+    anlegenBleibt: async (kennung, b, besitz) => { const d = lies(await ruf('/faecher', { method: 'POST', json: { ...ausweis(kennung), bereich, fach: b.fach, token: b.token, bleibt: true, besitz } })); if (d.bleibt !== true) { await ruf(`/${b.fach}`, { method: 'DELETE', kopf: mit(b) }).catch(() => {}); nein('altserver'); } return d; },
     /** Neuer Stand, oder null bei 409 (jemand war schneller). */
     legen: async (b, name, stand, bytes) => { const r = await ruf(`/${b.fach}/teil/${name}`, { method: 'PUT', bytes, frist: 180000, kopf: { ...mit(b), 'x-stand': String(stand), 'content-type': 'application/octet-stream' } }); return r.status === 409 ? null : lies(r).stand; },
     teilWeg: async (b, name, stand) => { const r = await ruf(`/${b.fach}/teil/${name}`, { method: 'DELETE', kopf: { ...mit(b), 'x-stand': String(stand) } }); return r.ok; },
-    beenden: async (b, besitz) => { const r = await ruf(`/${b.fach}`, { method: 'DELETE', kopf: { ...mit(b), ...(besitz ? { 'x-fach-besitz': besitz } : {}) } }); if (!r.ok && r.status !== 404 && r.status !== 410) lies(r); },
+    beenden: async (b, besitz) => { const r = await ruf(`/${b.fach}`, { method: 'DELETE', kopf: mit(b, besitz) }); if (!r.ok && r.status !== 404 && r.status !== 410) lies(r); },
     ruf, lies, mit,
   };
 }

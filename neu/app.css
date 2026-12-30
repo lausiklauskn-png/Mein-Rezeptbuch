@@ -1484,7 +1484,7 @@ body.abg-laeuft [data-a=abg-jetzt] .ic{animation:abg-dreh 1.2s linear infinite}@
 .abg-stand{display:grid;gap:4px;margin:4px 0 12px}.abg-stand p{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}.abg-stand .ic{width:18px;height:18px;flex:none}.abg-stand span{min-width:0;overflow-wrap:anywhere}
 .abg-fehler,.fenster p.abg-fehler{color:#b3261e;margin:0}.abg-fehler:empty{display:none}:root[data-hell="dunkel"] .abg-fehler,:root[data-hell="dunkel"] .fenster p.abg-fehler{color:#ff9d9d}
 .abg-frage{border:1px solid #b3261e;border-radius:12px;padding:10px 12px;margin:0 0 12px}.abg-frage p{margin:0 0 8px}
-.fenster .abg-zahl{color:var(--ink);font-size:44px;font-weight:750;letter-spacing:.18em;text-align:center;margin:6px 0 12px;font-variant-numeric:tabular-nums}.abg-zahlfeld{font-size:26px;letter-spacing:.3em;text-align:center}
+.fenster .abg-zahl{color:var(--ink);font-size:44px;font-weight:750;letter-spacing:.18em;text-align:center;margin:6px 0 12px;font-variant-numeric:tabular-nums}.abg-code{font:700 20px/1.4 ui-monospace,monospace;letter-spacing:.04em;margin:6px 0;overflow-wrap:anywhere;user-select:all;color:var(--ink)}[data-ziffern]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.abg-zahlfeld{font-size:26px;letter-spacing:.3em;text-align:center}
 .abg-korbzeile{cursor:default}
 /* Gemeinsame Bücher auf dem Server (Klaus 29.12.2026) */
 .bib-server{flex:none;display:grid;place-items:center;width:20px;opacity:.6}.bib-server .ic{width:14px;height:14px}.bib-server.neu{opacity:1;color:var(--akz)}.bib-neuzahl{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--akz);color:#fff;font-size:11.5px;text-align:center}
