@@ -150,6 +150,7 @@ export default {
   'Zu den Rezepten': 'К рецептам',
   'Zum Wochenplan': 'К плану на неделю',
   '{0} von der Liste nehmen': 'Убрать из списка: {0}',
+  'Doch behalten': 'Оставить',
   '{0} ändern': 'Изменить {0}',
   '„{0}“ entfernt': '«{0}» убрано',
   'Laden': 'Магазин',

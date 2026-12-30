@@ -151,6 +151,7 @@ export default {
   'Zu den Rezepten': 'Aller aux recettes',
   'Zum Wochenplan': 'Voir le plan',
   '{0} von der Liste nehmen': 'Retirer {0} de la liste',
+  'Doch behalten': 'Le garder',
   '{0} ändern': 'Modifier {0}',
   '„{0}“ entfernt': '« {0} » retiré',
   'Laden': 'Magasin',
