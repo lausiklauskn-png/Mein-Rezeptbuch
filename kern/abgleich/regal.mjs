@@ -15,6 +15,7 @@
 import { fest, mischen, wegNehmen, schlank, lebt, wert, offenAus, merken } from './gleich.mjs';
 import { buch, teilVon, bilderIn, markenIn } from './kueche.mjs';
 import { AbgleichFehler, SERVER, netz, bund, unterBund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeKennung, zugangLesen, serverForm, zufall, hex, unhex, sha } from './briefkasten.mjs';
+import { codeLesen, codeMuss, codeZeigen, tuerNeu, tuerPflegen, tuerAuf, codeVerwahren, codeAus, faellig } from './tuer.mjs';
 
 /** Festes Kennwort für alle Koch-Apps: ein Link öffnet dieselbe gemeinsame Bibliothek im Rezeptbuch und im Mixarium (Klaus 29.12.2026: „auf eine Bibliothek zugreifen“). Nie ändern. */
 const KREIS = 'kueche-abgleich-1';
@@ -108,6 +109,11 @@ export function regal(app) {
     nein('streit');
   }
 
+  async function neuerKreis(ausweis, s, titel, name) { const geheim = zufall(32), besitz = hex(zufall(32)), b = await bund(geheim, KREIS); await netzVon(s).anlegenBleibt(ausweis, b, besitz); await aufnehmen(geheim, s, String(titel || '').trim().slice(0, NAME_MAX), name, besitz); await verzeichnis(() => merken(R.heft, { r: { n: R.titel } }, R.geraet, () => Date.now())); }
+  const paketKreis = async () => ({ v: 1, k: hex((await kreis()).geheim), t: R.titel });
+  /** Die Bücher bleiben liegen, die Tür zum Code nicht: wer ihn kennt, legt sie beim Nachsehen neu hin. */
+  async function codePflegen() { if (!faellig(R?.code)) return; try { await tuerPflegen(netzVon(R.server), await codeAus(R.code), 'buecher', await paketKreis(), KREIS); R.code = { ...R.code, zeit: Date.now() }; } catch (e) { if (e?.art !== 'fach' && e?.art !== 'beendet') throw e; delete R.code; } await app.lager.setz(REGAL, R); }
+
   /** Weggenommene Bücher: nach 30 Tagen verschwindet auch ihr Inhalt vom Server, sobald jemand aus dem Kreis nachsieht. */
   async function pflege(da) {
     const alt = Object.entries(R.heft).filter(([x, d]) => x.startsWith('b:') && !lebt(d) && !d._k && d._weg[1] < Date.now() - 30 * TAG); if (!alt.length) return; const N = netzVon(R.server);
@@ -161,16 +167,26 @@ export function regal(app) {
   /** Eine Handlung am offenen Buch: welches gemeint ist, steht beim Tippen fest (`id`), nicht erst, wenn die Reihe drankommt. */
   const amBuch = (tun) => { const id = offenes(); return allein(async () => { if (!R || !hier(id) || !passt(id)) return null; const l = await app.lager.hol(LINK(id)); if (!l) return null; await bereit(); return hier(id) && passt(id) ? tun(l, id) : null; }); };
   return {
-    laden: async () => { await laden(); return !!R; }, an: () => !!R, lage: () => (R ? { titel: R.titel, name: R.name, server: R.server, mein: !!R.besitz, buecher: eintraege() } : null),
+    laden: async () => { await laden(); return !!R; }, an: () => !!R, lage: () => (R ? { titel: R.titel, name: R.name, server: R.server, eigen: R.server !== (app.server || SERVER), mein: !!R.besitz, buecher: eintraege() } : null),
     /** Gehört dieses Buch der Bibliothek zu einem auf dem Server? */
     verbunden: (name) => (String(name).toLowerCase() === String(app.buchName() || '').toLowerCase() ? passt(offenes()) : Object.values(links).some((n) => n.toLowerCase() === String(name).toLowerCase())),
     /** Ein Regal anlegen: mit dem Zugangscode (oder der Einladung) von der Datei-Post. */
-    anlegen: (eingabe, titel, name, server) => allein(async () => { if (R) nein('schonda'); const g = zugangLesen(eingabe) || nein('codeform'), s = g.server || server || app.server || SERVER, geheim = zufall(32), besitz = hex(zufall(32)), b = await bund(geheim, KREIS), N = netzVon(s); await N.anlegenBleibt(await codeKennung(g.code), b, besitz); await aufnehmen(geheim, s, String(titel || '').trim().slice(0, NAME_MAX), name, besitz); await verzeichnis(() => merken(R.heft, { r: { n: R.titel } }, R.geraet, () => Date.now())); }),
+    anlegen: (eingabe, titel, name, server) => allein(async () => { if (R) nein('schonda'); const g = zugangLesen(eingabe) || nein('codeform'); await neuerKreis(await codeKennung(g.code), g.server || server || app.server || SERVER, titel, name); }),
+    // ---------- Vier Ziffern, dann ein Code (Klaus 30.12.2026) ----------
+    /** Die vier Ziffern schalten nur den Server frei: danach mit einem Code dazukommen. Sie öffnen nie eine Bibliothek, und eine neue geht nur mit einer Einladung: ihre Bücher bleiben auf dem Server liegen. */
+    async freischalten(ziffern, server) { if (!/^\d{4}$/.test(ziffern)) nein('vier_ziffern'); await netzVon(server || app.server || SERVER).frei(ziffern); },
+    /** Der Code dieser Bibliothek, für Freunde (statt des langen Links). Er öffnet nur sie, nie die eigenen Geräte. */
+    code: () => allein(async () => { muss(); if (R.code) return codeZeigen(await codeAus(R.code)); const c = await tuerNeu(netzVon(R.server), await oben(), 'buecher', await paketKreis(), KREIS); R.code = await codeVerwahren(c); await app.lager.setz(REGAL, R); return codeZeigen(c); }),
+    istCode: async (t) => !!(await codeLesen(t, 'buecher')),
+    mitCode: (eingabe, name, server) => allein(async () => { const s = server || app.server || SERVER, c = await codeMuss(eingabe, 'buecher'), d = await tuerAuf(netzVon(s), c, 'buecher', KREIS); if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.k)) nein('fassung'); const geheim = unhex(d.k), b = await bund(geheim, KREIS); if (R && R.fach === b.fach) return; if (R) nein('schonda'); await netzVon(s).liste(b); await aufnehmen(geheim, s, String(d.t || '').slice(0, NAME_MAX), name); R.code = await codeVerwahren(c, 0); await app.lager.setz(REGAL, R); await verzeichnisHolen(await netzVon(R.server).liste(await oben())); await codePflegen().catch(() => {}); }),
+    /* Freunde hängen am Zugang dessen, der die Bibliothek angelegt hat: die Ziffern gehören nur ihm. */
+    async freiLage() { await laden(); muss(); if (!R.besitz) nein('besitzer'); return netzVon(R.server).freiLage(await oben()); },
+    async freiSetzen(ziffern) { await laden(); muss(); if (!R.besitz) nein('besitzer'); await netzVon(R.server).freiSetzen(await oben(), ziffern); },
     /** Der Link für Freunde. Er trägt den Schlüssel hinter dem `#`: den bekommt kein Server zu sehen. */
     async einladung() { await laden(); muss(); const k = await kreis(); return `${app.adresse}#buecher=${b64url(JSON.stringify({ v: 1, k: hex(k.geheim), ...(R.server === SERVER ? {} : { s: R.server }), t: R.titel }))}`; },
     beitreten: (text, name) => allein(async () => { const e = einladungLesen(text) || nein('einladung'), geheim = unhex(e.geheim), b = await bund(geheim, KREIS); if (R && R.fach === b.fach) return; if (R) nein('schonda'); await netzVon(e.server).liste(b); await aufnehmen(geheim, e.server, e.titel, name); await verzeichnisHolen(await netzVon(R.server).liste(await oben())); }),
     /** Nachsehen, was auf dem Server liegt. */
-    buecher: () => allein(async () => { muss(); const da = await netzVon(R.server).liste(await oben()); await verzeichnisHolen(da); await pflege(da).catch(() => {}); return eintraege(); }),
+    buecher: () => allein(async () => { muss(); const da = await netzVon(R.server).liste(await oben()); await verzeichnisHolen(da); await pflege(da).catch(() => {}); await codePflegen().catch(() => {}); return eintraege(); }),
     /** Das offene Buch auf den Server legen. Es bekommt seine Marke sofort; wird gleich danach ein anderes geöffnet, geht jenes nicht mit. */
     hinauf(titel) {
       if (!R) return Promise.reject(new AbgleichFehler('keinregal')); const name = app.buchName(), id = hex(zufall(8)); if (!name) return Promise.reject(new AbgleichFehler('keinbuch')); if (passt(offenes())) return Promise.reject(new AbgleichFehler('schonda'));
@@ -184,7 +200,7 @@ export function regal(app) {
       return allein(async () => { muss(); await app.lager.setz(LINK(id), linkNeu(eintraege().find((x) => x.id === id)?.name || name)); links[id] = name; await app.lager.setz(LISTE, links); return runde(id, false); });
     },
     /** „Aktualisieren“ (hinaus: auch das Eigene) oder beim Öffnen (nur herein). null = das offene Buch liegt nicht auf dem Server. */
-    aktualisieren(hinaus) { const id = offenes(); return allein(async () => { if (!R) return null; if (!hier(id) || !passt(id)) { await verzeichnisHolen(await netzVon(R.server).liste(await oben())); return null; } const r = await runde(id, hinaus); if (r?.entfernt) await loesen(id); return r; }); },
+    aktualisieren(hinaus) { const id = offenes(); return allein(async () => { if (!R) return null; if (!hier(id) || !passt(id)) { await verzeichnisHolen(await netzVon(R.server).liste(await oben())); return null; } const r = await runde(id, hinaus); if (r?.entfernt) await loesen(id); await codePflegen().catch(() => {}); return r; }); },
     /** Ein Buch heißt jetzt anders: ein eigenes, ohne Verbindung zum gemeinsamen. */
     loesen: (name) => allein(async () => { for (const id of Object.keys(links)) if (links[id].toLowerCase() === String(name).toLowerCase()) await loesen(id); }),
     /** Was hier weggenommen wurde, im gemeinsamen Buch aber steht; und was für alle gelöscht wurde und 30 Tage zurückzuholen ist (aus allen Büchern). */

@@ -11,8 +11,9 @@
 import { fest, merken, mischen, wegNehmen, schlank, wert, lebt, nachholen, grundlage } from './gleich.mjs';
 import { liste, buch, geloescht, teilVon, bilderIn, markenIn, grundAus } from './kueche.mjs';
 import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, zugangLesen, serverForm, istHandy, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
+import { codeMuss, codeZeigen, tuerNeu, tuerPflegen, tuerAuf, codeVerwahren, codeAus, faellig } from './tuer.mjs';
 
-const SCHL = (art) => 'abgleich:' + art, TAG = 86400000, BILD_MAX = 4000000, KORB = SCHL('korb'), NACHTRAG = SCHL('nachtrag'), RUHE_SCHREIBEN = 10 * 60000, BITTE_GILT = 28 * TAG, WECHSEL_WARTET = 2500;
+const SCHL = (art) => 'abgleich:' + art, TAG = 86400000, BILD_MAX = 4000000, KORB = SCHL('korb'), NACHTRAG = SCHL('nachtrag'), CODE = SCHL('code'), RUHE_SCHREIBEN = 10 * 60000, BITTE_GILT = 28 * TAG, WECHSEL_WARTET = 2500;
 export const VIELE_AB = 5;
 /** Abschrift ohne Bilder zu verdoppeln (Texte teilt der Browser). */
 const abschrift = (w) => (Array.isArray(w) ? w.map(abschrift) : w && typeof w === 'object' ? Object.fromEntries(Object.entries(w).map(([k, x]) => [k, abschrift(x)])) : w);
@@ -158,10 +159,11 @@ export function abgleich(app) {
   // ---------- Takt ----------
   /** Nie zwei Runden zugleich, auch nicht aus zwei Fenstern. */
   const allein = (tun) => { const l = globalThis.navigator?.locks; return l ? l.request('kueche-abgleich-' + (app.sperre || ''), tun) : (allein.kette = (allein.kette || Promise.resolve()).then(tun, tun)); };
-  const lage = () => { const L = (a, art) => (a ? { an: true, name: a.name, zuletzt: a.zuletzt || 0, fehler: a.fehler || '', ruht: !!a.ruht, buch: a.buch || '', frage: frage[art] || null, frageBuch: frage.buch || null, bilder: art === 'buch' ? bilderStand : null, fehlt: a.fehlt || 0, hier: istHandy(a.server), korb: art === 'buch' ? korb.length : 0, nurGast: !!a.gast && !abl.buch, geraete: Object.keys(a.heft).filter((id) => id.startsWith('g:') && lebt(a.heft[id])).map((id) => ({ name: String(wert(a.heft[id], 'name') || ''), ich: id === `g:${a.geraet}` })) } : null); return { liste: L(abl.liste, 'liste'), buch: L(abl.buch, 'buch'), laeuft: !!laeuft }; };
+  const lage = () => { const L = (a, art) => (a ? { an: true, name: a.name, zuletzt: a.zuletzt || 0, fehler: a.fehler || '', ruht: !!a.ruht, buch: a.buch || '', frage: frage[art] || null, frageBuch: frage.buch || null, bilder: art === 'buch' ? bilderStand : null, fehlt: a.fehlt || 0, hier: istHandy(a.server), eigen: a.server !== VORGABE, korb: art === 'buch' ? korb.length : 0, nurGast: !!a.gast && !abl.buch, geraete: Object.keys(a.heft).filter((id) => id.startsWith('g:') && lebt(a.heft[id])).map((id) => ({ name: String(wert(a.heft[id], 'name') || ''), ich: id === `g:${a.geraet}` })) } : null); return { liste: L(abl.liste, 'liste'), buch: L(abl.buch, 'buch'), laeuft: !!laeuft }; };
   const melden = (mehr = {}) => { try { app.gemeldet({ ...lage(), ...mehr }); } catch { /* eine Anzeige hält den Abgleich nicht an */ } };
   async function eineRunde(entscheidungen = {}) { return allein(async () => { let anders = false, beendet = ''; for (const art of Object.keys(ARTEN)) { if (!(await frisch(art))) continue; const a = await runde(art, entscheidungen[art]); if (a?.beendet) beendet = art; else if (a) { abl[art] = a; anders = anders || a.neuGeschrieben; delete a.neuGeschrieben; } }
     if (listeNach) { listeNach = false; if (abl.liste && Object.entries(abl.liste.heft).some(([id, d]) => id.startsWith('p:') && lebt(d))) { offen.liste++; nochmal ||= true; } }   /* ein Rezept ist anders: die Liste zieht die Zutaten nach */
+    if (!beendet) await codePflegen().catch(() => {});
     return { anders, beendet }; }); }
   function jetzt(entscheidungen) {
     if (laeuft) { nochmal = nochmal || entscheidungen || true; return laeuft; }
@@ -170,7 +172,13 @@ export function abgleich(app) {
   }
 
   // ---------- Einrichten ----------
-  async function vergessen(art) { abl[art] = null; delete frage[art]; delete app.siegel[art]; delete basis[art]; delete ersetztVon[art]; delete zuletzt[art]; await app.lager.weg(SCHL(art)); if (art === 'buch') { korb = []; nachtrag = []; await app.lager.weg(KORB); await app.lager.weg(NACHTRAG); } }
+  /** Was hinter der Tür der eigenen Geräte liegt: beide Schlüssel, Liste und Rezepte. */
+  const paketAlles = async () => ({ v: 1, liste: hex(await aufschliessen(abl.liste)), buch: hex(await aufschliessen(abl.buch)) });
+  /** Der Code für die eigenen Geräte wird vor dem Verfallen neu hingelegt. Gibt es die Tür nicht mehr, gilt er nicht mehr. */
+  async function codePflegen() { if (!abl.liste || !abl.buch) return; const v = await app.lager.hol(CODE); if (!faellig(v)) return; try { await tuerPflegen(netzVon(abl.liste.server), await codeAus(v), 'geraete', await paketAlles()); await app.lager.setz(CODE, { ...v, zeit: Date.now() }); } catch (e) { if (e?.art === 'fach' || e?.art === 'beendet') await app.lager.weg(CODE); } }
+  /** Nach den vier Ziffern: der Schein des Servers, nur im Arbeitsspeicher. */ let schein = null;
+  const beideAnlegen = async (ausweis, name, server) => { const N = netzVon(server), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(ausweis, bl, app.teilTage); try { await N.anlegen(ausweis, await bund(g.buch), app.teilTage); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; } const alt = await hierAlt(); await allein(() => annehmen(g, name, server)); await alt(); return jetzt(); };
+  async function vergessen(art) { if (art === 'buch') await app.lager.weg(CODE); abl[art] = null; delete frage[art]; delete app.siegel[art]; delete basis[art]; delete ersetztVon[art]; delete zuletzt[art]; await app.lager.weg(SCHL(art)); if (art === 'buch') { korb = []; nachtrag = []; await app.lager.weg(KORB); await app.lager.weg(NACHTRAG); } }
   const neueAblage = async (art, geheim, name, server) => ({ server, fach: (await bund(geheim)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: String(name || '').trim().slice(0, 40) || '?', heft: {}, teile: {}, hier: [], halb: {}, erst: true, siegel: '', zuletzt: 0, fehler: '', ...(art === 'buch' ? { buch: app.buchName() } : {}) });
   async function annehmen(geheimnisse, name, server, gast = false) { for (const art of Object.keys(ARTEN)) if (geheimnisse[art]) { const a = await neueAblage(art, geheimnisse[art], name, server); a.gast = gast; offen[art]++; abl[art] = a; app.siegel[art] = ''; await festhalten(art); } }
 
@@ -196,11 +204,27 @@ export function abgleich(app) {
     umbenannt: (alt, neu) => allein(async () => { const a = await frisch('buch'); if (a && String(a.buch).toLowerCase() === String(alt).toLowerCase()) { a.buch = neu; await app.lager.setz(SCHL('buch'), a); } }),
     /** Erstes Gerät: mit dem Zugangscode beide Fächer anlegen. */
     async beginnen(code, name, server = VORGABE) {
-      const c = zugangLesen(code); if (!c) nein('codeform'); if (c.server && server === VORGABE) server = c.server; const N = netzVon(server);   /* eine eingefügte Einladung nennt den Server selbst */
-      const k = await codeKennung(c.code), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(k, bl, app.teilTage);
-      try { await N.anlegen(k, await bund(g.buch), app.teilTage); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; }
-      const alt = await hierAlt(); await allein(() => annehmen(g, name, server)); await alt(); return jetzt();
+      const c = zugangLesen(code); if (!c) nein('codeform'); if (c.server && server === VORGABE) server = c.server;   /* eine eingefügte Einladung nennt den Server selbst */
+      return beideAnlegen(await codeKennung(c.code), name, server);
     },
+    // ---------- Vier Ziffern, dann ein Code (Klaus 30.12.2026) ----------
+    /** Die vier Ziffern schalten den Server frei. Falsche: Fehler `freiziffern`. */
+    async freischalten(ziffern, server = VORGABE) { if (!/^\d{4}$/.test(ziffern)) nein('vier_ziffern'); schein = null; schein = { ...(await netzVon(server).frei(ziffern)), server }; },
+    /** Erstes Gerät nach den vier Ziffern. */
+    async neuNachZiffern(name) { if (!schein) nein('pass'); const l = await beideAnlegen({ pass: schein.pass }, name, schein.server); schein = null; return l; },
+    /** Weiteres eigenes Gerät: mit dem Code, den das erste zeigt. Alles kommt dazu, hier geht nichts verloren. */
+    async mitCode(eingabe, name, server = VORGABE) {
+      const c = await codeMuss(eingabe, 'geraete'), d = await tuerAuf(netzVon(server), c, 'geraete'); if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.liste) || !/^[0-9a-f]{64}$/.test(d.buch)) nein('fassung');
+      const alt = await hierAlt(); await allein(async () => { await annehmen({ liste: unhex(d.liste), buch: unhex(d.buch) }, name, server, true); await app.lager.setz(CODE, await codeVerwahren(c, 0)); }); await alt(); return jetzt();
+    },
+    /** Der Code für das nächste eigene Gerät; gibt es noch keinen, bekommt der Abgleich jetzt einen. */
+    geraeteCode: () => allein(async () => {
+      const l = await frisch('liste'); if (!l || !(await frisch('buch'))) nein('aus'); const v = await app.lager.hol(CODE); if (v) return codeZeigen(await codeAus(v));
+      const c = await tuerNeu(netzVon(l.server), await bundVon(l), 'geraete', await paketAlles()); await app.lager.setz(CODE, await codeVerwahren(c)); return codeZeigen(c);
+    }),
+    /** Die vier Ziffern vergeben: nur wer sie zuerst festgelegt hat, nie jemand, der selbst über sie kam. */
+    async freiLage() { await laden(); const l = abl.liste; if (!l || istHandy(l.server)) nein('aus'); if (!abl.buch) nein('besitzer');   /* wer nur die Einkaufsliste bekommen hat, ist Gast */ return netzVon(l.server).freiLage(await bundVon(l)); },
+    async freiSetzen(ziffern) { await laden(); const l = abl.liste; if (!l || istHandy(l.server)) nein('aus'); if (!abl.buch) nein('besitzer'); await netzVon(l.server).freiSetzen(await bundVon(l), ziffern); },
     /** Nur innerhalb dieses Handys: die Einkaufsliste in den Briefkasten der App selbst, ohne Server und ohne Code. Läuft schon ein Abgleich, bleibt er. */
     async beginnenHier(name, server) {
       await laden(); if (abl.liste) return lage(); if (!istHandy(server)) nein('unsicher'); const g = { liste: zufall(32) }; await netzVon(server).anlegen('', await bund(g.liste)); await allein(() => annehmen(g, name, server)); return jetzt();
