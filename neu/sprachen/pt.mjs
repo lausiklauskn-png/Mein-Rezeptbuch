@@ -1740,4 +1740,6 @@ export default {
   "Beutel|Beutel": "saco|sacos",
   "Bund|Bund": "molho|molhos",
   "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "Toque na quantidade → mude número e unidade: g, peça, pacote …",
+  "Was du hier wählst, öffnet danach der kurze Tipp. Deinen Markt am Ort stellst du in der App des Ladens oder im Prospekt selbst ein.": "O que escolher aqui é o que o toque curto abre depois. A sua loja local define-se na app da loja ou no próprio folheto.",
+  "Prospekt-Zeichen lange drücken → andere App oder Filiale, z. B. Aldi Süd": "Prima longamente o sinal do folheto → outra app ou filial, p. ex. Aldi Süd",
 };

@@ -17,6 +17,13 @@ export function prospekte(laden) {
   if (best) return [{ name: '', adresse: adresse(best.k) }];
   return n.includes(' aldi ') ? [{ name: 'Aldi Nord', adresse: adresse('aldi-nord') }, { name: 'Aldi Süd', adresse: adresse('aldi-sued') }] : [];
 }
+/* Ketten, die es in mehreren Ausgaben gibt: unterwegs gilt manchmal eine andere (Klaus 30.12.2026: „zum Beispiel Aldi Süd, Aldi Nord … wenn jetzt … der Standort gewechselt werden muss“). */
+const FAMILIEN = { aldi: [['Aldi Nord', 'aldi-nord'], ['Aldi Süd', 'aldi-sued']], edeka: [['Edeka', 'edeka'], ['E-Center', 'edeka-center']], rewe: [['Rewe', 'rewe'], ['Rewe Center', 'rewe-center']], netto: [['Netto Marken-Discount', 'netto-marken-discount'], ['Netto mit dem Hund', 'netto-handelskette']], famila: [['Famila Nordwest', 'famila-nordwest'], ['Famila Nordost', 'famila-nordost']] };
+/** Alle Prospekte, zwischen denen man bei diesem Laden wechseln kann: [{ kennung, name, adresse }]. Gibt es nur einen, ist `name` leer. */
+export function filialen(laden) {
+  const n = worte(laden), k = kette(n)?.k, f = Object.entries(FAMILIEN).find(([w, l]) => (k ? l.some(([, x]) => x === k) : n.includes(` ${w} `)));
+  return f ? f[1].map(([name, x]) => ({ kennung: x, name, adresse: adresse(x) })) : k ? [{ kennung: k, name: '', adresse: adresse(k) }] : [];
+}
 /** Name des Ladens und die Apps auf dem Handy ([{ paket, name }]) → { sicher, moeglich }. Sicher ist nur eine einzige App, die so heißt wie der Laden („Edeka Muster am Markt“ → EDEKA); Sammel-Apps mit mehreren Ketten im
  *  Namen zählen nie dazu. Alles andere steht zur Wahl: „ALDI SÜD“ für „Aldi Nord“ wird angeboten, aber nie von selbst geöffnet. */
 export function ladenApps(laden, apps) {

@@ -7,7 +7,8 @@
 .ek-laden-kopf h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ek-laden-kopf h3 .ic{width:18px;height:18px;flex:none}
 .ek-laden-kopf small{color:var(--mut);font-size:12px;margin-right:auto}
-.ek-prospekt{color:inherit;text-decoration:none}
+.ek-prospekt{color:inherit;text-decoration:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.ek-wahl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(138px,100%),1fr));gap:8px}.ek-wahl .knopf{width:100%;min-width:0;min-height:46px;margin:0;justify-content:center;text-align:center;line-height:1.2;box-sizing:border-box}.ek-wahl .knopf span{min-width:0;overflow-wrap:anywhere}.ek-wahl .knopf .ic{width:17px;height:17px;flex:none}.ek-neben{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.ek-neben .knopf{min-height:36px;padding:4px 8px;font-size:12.5px;font-weight:500;background:none;box-shadow:none}
 .ek-laden-auf{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:32px;text-align:left}.ek-pfeil{flex:none;width:8px;height:8px;margin:0 6px 3px 2px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
 .ek-laden.zu .ek-pfeil{transform:rotate(-45deg);margin-bottom:0}.ek-laden-auf small{font-variant-numeric:tabular-nums}
 .ek-balken{height:3px;border-radius:2px;background:var(--line);margin:-3px 2px 8px;overflow:hidden}.ek-balken i{display:block;height:100%;background:#2f6a4a}.ek-laden.zu .ek-balken{margin-bottom:0}

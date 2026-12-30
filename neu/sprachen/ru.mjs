@@ -1740,4 +1740,6 @@ export default {
   "Beutel|Beutel": "пакет|пакеты",
   "Bund|Bund": "пучок|пучки",
   "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "Нажмите на количество → число и единица: г, шт., пачка …",
+  "Was du hier wählst, öffnet danach der kurze Tipp. Deinen Markt am Ort stellst du in der App des Ladens oder im Prospekt selbst ein.": "Выбранное здесь затем открывается коротким нажатием. Свой магазин поблизости вы задаёте в приложении магазина или в самом буклете.",
+  "Prospekt-Zeichen lange drücken → andere App oder Filiale, z. B. Aldi Süd": "Долгое нажатие на знак буклета → другое приложение или филиал, напр. Aldi Süd",
 };
