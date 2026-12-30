@@ -14,6 +14,7 @@ package {appId};
 //                            language-not-supported, aborted, busy) oder kein-erkenner.
 //  · halt                    hört auf; das bis dahin Gesagte kommt noch als Ergebnis an
 //  · abbrechen               hört auf, ohne Ergebnis (Fehler "aborted")
+// Im Hintergrund ist das Mikrofon frei. Ausnahme: Teile der App, die sichtbar über anderen Apps stehen und einen eigenen Dienst mit Mikrofon haben, setzen `weiter` (LadenAppPlugin).
 // Rechte: RECORD_AUDIO steht schon im Manifest (Schritt 5); gefragt wird vorher über ModellAblage (mikroErlaubnis). Keine Stelle im Manifest.
 // ⚠ Ab Android 11 braucht eine App, die den Erkenner benutzt, im Manifest <queries> mit RecognitionService (Paket-Sichtbarkeit);
 //   Schritt 12 trägt es ein. Ohne den Eintrag meldet isRecognitionAvailable auf manchen Geräten „keiner“, obwohl einer da ist.
@@ -42,6 +43,7 @@ public class SprachePlugin extends Plugin {
     private String sprache = "de-DE";
     private boolean zwischen = true;
     private boolean offlineVersucht = false;
+    static boolean weiter = false;
 
     @PluginMethod
     public void verfuegbar(PluginCall call) {
@@ -159,7 +161,7 @@ public class SprachePlugin extends Plugin {
     @Override
     protected void handleOnPause() {
         super.handleOnPause();
-        getActivity().runOnUiThread(() -> beenden("aborted"));   /* im Hintergrund hört niemand zu: Mikrofon frei */
+        if (!weiter) getActivity().runOnUiThread(() -> beenden("aborted"));   /* im Hintergrund hört niemand zu: Mikrofon frei */
     }
 
     @Override

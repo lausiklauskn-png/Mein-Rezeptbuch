@@ -4,7 +4,7 @@
 import { einkaufsliste, ladenListe, zahlAus, postenWeg } from '../kern/modell/einkauf.mjs';
 import { mengeTeilen, mengeSetzen, teilen, zeigen, zahlLesen, aendern, unterschied } from '../kern/modell/einkauf-teile.mjs';
 import { mitAbteilung, abteilungen, zuordnen, abteilungAus, abteilungAuf, abteilungZu, abteilungNennen, abteilungInLaden } from '../kern/modell/abteilungen.mjs';
-import { prospekte } from '../kern/modell/prospekt.mjs';
+import { prospekte, ladenApps, ladenWort } from '../kern/modell/prospekt.mjs';
 import { preisTeilen, preisLesen } from '../kern/modell/angebot.mjs';
 import { aufteilen, zeileVerschieben, zeilenInLaden, ladenNeu, ladenUmbenennen, ladenLoeschen, ladenVon } from '../kern/modell/laeden.mjs';
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
@@ -71,30 +71,65 @@ export function einkaufZiehen(app) {
   document.addEventListener('click', (ev) => { if (!offen || ev.target.closest?.('.ek-form, [data-a="ek-aendern"]')) return; if (!document.querySelector('.ek-form')) { offen = null; return; } const tut = ev.target.closest?.('[data-a]'); if (fertig() && !tut) zeichne(); }, true);
 
   /* Prospekt zum Laden (Klaus 30.12.2026): öffnet die Seite zum Blättern; die App lädt von dort nichts. „Aldi“ allein: Nord oder Süd, gemerkt auf diesem Gerät. */
-  const prospektHtml = (l) => { const p = prospekte(ladenName(l)), wahl = p.length > 1 ? p.find((x) => x.name === E().ekAldi) : p[0]; if (!p.length) return ''; const t = esc(fuelle(L('Prospekt von {0} ansehen', 'View the {0} leaflet'), ladenName(l)));
+  const prospektHtml = (l) => { if (appBruecke()) return appHtml(l); const p = prospekte(ladenName(l)), wahl = p.length > 1 ? p.find((x) => x.name === E().ekAldi) : p[0]; if (!p.length) return ''; const t = esc(fuelle(L('Prospekt von {0} ansehen', 'View the {0} leaflet'), ladenName(l)));
     return wahl ? `<a class="chip nur-symbol ek-prospekt" href="${esc(wahl.adresse)}" target="_blank" rel="noopener noreferrer" data-a="ek-prospekt" data-l="${esc(l)}" aria-label="${t}" title="${t}">${ic('prospekt')}</a>` : `<button class="chip nur-symbol ek-prospekt" data-a="ek-prospekt-wahl" data-l="${esc(l)}" aria-label="${t}" title="${t}">${ic('prospekt')}</button>`; };
   A['ek-prospekt-wahl'] = (e) => { fenster(`<h2>${esc(ladenName(e.dataset.l))}</h2><div class="reihe">${prospekte(ladenName(e.dataset.l)).map((p) => `<a class="knopf" data-a="ek-prospekt-gewaehlt" data-l="${esc(e.dataset.l)}" data-n="${esc(p.name)}" href="${esc(p.adresse)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a>`).join('')}</div>`); };
   A['ek-prospekt'] = (e, ev) => { if (!prospektBruecke()) return; ev.preventDefault(); void prospektAuf(e.dataset.l, e.href); };
   /* In der Android-App füllt der Prospekt das ganze Handy, halbdurchsichtig darüber liegt das Mikrofon (Klaus 30.12.2026): was gesprochen wird, kommt in genau diesen Laden. Zugehört und geschrieben
      wird hier in der App wie immer; das Plugin zeigt nur an (paket/android/ProspektPlugin.java.vorlage). Im Browser und unter Windows geht das nicht, dort öffnet der Link wie bisher. */
   const prospektBruecke = () => { try { const c = globalThis.Capacitor; return c?.isNativePlatform?.() && c.isPluginAvailable?.('Prospekt') ? c.Plugins?.Prospekt || null : null; } catch { return null; } };
-  let prosp = null, prospHoert = false;
-  const sagen = (text, wort = '', tun = null) => { if (!prosp) { melde(text, wort, tun || undefined); return; } prosp.tun = tun && app.zurueckMit(tun); prosp.text = text; prosp.wort = wort; prosp.doch = null; prospektBruecke()?.sage({ text, rueck: tun ? wort : '' }); };
-  async function prospektAuf(l, url) {
-    const P = prospektBruecke(), feld = document.createElement('input'); feld.id = 'ek-prosp-feld'; feld.hidden = true; feld.setAttribute('aria-hidden', 'true');
-    if (!prospHoert) { prospHoert = true;
-      P.addListener('mikro', () => { const o = prosp; if (!o) return; if (!app.sprechenGeht()) { sagen(L('Hier gibt es keine Spracheingabe.', 'There is no voice input here.')); return; } A['ek-sprich']({ dataset: { feld: '#ek-prosp-feld', l: o.l }, setAttribute: (n, w) => { const an = w === 'true'; prospektBruecke()?.sage({ an, ...(an ? { text: L('Ich höre zu …', 'Listening …'), rueck: '' } : {}) }); } }); });
+  let prosp = null; const prospHoert = new Set();
+  const sagen = (text, wort = '', tun = null) => { if (!prosp) { melde(text, wort, tun || undefined); return; } prosp.tun = tun && app.zurueckMit(tun); prosp.text = text; prosp.wort = wort; prosp.doch = null; prosp.P.sage({ text, rueck: tun ? wort : '' }); };
+  /* Prospekt und Laden-App teilen sich Leiste, Zuhören und „Rückgängig“; P ist das Plugin, das die Leiste gerade zeigt. */
+  function leisteAn(P, l) {
+    const feld = document.createElement('input'); feld.id = 'ek-prosp-feld'; feld.hidden = true; feld.setAttribute('aria-hidden', 'true');
+    if (!prospHoert.has(P)) { prospHoert.add(P);
+      P.addListener('mikro', () => { const o = prosp; if (!o) return; if (!app.sprechenGeht()) { sagen(L('Hier gibt es keine Spracheingabe.', 'There is no voice input here.')); return; } A['ek-sprich']({ dataset: { feld: '#ek-prosp-feld', l: o.l }, setAttribute: (n, w) => { const an = w === 'true'; P.sage({ an, ...(an ? { text: L('Ich höre zu …', 'Listening …'), rueck: '' } : {}) }); } }); });
       /* Aus Versehen „Rückgängig“ angetippt (Klaus 30.12.2026: „muss ich es nochmal einsprechen“): derselbe Knopf holt es zurück. */
       P.addListener('zurueck', () => { const o = prosp; if (!o) return; if (o.doch) { const d = o.doch; o.doch = null; d(); return; } const t = o.tun; if (!t) return; o.tun = null; const { text, wort } = o, nach = app.Z().einkauf; t();
-        o.doch = app.zurueckMit(() => { const vor = app.Z().einkauf; app.setzeEinkauf(nach); sichern(); zeichne(); sagen(text, wort, () => { app.setzeEinkauf(vor); sichern(); zeichne(); }); }); prospektBruecke()?.sage({ text: L('Zurückgenommen', 'Undone') + ': ' + text, rueck: L('Doch behalten', 'Keep it') }); });
+        o.doch = app.zurueckMit(() => { const vor = app.Z().einkauf; app.setzeEinkauf(nach); sichern(); zeichne(); sagen(text, wort, () => { app.setzeEinkauf(vor); sichern(); zeichne(); }); }); P.sage({ text: L('Zurückgenommen', 'Undone') + ': ' + text, rueck: L('Doch behalten', 'Keep it') }); });
       /* Der Haken: passt so, die Leiste ist frei für das Nächste. */
-      P.addListener('gut', () => { if (!prosp) return; prosp.tun = prosp.doch = null; prospektBruecke()?.sage({ text: prosp.hinweis, rueck: '' }); });
-      P.addListener('zu', () => prospektZu()); }
-    prospektZu(); prosp = { l, feld, tun: null, hinweis: fuelle(L('Für {0} sprechen, z. B. „Mandarinen für 3,99 €“', 'Speak for {0}, e.g. “oranges for 3.99 €”'), ladenName(l)) }; document.body.appendChild(feld); feld.addEventListener('input', () => { if (feld.value.trim()) prospektBruecke()?.sage({ text: feld.value }); });
+      P.addListener('gut', () => { if (!prosp) return; prosp.tun = prosp.doch = null; P.sage({ text: prosp.hinweis, rueck: '' }); });
+      P.addListener('zu', () => { if (prosp?.P === P) prospektZu(); }); }
+    prospektZu(); prosp = { P, l, feld, tun: null, hinweis: fuelle(L('Für {0} sprechen, z. B. „Mandarinen für 3,99 €“', 'Speak for {0}, e.g. “oranges for 3.99 €”'), ladenName(l)) }; document.body.appendChild(feld); feld.addEventListener('input', () => { if (feld.value.trim()) P.sage({ text: feld.value }); });
+  }
+  async function prospektAuf(l, url) {
+    const P = prospektBruecke(); leisteAn(P, l);
     try { await P.oeffnen({ url, zu: L('Prospekt schließen', 'Close the leaflet'), sprechen: L('Sprechen', 'Speak'), gut: L('Fertig', 'Done'), hinweis: prosp.hinweis, fehler: L('Der Prospekt lädt nicht. Ist das Internet an?', 'The leaflet does not load. Is the internet on?') }); }
     catch { prospektZu(); globalThis.open?.(url, '_blank', 'noopener,noreferrer'); }
   }
   function prospektZu() { if (!prosp) return; if (app.hoertZu(prosp.feld)) app.hoerenAus(); prosp.feld.remove(); prosp = null; }
+
+  /* Die App des Ladens (Klaus 30.12.2026: „besser, wenn die Apps aufgerufen werden statt die Prospekte, weil man spezifisch für den Laden … manchmal andere Angebote findet“), nur in der Android-App: dasselbe Zeichen
+     öffnet die App des Ladens, die Sprechleiste bleibt darüber (paket/android/LadenAppPlugin.java.vorlage). Aus der fremden App wird nichts gelesen. Welche es ist, sagt ihr Name; heißt genau eine so wie der Laden, geht
+     sie gleich auf, sonst wählt man einmal, gemerkt auf diesem Gerät. Ist keine da: Play Store oder wie bisher der Prospekt. */
+  const appBruecke = () => { try { const c = globalThis.Capacitor; return c?.isNativePlatform?.() && c.isPluginAvailable?.('LadenApp') ? c.Plugins?.LadenApp || null : null; } catch { return null; } };
+  let appsDa = null, appsHolt = null;
+  const appsHolen = () => (appsHolt ||= appBruecke().apps().then((r) => { const neu = !appsDa; appsDa = r.apps || []; if (neu && document.querySelector('#ek-liste')) zeichne(); }, () => { appsDa ||= []; }).finally(() => { appsHolt = null; }));
+  const appVon = (l) => { const g = E().ekApp?.[l], x = g && appsDa?.find((a) => a.paket === g); return x || ladenApps(ladenName(l), appsDa).sicher; };
+  const appHtml = (l) => { if (!appsDa) void appsHolen(); const a = appVon(l); if (!a && !prospekte(ladenName(l)).length && !ladenApps(ladenName(l), appsDa).moeglich.length) return ''; const t = esc(fuelle(L('App von {0} öffnen', 'Open the {0} app'), ladenName(l)));
+    return `<button class="chip nur-symbol ek-prospekt" data-a="ek-app" data-l="${esc(l)}" aria-label="${t}" title="${t}">${ic('prospekt')}</button>`; };
+  A['ek-app'] = async (e) => { const l = e.dataset.l; await appsHolen(); const a = appVon(l); if (a) void appAuf(l, a.paket); else appWahl(l); };
+  function appWahl(l, alle = false) {
+    const m = ladenApps(ladenName(l), appsDa).moeglich, liste = alle ? [...appsDa].sort((x, y) => x.name.localeCompare(y.name, 'de')) : m, p = prospekte(ladenName(l)), d = `data-l="${esc(l)}"`;
+    fenster(`<h2>${esc(ladenName(l))}</h2><div class="reihe">${liste.map((a) => `<button class="knopf" data-a="ek-app-nimm" ${d} data-p="${esc(a.paket)}">${esc(a.name)}</button>`).join('')}</div><div class="reihe" style="margin-top:10px">${alle || !appsDa.length ? '' : `<button class="knopf" data-a="ek-app-alle" ${d}>${L('Andere App wählen', 'Choose another app')}</button>`}<button class="knopf" data-a="ek-app-store" ${d}>${L('Im Play Store suchen', 'Search the Play Store')}</button>${prospektBruecke() ? p.map((x) => `<button class="knopf" data-a="ek-app-prospekt" ${d} data-u="${esc(x.adresse)}">${esc(p.length > 1 ? fuelle(L('Prospekt {0}', '{0} leaflet'), x.name) : L('Prospekt', 'Leaflet'))}</button>`).join('') : ''}</div>`);
+  }
+  A['ek-app-alle'] = (e) => appWahl(e.dataset.l, true);
+  A['ek-app-waehlen'] = async (e) => { await appsHolen(); appWahl(e.dataset.l, true); };
+  A['ek-app-nimm'] = (e) => { const l = e.dataset.l; E().ekApp = { ...E().ekApp, [l]: e.dataset.p }; sichern(true); fensterZu(); zeichne(); void appAuf(l, e.dataset.p); };
+  A['ek-app-store'] = (e) => { fensterZu(); appBruecke().suchen({ wort: ladenWort(ladenName(e.dataset.l)) }).catch(() => melde(L('Der Play Store lässt sich nicht öffnen.', 'The Play Store cannot be opened.'))); };
+  A['ek-app-prospekt'] = (e) => { fensterZu(); void prospektAuf(e.dataset.l, e.dataset.u); };
+  /* Android fragt selbst, ob die Leiste über anderen Apps stehen darf; wir sagen vorher in einem Satz, wofür. */
+  const appFrage = (l, paket, nochmal) => fenster(`<h2>${L('Mikrofon über der App?', 'Microphone on top of the app?')}</h2><p>${nochmal ? L('Android hat es noch nicht erlaubt. Ist der Schalter grau: in den App-Infos oben rechts auf ⋮ und „Eingeschränkte Einstellungen zulassen“.', 'Android has not allowed it yet. If the switch is grey: in the app info tap ⋮ at the top right and “Allow restricted settings”.') : L('Dafür „Über anderen Apps einblenden“ für Mein Rezeptbuch einschalten, dann zurück.', 'Turn on “Appear on top” for Mein Rezeptbuch, then come back.')}</p><div class="reihe"><button class="knopf akz" data-a="ek-app-darf" data-l="${esc(l)}" data-p="${esc(paket)}">${L('Erlauben', 'Allow')}</button>${nochmal ? `<button class="knopf" data-a="ek-app-darf" data-i="1" data-l="${esc(l)}" data-p="${esc(paket)}">${L('App-Infos', 'App info')}</button>` : ''}<button class="knopf" data-a="ek-app-ohne" data-l="${esc(l)}" data-p="${esc(paket)}">${L('Ohne Mikrofon öffnen', 'Open without microphone')}</button></div>`);
+  A['ek-app-darf'] = async (e) => { const { l, p, i } = e.dataset; let r = {}; try { r = await appBruecke().erlauben({ info: !!i }); } catch { /* bleibt aus */ } if (r.ueber) { fensterZu(); void appAuf(l, p); } else appFrage(l, p, true); };
+  A['ek-app-ohne'] = (e) => { fensterZu(); void appAuf(e.dataset.l, e.dataset.p, true); };
+  async function appAuf(l, paket, ohne = false) {
+    const P = appBruecke(); let leiste = !ohne && app.sprechenGeht();
+    if (leiste) { let ueber = false; try { ueber = (await P.darf()).ueber; } catch { /* dann ohne */ } if (!ueber) { appFrage(l, paket); return; } leiste = !!(await app.mikro()); }
+    if (leiste) leisteAn(P, l);
+    try { const r = await P.oeffnen({ paket, leiste, zu: L('Zurück zur Einkaufsliste', 'Back to the shopping list'), klein: L('Leiste klein machen', 'Shrink the bar'), sprechen: L('Sprechen', 'Speak'), gut: L('Fertig', 'Done'), hinweis: prosp?.hinweis || '', titel: L('Einkaufsliste hört auf Tipp zu', 'Shopping list listens when tapped') }); if (!r?.leiste) prospektZu(); }
+    catch { prospektZu(); appsDa = null; melde(L('Die App lässt sich nicht öffnen.', 'The app cannot be opened.')); }
+  }
   A['ek-prospekt-gewaehlt'] = (e, ev) => { if (prospektBruecke()) { ev.preventDefault(); void prospektAuf(e.dataset.l, e.href); } E().ekAldi = e.dataset.n; sichern(true); setTimeout(() => { fensterZu(); zeichne(); }, 0); };
 
   /* Die Einkaufsliste: jeder Laden eine eigene Liste (breit Spalten, schmal untereinander). */
@@ -266,12 +301,12 @@ export function einkaufZiehen(app) {
 
   /* Laden umbenennen oder löschen; seine Zutaten gehen beim Löschen in den ersten Laden zurück – nach einer Rückfrage. */
   const menue = (e) => { const l = e.dataset.l, n = ladenListe(app.Z().einkauf).length;
-    fenster(`<h2>${esc(ladenName(l))}</h2><form class="felder" data-form="laden-um" data-l="${esc(l)}"><label>${L('Name', 'Name')}<input class="feld" name="n" value="${esc(ladenName(l))}" required autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Umbenennen', 'Rename')}</button><button class="knopf" type="button" data-a="ek-abt-neu" data-l="${esc(l)}">${ic('plus')}${L('Abteilung', 'Department')}</button>${n > 1 ? `<button class="knopf rot" type="button" data-a="ek-laden-weg" data-l="${esc(l)}">${ic('muell')}${L('Laden löschen', 'Delete shop')}</button>` : ''}<button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`); };
+    fenster(`<h2>${esc(ladenName(l))}</h2><form class="felder" data-form="laden-um" data-l="${esc(l)}"><label>${L('Name', 'Name')}<input class="feld" name="n" value="${esc(ladenName(l))}" required autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Umbenennen', 'Rename')}</button><button class="knopf" type="button" data-a="ek-abt-neu" data-l="${esc(l)}">${ic('plus')}${L('Abteilung', 'Department')}</button>${appBruecke() ? `<button class="knopf" type="button" data-a="ek-app-waehlen" data-l="${esc(l)}">${ic('prospekt')}${L('App wählen', 'Choose app')}</button>` : ''}${n > 1 ? `<button class="knopf rot" type="button" data-a="ek-laden-weg" data-l="${esc(l)}">${ic('muell')}${L('Laden löschen', 'Delete shop')}</button>` : ''}<button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`); };
   A['ek-laden-weg'] = (e) => { const l = e.dataset.l, z = ekZeilen().filter((x) => ladenVon(app.Z().einkauf, x.schluessel) === l).length, rest = ladenListe(app.Z().einkauf).filter((x) => x !== l)[0];
     frage(fuelle(L('Laden „{0}“ löschen?', 'Delete shop “{0}”?'), ladenName(l)), z ? fuelle(L('Seine {0} Posten gehen zurück in „{1}“.', 'Its {0} items go back to “{1}”.'), z, ladenName(rest)) : L('Er ist leer.', 'It is empty.'), L('Löschen', 'Delete'), () => {
       const vorher = app.Z().einkauf, a = ladenLoeschen(app.Z().einkauf, l); if (a.art !== 'ok') return; app.setzeEinkauf(a.lae); sichern(); zeichne(); melde(fuelle(L('Laden „{0}“ gelöscht', 'Shop “{0}” deleted'), ladenName(l)), L('Rückgängig', 'Undo'), () => { app.setzeEinkauf(vorher); sichern(); zeichne(); }); }); };
   document.addEventListener('submit', (ev) => { if (ev.target.dataset?.form !== 'laden-um') return; ev.preventDefault(); const alt = ev.target.dataset.l, n = String(new FormData(ev.target).get('n') || '').trim(); if (!n || n === ladenName(alt)) { fensterZu(); return; } const a = ladenUmbenennen(app.Z().einkauf, alt, n);
-    if (a.art === 'da') { melde(fuelle(L('Den Laden „{0}“ gibt es schon', 'The shop “{0}” already exists'), n)); return; } if (a.art !== 'ok') return; if (E().ekZu) E().ekZu = Object.fromEntries(Object.entries(E().ekZu).map(([q, w]) => [q === alt || q.startsWith(alt + '\n') ? n + q.slice(alt.length) : q, w])); app.setzeEinkauf(a.lae); sichern(); fensterZu(); zeichne(); melde(L('Laden umbenannt', 'Shop renamed')); });
+    if (a.art === 'da') { melde(fuelle(L('Den Laden „{0}“ gibt es schon', 'The shop “{0}” already exists'), n)); return; } if (a.art !== 'ok') return; if (E().ekZu) E().ekZu = Object.fromEntries(Object.entries(E().ekZu).map(([q, w]) => [q === alt || q.startsWith(alt + '\n') ? n + q.slice(alt.length) : q, w])); if (E().ekApp?.[alt]) { const { [alt]: p, ...r } = E().ekApp; E().ekApp = { ...r, [n]: p }; } app.setzeEinkauf(a.lae); sichern(); fensterZu(); zeichne(); melde(L('Laden umbenannt', 'Shop renamed')); });
   /* Die offenen Posten für den Druck: [{ text, menge, gruppe, abschnitt }] – je Laden in seiner Gruppenfolge; mit mehr als einem Laden steht
      der Laden als eigene Überschrift darüber (druckListe, abschnitt). */
   function einkaufDruckZeilen() {

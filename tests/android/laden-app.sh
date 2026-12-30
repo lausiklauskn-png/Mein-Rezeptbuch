@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Sprechleiste über einer fremden App, gemessen im Emulator (Klaus 30.12.2026). Aufruf aus paket-bauen.yml (probe = ja). Die „Laden-App“ sind die Einstellungen von Android. Kein echtes Gerät, keine echte Laden-App.
+set -uo pipefail
+raus=probe-bilder; mkdir -p "$raus"; apk=$(ls paket/aus/*-android/android/app/build/outputs/apk/debug/*.apk | head -1)
+for i in 1 2 3; do timeout 300 adb install -r -t -g "$apk" && break; sleep 10; done
+app=$(sed -n 's/.*"appId": *"\([^"]*\)".*/\1/p' paket/aus/*-android/capacitor.config.json | head -1); echo "App: $app"
+adb shell settings put secure immersive_mode_confirmations confirmed; adb shell input keyevent 82
+adb shell am start -W -n "$app/.MainActivity" | tail -2; sleep 20
+pid=$(adb shell pidof "$app" | tr -d '\r'); adb forward tcp:9333 "localabstract:webview_devtools_remote_$pid"
+APP="$app" node tests/android/laden-app.mjs; r=$?
+[ $r = 0 ] || { adb logcat -d -v brief AndroidRuntime:E ActivityManager:W '*:S' | tail -40; }
+exit $r

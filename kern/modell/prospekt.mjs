@@ -9,10 +9,22 @@ const KETTEN = [
   ['rossmann', 'rossmann', 'rossman'], ['dm-drogerie-markt', 'dm'], ['mueller-drogeriemarkt', 'müller drogerie', 'müller drogeriemarkt', 'drogerie müller', 'mueller drogerie'], ['budnikowsky', 'budni', 'budnikowsky'], ['biocompany', 'bio company', 'biocompany'], ['denns-biomarkt', 'denns', 'denn s', 'denns biomarkt'], ['tedi', 'tedi'], ['nkd', 'nkd'],
 ];
 const adresse = (k) => `https://www.marktguru.de/rp/${k}-prospekte`;
+const worte = (t) => ' ' + String(t ?? '').toLocaleLowerCase('de').replace(/[’'`´]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+const kette = (n) => { let best = null; for (const [k, ...w_] of KETTEN) for (const w of w_) if (n.includes(` ${w} `) && (!best || w.length > best.w.length)) best = { k, w }; return best; };
 /** Name des Ladens → [{ name, adresse }]: meist einer, bei „Aldi“ zwei, sonst keiner. Gesucht wird nach ganzen Wörtern („Einkauf Diska“, „Edeka Muster am Markt“), die genaueste Kette gewinnt. */
 export function prospekte(laden) {
-  const n = ' ' + String(laden ?? '').toLocaleLowerCase('de').replace(/[’'`´]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' '; let best = null;
-  for (const [k, ...worte] of KETTEN) for (const w of worte) if (n.includes(` ${w} `) && (!best || w.length > best.w.length)) best = { k, w };
+  const n = worte(laden), best = kette(n);
   if (best) return [{ name: '', adresse: adresse(best.k) }];
   return n.includes(' aldi ') ? [{ name: 'Aldi Nord', adresse: adresse('aldi-nord') }, { name: 'Aldi Süd', adresse: adresse('aldi-sued') }] : [];
 }
+/** Name des Ladens und die Apps auf dem Handy ([{ paket, name }]) → { sicher, moeglich }. Sicher ist nur eine einzige App, die so heißt wie der Laden („Edeka Muster am Markt“ → EDEKA); Sammel-Apps mit mehreren Ketten im
+ *  Namen zählen nie dazu. Alles andere steht zur Wahl: „ALDI SÜD“ für „Aldi Nord“ wird angeboten, aber nie von selbst geöffnet. */
+export function ladenApps(laden, apps) {
+  const n = worte(laden), k = kette(n), genau = k ? k.w : n.trim(); if (genau.length < 2) return { sicher: null, moeglich: [] };
+  const grob = k ? k.k.split('-')[0].replace('mueller', 'müller') : genau, hat = (a, w) => worte(a.name).includes(` ${w} `), einzeln = (a) => KETTEN.filter(([x], i) => KETTEN.findIndex(([y]) => y.split('-')[0] === x.split('-')[0]) === i && hat(a, x.split('-')[0])).length < 2;
+  const da = (apps || []).filter((a) => a && a.paket && einzeln(a)), passt = da.filter((a) => hat(a, genau)), moeglich = [...passt, ...da.filter((a) => !passt.includes(a) && hat(a, grob))];
+  const center = !passt.length && moeglich.length === 1 && k?.k.endsWith('-center');   /* „Edeka Center“: dieselbe App wie Edeka */
+  return { sicher: passt.length === 1 ? passt[0] : center ? moeglich[0] : null, moeglich };
+}
+/** Suchwort für den Play Store. */
+export const ladenWort = (laden) => { const k = kette(worte(laden)); return k ? k.w : String(laden ?? '').trim(); };
