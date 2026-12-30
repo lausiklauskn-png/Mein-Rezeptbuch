@@ -8,10 +8,10 @@ const WURZEL = process.cwd();
 const CSS = 'neu/einkauf.css', APP = 'neu/app.mjs', ZIEH = 'neu/einkauf-ziehen.mjs', KERN = 'kern/modell/laeden.mjs';
 const FAELLE = [
   // A · Läden als Listen, Ziehen, Notieren, Umbenennen, Löschen, Druck
-  { teil: 'A', name: 'breit untereinander statt nebeneinander', datei: CSS, alt: ' .ek-laeden{flex-direction:row;', neu: ' .ek-laeden{flex-direction:column;', rot: 'breit: die Läden stehen nebeneinander' },
-  { teil: 'A', name: 'kurze Spalte endet oben', datei: CSS, alt: ' .ek-laeden{flex-direction:row;align-items:stretch;', neu: ' .ek-laeden{flex-direction:row;align-items:flex-start;', rot: 'auch weit unter dem Inhalt einer kurzen Spalte' },
-  { teil: 'A', name: 'Spalten werden gequetscht', datei: CSS, alt: ' .ek-laden{flex:1 0 290px;', neu: ' .ek-laden{flex:1 1 100px;', rot: 'keine Spalte schmaler als 280 px' },
-  { teil: 'A', name: 'Läden-Reihe scrollt nicht in ihrem Kasten', datei: CSS, alt: 'max-width:none;overflow-x:auto;', neu: 'max-width:none;overflow-x:visible;', rot: 'die Seite läuft nicht quer' },
+  { teil: 'A', name: 'breit untereinander statt nebeneinander', datei: ZIEH, alt: "for (;; n--) { setz(n, 440);", neu: "for (n = 1;; n--) { setz(n, 440);", rot: 'breit: die Läden stehen nebeneinander' },
+  { teil: 'A', name: 'kurze Spalte endet oben', datei: ZIEH, alt: 'letzte.forEach(([x, ab], s) => { x.style', neu: '[].forEach(([x, ab], s) => { x.style', rot: 'auch weit unter dem Inhalt einer kurzen Spalte' },
+  { teil: 'A', name: 'Spalten werden gequetscht', datei: ZIEH, alt: 'let n = viele;', neu: 'let n = l.length;', rot: 'keine Spalte schmaler als 280 px' },
+  { teil: 'A', name: 'Läden bleiben in einer Reihe', datei: ZIEH, alt: 'const s = spalte.indexOf(Math.min(...spalte)); x.style.gridArea = `${spalte[s] + 1} / ${s + 1}', neu: 'const s = i; spalte[s] ??= 0; x.style.gridArea = `1 / ${s + 1}', rot: 'keine Spalte schmaler als 280 px' },
   { teil: 'A', name: 'ohne Zuordnung gilt der letzte Laden', datei: KERN, alt: 'return l && Object.prototype.hasOwnProperty.call(obj(lae?.laeden), l) ? l : ladenListe(lae)[0]; }', neu: 'return l && Object.prototype.hasOwnProperty.call(obj(lae?.laeden), l) ? l : ladenListe(lae).at(-1); }', rot: 'ohne Zuordnung steht alles im ersten Laden' },
   { teil: 'A', name: 'Gruppenfolge des Ladens vergessen', datei: KERN, alt: 'const gs = gruppenFolge(obj(lae?.laeden)[laden] || [], gruppen)', neu: 'const gs = gruppenFolge([], gruppen)', rot: 'Gruppenfolge des Ladens aus den alten Daten' },
   { teil: 'A', name: 'Laden-Zuordnung nicht gespeichert', datei: KERN, alt: 'const zuLaden = { ...obj(lae?.zuLaden), [k]: l }, zuGruppe', neu: 'const zuLaden = { ...obj(lae?.zuLaden) }, zuGruppe', rot: 'Lachs steht jetzt im Fischladen' },
