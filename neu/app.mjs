@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.54.0';
+const FASSUNG = '0.55.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -2614,6 +2614,8 @@ async function start() {
   history.replaceState({ ansicht: 'start' }, '', location.pathname);
   zeichne(true);
   if (uhrAktiv() || schrittLaeuft()) uhrLaden().catch(() => {});   /* Kochuhr oder Schritt-Wecker läuft schon: sie zählt aus dem gemerkten Startzeitpunkt weiter und schwebt */
+  /* Aus dem Portemonnaie der Privaten Akte auf demselben Handy („Auf diesem Handy verbinden“): nur das Fenster geht auf, übergeben wird nach einem Tipp hier. */
+  if (globalThis.Capacitor?.isNativePlatform?.()) try { globalThis.Capacitor.Plugins?.Portemonnaie?.addListener?.('bitte', () => A['abg-auf']()); } catch { /* ohne Portemonnaie-Teil */ }
   if (E.abgleich) (globalThis.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => abgUi().then((u) => u.start()).catch(() => {}), { timeout: 4000 });
   if (E.regal) (globalThis.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => rgUi().then((u) => u.aktualisieren(false, true)).catch(() => {}), { timeout: 5000 });
   if (regalLink) rgUi().then((u) => u.link(regalLink)).catch(() => {});

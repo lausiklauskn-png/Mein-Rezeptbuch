@@ -10,7 +10,7 @@
 //  - Der Abgleich gehört zu EINEM Buch der Bibliothek. Ist ein anderes offen, ruht er für die Rezepte; die Liste läuft weiter.
 import { fest, merken, mischen, wegNehmen, schlank, wert, lebt, nachholen, grundlage } from './gleich.mjs';
 import { liste, buch, geloescht, teilVon, bilderIn, markenIn, grundAus } from './kueche.mjs';
-import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, zugangLesen, serverForm, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
+import { AbgleichFehler, SERVER, netz, bund, einschliessen, aufschliessen, teilName, verpacken, auspacken, bildVerpacken, bildAuspacken, codeForm, codeKennung, zugangLesen, serverForm, istHandy, einladen as ladeEin, beitreten as trittBei, zufall, hex, unhex, sha } from './briefkasten.mjs';
 
 const SCHL = (art) => 'abgleich:' + art, TAG = 86400000, BILD_MAX = 4000000, KORB = SCHL('korb'), NACHTRAG = SCHL('nachtrag'), RUHE_SCHREIBEN = 10 * 60000, BITTE_GILT = 28 * TAG, WECHSEL_WARTET = 2500;
 export const VIELE_AB = 5;
@@ -158,7 +158,7 @@ export function abgleich(app) {
   // ---------- Takt ----------
   /** Nie zwei Runden zugleich, auch nicht aus zwei Fenstern. */
   const allein = (tun) => { const l = globalThis.navigator?.locks; return l ? l.request('kueche-abgleich-' + (app.sperre || ''), tun) : (allein.kette = (allein.kette || Promise.resolve()).then(tun, tun)); };
-  const lage = () => { const L = (a, art) => (a ? { an: true, name: a.name, zuletzt: a.zuletzt || 0, fehler: a.fehler || '', ruht: !!a.ruht, buch: a.buch || '', frage: frage[art] || null, frageBuch: frage.buch || null, bilder: art === 'buch' ? bilderStand : null, fehlt: a.fehlt || 0, korb: art === 'buch' ? korb.length : 0, nurGast: !!a.gast && !abl.buch, geraete: Object.keys(a.heft).filter((id) => id.startsWith('g:') && lebt(a.heft[id])).map((id) => ({ name: String(wert(a.heft[id], 'name') || ''), ich: id === `g:${a.geraet}` })) } : null); return { liste: L(abl.liste, 'liste'), buch: L(abl.buch, 'buch'), laeuft: !!laeuft }; };
+  const lage = () => { const L = (a, art) => (a ? { an: true, name: a.name, zuletzt: a.zuletzt || 0, fehler: a.fehler || '', ruht: !!a.ruht, buch: a.buch || '', frage: frage[art] || null, frageBuch: frage.buch || null, bilder: art === 'buch' ? bilderStand : null, fehlt: a.fehlt || 0, hier: istHandy(a.server), korb: art === 'buch' ? korb.length : 0, nurGast: !!a.gast && !abl.buch, geraete: Object.keys(a.heft).filter((id) => id.startsWith('g:') && lebt(a.heft[id])).map((id) => ({ name: String(wert(a.heft[id], 'name') || ''), ich: id === `g:${a.geraet}` })) } : null); return { liste: L(abl.liste, 'liste'), buch: L(abl.buch, 'buch'), laeuft: !!laeuft }; };
   const melden = (mehr = {}) => { try { app.gemeldet({ ...lage(), ...mehr }); } catch { /* eine Anzeige hält den Abgleich nicht an */ } };
   async function eineRunde(entscheidungen = {}) { return allein(async () => { let anders = false, beendet = ''; for (const art of Object.keys(ARTEN)) { if (!(await frisch(art))) continue; const a = await runde(art, entscheidungen[art]); if (a?.beendet) beendet = art; else if (a) { abl[art] = a; anders = anders || a.neuGeschrieben; delete a.neuGeschrieben; } }
     if (listeNach) { listeNach = false; if (abl.liste && Object.entries(abl.liste.heft).some(([id, d]) => id.startsWith('p:') && lebt(d))) { offen.liste++; nochmal ||= true; } }   /* ein Rezept ist anders: die Liste zieht die Zutaten nach */
@@ -173,6 +173,9 @@ export function abgleich(app) {
   async function vergessen(art) { abl[art] = null; delete frage[art]; delete app.siegel[art]; delete basis[art]; delete ersetztVon[art]; delete zuletzt[art]; await app.lager.weg(SCHL(art)); if (art === 'buch') { korb = []; nachtrag = []; await app.lager.weg(KORB); await app.lager.weg(NACHTRAG); } }
   const neueAblage = async (art, geheim, name, server) => ({ server, fach: (await bund(geheim)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: String(name || '').trim().slice(0, 40) || '?', heft: {}, teile: {}, hier: [], halb: {}, erst: true, siegel: '', zuletzt: 0, fehler: '', ...(art === 'buch' ? { buch: app.buchName() } : {}) });
   async function annehmen(geheimnisse, name, server, gast = false) { for (const art of Object.keys(ARTEN)) if (geheimnisse[art]) { const a = await neueAblage(art, geheimnisse[art], name, server); a.gast = gast; offen[art]++; abl[art] = a; app.siegel[art] = ''; await festhalten(art); } }
+
+  /** Kommt ein Server dazu, endet der Briefkasten auf dem Handy: das Portemonnaie wird danach neu gefragt. Was auf der Liste steht, bleibt. */
+  const hierAlt = () => { const a = abl.liste; return istHandy(a?.server) ? async () => { try { await netzVon(a.server).beenden(await bund(await aufschliessen(a))); } catch { /* bleibt ungenutzt liegen */ } } : async () => {}; };
 
   return {
     jetzt, lage, laden: async () => { await laden(); return lage(); }, codeForm,
@@ -196,7 +199,11 @@ export function abgleich(app) {
       const c = zugangLesen(code); if (!c) nein('codeform'); if (c.server && server === VORGABE) server = c.server; const N = netzVon(server);   /* eine eingefügte Einladung nennt den Server selbst */
       const k = await codeKennung(c.code), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(k, bl, app.teilTage);
       try { await N.anlegen(k, await bund(g.buch), app.teilTage); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; }
-      await allein(() => annehmen(g, name, server)); return jetzt();
+      const alt = hierAlt(); await allein(() => annehmen(g, name, server)); await alt(); return jetzt();
+    },
+    /** Nur innerhalb dieses Handys: die Einkaufsliste in den Briefkasten der App selbst, ohne Server und ohne Code. Läuft schon ein Abgleich, bleibt er. */
+    async beginnenHier(name, server) {
+      await laden(); if (abl.liste) return lage(); if (!istHandy(server)) nein('unsicher'); const g = { liste: zufall(32) }; await netzVon(server).anlegen('', await bund(g.liste)); await allein(() => annehmen(g, name, server)); return jetzt();
     },
     /** Weiteres Gerät dazuholen. nur: 'liste' gibt nur die Einkaufsliste weiter. */
     async einladen(nur, zeige, fragen) {
@@ -207,7 +214,7 @@ export function abgleich(app) {
     async beitreten(nummer, name, fragen, server = VORGABE) {
       const N = netzVon(server), v = (verbindung = { ende: false }), d = await trittBei(N, nummer, { frage: fragen, v, takt: app.takt }); if (!d) return null;
       if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.liste) || (d.buch && !/^[0-9a-f]{64}$/.test(d.buch))) nein('fassung');
-      await allein(() => annehmen({ liste: unhex(d.liste), ...(d.buch ? { buch: unhex(d.buch) } : {}) }, name, server, true)); return jetzt();
+      const alt = hierAlt(); await allein(() => annehmen({ liste: unhex(d.liste), ...(d.buch ? { buch: unhex(d.buch) } : {}) }, name, server, true)); await alt(); return jetzt();
     },
     /** Auf demselben Gerät an eine andere App: nur die Einkaufsliste, nie der Schlüssel der Rezepte. Den Weg dorthin sichert die App (Android: Paketname und Signatur); über das Netz geht dieses Paket nie. */
     async uebergeben() {

@@ -1728,4 +1728,6 @@ export default {
   "Die App lässt sich nicht öffnen.": "Не удаётся открыть приложение.",
   "App wählen": "Выбрать приложение",
   "Prospekt-Zeichen am Laden → Prospekt; am Android-Handy die App des Ladens, das Mikrofon bleibt darüber": "Знак буклета у магазина → буклет; на Android приложение магазина, микрофон остаётся сверху",
+  "Das Portemonnaie hat es nicht angenommen. Bitte die Private Akte aktualisieren.": "Кошелёк не принял. Обнови Private Akte.",
+  "über den eigenen Server": "через собственный сервер",
 };

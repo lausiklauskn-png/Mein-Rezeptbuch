@@ -1728,4 +1728,6 @@ export default {
   "Die App lässt sich nicht öffnen.": "无法打开该应用。",
   "App wählen": "选择应用",
   "Prospekt-Zeichen am Laden → Prospekt; am Android-Handy die App des Ladens, das Mikrofon bleibt darüber": "商店旁的促销单图标 → 促销单；在 Android 手机上打开商店的应用，麦克风留在上方",
+  "Das Portemonnaie hat es nicht angenommen. Bitte die Private Akte aktualisieren.": "钱包未接受。请更新 Private Akte。",
+  "über den eigenen Server": "通过自己的服务器",
 };

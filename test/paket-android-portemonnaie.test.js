@@ -33,6 +33,7 @@ test('Portemonnaie: eingesetzt, einmal angemeldet, sieht nur die Private Akte; o
     assert.equal((m.match(/<package android:name="de\.familyprojekt\.privateakte" \/>/g) || []).length, 1); assert.doesNotMatch(m, /QUERY_ALL_PACKAGES/);
     const u = p.slice(p.indexOf('void uebergeben'), p.indexOf('@ActivityCallback')); assert.ok(u.indexOf('getData().remove("liste")') > 0 && u.indexOf('if (!echt())') > u.indexOf('remove(') && u.indexOf('startActivityForResult') > u.indexOf('if (!echt())'), 'erst prüfen, dann hinaus; der Schlüssel bleibt nicht im abgelegten Aufruf');
     assert.match(p, /setComponent\(new ComponentName\(APP, STELLE\)\)/, 'nur an die benannte Stelle'); assert.match(p, /ZEUGNIS = "[0-9a-f]{64}"/); assert.doesNotMatch(p, /Log\.|sendBroadcast|FileOutputStream/, 'kein Protokoll, keine Datei');
+    assert.equal(m.split(`<provider android:name=".HandyFach" android:authorities="${ID}.handyfach" android:exported="true" />`).length, 2, 'der Briefkasten auf dem Handy, einmal'); for (const d of ['HandyLager', 'HandyFach']) assert.doesNotMatch(readFileSync(join(java, d + '.java'), 'utf8'), /\{appId\}/); assert.match(p, /notifyListeners\("bitte"/);
     assert.equal(lauf(o).status, 1, 'ein zweiter Lauf bricht ab, statt doppelt einzusetzen');
   } finally { rmSync(o, { recursive: true, force: true }); }
 });

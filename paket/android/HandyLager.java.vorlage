@@ -1,0 +1,66 @@
+package {appId};
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+/**
+ * Abgleich innerhalb des Handys (Klaus 30.12.2026: „damit sich die Einkaufsliste abgleichen kann … innerhalb des Handys“): ein Briefkasten im eigenen Speicher der App, ohne Server und ohne Code.
+ * Er antwortet wie der Briefkasten auf dem Server (Datei-Post, briefkasten.mjs), nur ohne Zugangscode, Räume und Fristen; darin liegt genauso nur Verschlüsseltes. Reines Java, damit es ohne Android geprüft wird.
+ * 200/201 gut · 400 Unsinn · 403 falscher Ausweis · 404 gibt es nicht · 409 jemand war schneller · 410 beendet · 413 zu groß.
+ */
+final class HandyLager {
+    /** Zwischen zwei Apps gehen höchstens rund 1 MB auf einmal; eine Einkaufsliste braucht wenige Kilobyte. */
+    static final int TEIL_MAX = 600 * 1024, FAECHER_MAX = 20, TEILE_MAX = 200;
+    static final class Antwort { final int status; final long stand; final byte[] bytes; Antwort(int s, long n, byte[] b) { status = s; stand = n; bytes = b; } }
+    private final File wurzel;
+    HandyLager(File wurzel) { this.wurzel = wurzel; }
+
+    private static Antwort nur(int s) { return new Antwort(s, 0, "{}".getBytes(StandardCharsets.UTF_8)); }
+    private static Antwort text(int s, String t) { return new Antwort(s, 0, t.getBytes(StandardCharsets.UTF_8)); }
+    private static boolean hex(String s, int n) { return s != null && s.length() == n && s.matches("[0-9a-f]+"); }
+    private static byte[] lies(File f) throws IOException { try (RandomAccessFile r = new RandomAccessFile(f, "r")) { byte[] b = new byte[(int) r.length()]; r.readFully(b); return b; } }
+    /** Erst daneben, festgeschrieben, dann umbenannt: endet die App dabei, bleibt der alte Stand. */
+    private static void schreib(File ziel, byte[] b) throws IOException {
+        File neu = new File(ziel.getParentFile(), "neu-" + ziel.getName()); try (FileOutputStream o = new FileOutputStream(neu)) { o.write(b); o.getFD().sync(); }
+        if (!neu.renameTo(ziel)) { neu.delete(); throw new IOException("umbenennen"); }
+    }
+    private static String sha(String s) throws Exception { StringBuilder h = new StringBuilder(); for (byte b : MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8))) h.append(String.format("%02x", b)); return h.toString(); }
+    /** Jüngster Stand eines Teils (steht im Dateinamen: Inhalt und Zähler wechseln in einem Schritt). */
+    private static File teil(File ordner, String name) { File best = null; long n = 0; for (File f : liste(ordner)) if (f.getName().startsWith(name + ".")) { long s = stand(f); if (s > n) { n = s; best = f; } } return best; }
+    private static long stand(File f) { String n = f.getName(); try { return n.matches("[0-9a-f]{32}\\.\\d{1,15}") ? Long.parseLong(n.substring(33)) : 0; } catch (NumberFormatException e) { return 0; } }
+    private static File[] liste(File o) { File[] l = o.listFiles(); return l == null ? new File[0] : l; }
+
+    synchronized Antwort anlegen(String fach, String token) throws Exception {
+        if (!hex(fach, 32) || !hex(token, 64)) return nur(400);
+        File o = new File(wurzel, fach); if (o.exists()) return text(409, "{\"fehler\":\"doppelt\"}"); if (liste(wurzel).length >= FAECHER_MAX) aeltestesWeg();
+        if (!o.mkdirs()) throw new IOException("ordner"); schreib(new File(o, "ausweis"), sha(token).getBytes(StandardCharsets.UTF_8)); return text(201, "{\"ok\":true}");
+    }
+    /** Nur Beendetes macht Platz; ein lebendes Fach verschwindet nie von selbst. */
+    private void aeltestesWeg() { for (File o : liste(wurzel)) if (new File(o, "ende").exists()) { for (File f : liste(o)) f.delete(); o.delete(); return; } }
+
+    /** pfad: „/<fach>“ oder „/<fach>/teil/<name>“ */
+    synchronized Antwort ruf(String art, String pfad, String token, long standAlt, byte[] bytes) throws Exception {
+        if (art == null || pfad == null || !pfad.matches("/[0-9a-f]{32}(/teil/[0-9a-f]{32})?")) return nur(404);
+        File o = new File(wurzel, pfad.substring(1, 33)); String name = pfad.length() > 33 ? pfad.substring(39) : "";
+        if (!new File(o, "ausweis").exists()) return text(404, "{\"fehler\":\"fach\"}");
+        if (token == null || !MessageDigest.isEqual(lies(new File(o, "ausweis")), sha(token).getBytes(StandardCharsets.UTF_8))) return text(403, "{\"fehler\":\"token\"}");
+        if (new File(o, "ende").exists()) return text(410, "{\"fehler\":\"beendet\"}");
+        if (name.isEmpty()) {
+            if (art.equals("GET")) { StringBuilder s = new StringBuilder("{\"teile\":{"); java.util.TreeMap<String, Long> t = new java.util.TreeMap<>(); for (File f : liste(o)) if (stand(f) > 0) t.merge(f.getName().substring(0, 32), stand(f), Math::max); boolean erst = true; for (java.util.Map.Entry<String, Long> e : t.entrySet()) { if (!erst) s.append(','); erst = false; s.append('"').append(e.getKey()).append("\":").append(e.getValue()); } return text(200, s.append("}}").toString()); }
+            if (art.equals("DELETE")) { schreib(new File(o, "ende"), new byte[] { 1 }); for (File f : liste(o)) if (stand(f) > 0) f.delete(); return text(200, "{\"ok\":true}"); }
+            return nur(405);
+        }
+        File da = teil(o, name); long jetzt = da == null ? 0 : stand(da), neu = Math.max(jetzt + 1, System.currentTimeMillis());   // aus der Uhr wie auf dem Server: auch nach dem Löschen kommt keine Zahl zweimal, sonst hielte ein Gerät etwas Neues für schon gelesen
+        if (art.equals("GET")) return da == null ? text(404, "{\"fehler\":\"teil\"}") : new Antwort(200, jetzt, lies(da));
+        if (art.equals("PUT")) {
+            if (bytes == null || bytes.length == 0) return nur(400); if (bytes.length > TEIL_MAX || (da == null && liste(o).length > TEILE_MAX)) return text(413, "{\"fehler\":\"voll\"}"); if (standAlt != jetzt) return text(409, "{\"fehler\":\"stand\"}");
+            schreib(new File(o, name + "." + neu), bytes); for (File f : liste(o)) if (f.getName().startsWith(name + ".") && stand(f) <= jetzt) f.delete(); return text(200, "{\"stand\":" + neu + "}");
+        }
+        if (art.equals("DELETE")) { if (standAlt != jetzt) return text(409, "{\"fehler\":\"stand\"}"); if (da != null) da.delete(); return text(200, "{\"ok\":true}"); }
+        return nur(405);
+    }
+}

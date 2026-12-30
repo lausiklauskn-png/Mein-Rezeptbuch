@@ -1731,4 +1731,6 @@ export default {
   "Die App lässt sich nicht öffnen.": "Impossible d’ouvrir l’appli.",
   "App wählen": "Choisir l’appli",
   "Prospekt-Zeichen am Laden → Prospekt; am Android-Handy die App des Ladens, das Mikrofon bleibt darüber": "Signe prospectus du magasin → prospectus ; sur Android, l’appli du magasin avec le micro par-dessus",
+  "Das Portemonnaie hat es nicht angenommen. Bitte die Private Akte aktualisieren.": "Le porte-monnaie ne l’a pas accepté. Mets Private Akte à jour.",
+  "über den eigenen Server": "via ton propre serveur",
 };

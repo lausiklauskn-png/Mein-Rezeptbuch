@@ -1,0 +1,38 @@
+package {appId};
+
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Binder;
+import android.os.Bundle;
+import android.os.Process;
+import java.io.File;
+
+/**
+ * Tür zum Briefkasten auf dem Handy für das Portemonnaie der Privaten Akte. Android startet ihn bei Bedarf, Mein Rezeptbuch muss dafür nicht offen sein.
+ * ⛔ Hinein darf nur diese App selbst und die Private Akte: Android nennt den Rufer (getCallingPackage), geprüft wird dazu ihre Signatur (PortemonnaiePlugin.echt). Alle anderen bekommen nichts, auch nicht, ob es etwas gibt.
+ * Drinnen liegt nur Verschlüsseltes; den Schlüssel kennt dieser Teil nicht. Anlegen darf nur diese App.
+ */
+public final class HandyFach extends ContentProvider {
+    private static HandyLager lager;
+    static synchronized HandyLager lager(Context c) { if (lager == null) lager = new HandyLager(new File(c.getFilesDir(), "handyfach")); return lager; }
+    static Bundle ruf(Context c, Bundle b, boolean eigen) {
+        Bundle r = new Bundle(); HandyLager.Antwort a;
+        try { a = eigen && "POST".equals(b.getString("art")) && "/faecher".equals(b.getString("pfad")) ? lager(c).anlegen(b.getString("fach"), b.getString("token")) : lager(c).ruf(b.getString("art"), b.getString("pfad"), b.getString("token"), b.getLong("stand"), b.getByteArray("bytes")); }
+        catch (Exception e) { a = new HandyLager.Antwort(500, 0, new byte[0]); }
+        r.putInt("status", a.status); r.putLong("stand", a.stand); r.putByteArray("bytes", a.bytes); return r;
+    }
+    @Override public Bundle call(String was, String arg, Bundle b) {
+        Context c = getContext(); if (c == null || b == null || !"ruf".equals(was)) return null; boolean eigen = Binder.getCallingUid() == Process.myUid();
+        if (!eigen && !(PortemonnaiePlugin.APP.equals(getCallingPackage()) && PortemonnaiePlugin.echt(c))) return null;
+        return ruf(c, b, eigen);
+    }
+    @Override public boolean onCreate() { return true; }
+    @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }
+    @Override public String getType(Uri u) { return null; }
+    @Override public Uri insert(Uri u, ContentValues v) { return null; }
+    @Override public int delete(Uri u, String s, String[] a) { return 0; }
+    @Override public int update(Uri u, ContentValues v, String s, String[] a) { return 0; }
+}

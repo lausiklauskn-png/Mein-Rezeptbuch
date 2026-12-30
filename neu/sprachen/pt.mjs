@@ -1728,4 +1728,6 @@ export default {
   "Die App lässt sich nicht öffnen.": "Não é possível abrir a app.",
   "App wählen": "Escolher app",
   "Prospekt-Zeichen am Laden → Prospekt; am Android-Handy die App des Ladens, das Mikrofon bleibt darüber": "Sinal de folheto na loja → folheto; em Android, a app da loja com o microfone por cima",
+  "Das Portemonnaie hat es nicht angenommen. Bitte die Private Akte aktualisieren.": "A carteira não aceitou. Atualiza a Private Akte.",
+  "über den eigenen Server": "através do próprio servidor",
 };

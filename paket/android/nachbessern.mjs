@@ -50,7 +50,8 @@
 //      startbare Apps (nur ihre Namen, bleibt auf dem Gerät).
 //  14. Portemonnaie (Klaus 29.12.2026, Verbinden ohne Ziffern): das Plugin „Portemonnaie“ aus paket/android/PortemonnaiePlugin.java.vorlage reicht den
 //      Schlüssel der Einkaufsliste an die Private Akte auf demselben Handy weiter (Paketname und Signatur geprüft). Dazu im Manifest <queries> mit
-//      genau diesem Paket (Sichtbarkeit ab Android 11).
+//      genau diesem Paket (Sichtbarkeit ab Android 11). Seit 0.55.0 ohne Server (Klaus 30.12.2026: „innerhalb des Handys“): HandyLager und HandyFach, ein Briefkasten im eigenen Speicher;
+//      der Anbieter im Manifest ist exportiert, hinein lässt er nur die Private Akte (Paketname und Signatur).
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
 //   Für ein Release setzt --fassung X.Y.Z den versionName (aus paket/release-fassung.mjs; sonst gilt die Fassung der App).
@@ -109,6 +110,7 @@ if (!m.includes('android:name="de.familyprojekt.privateakte"')) m = einmal(m, /^
 if (!m.includes('android.intent.category.LAUNCHER" /></intent>')) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, '    <queries>\n        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>\n    </queries>\n$&', 'Laden-App (queries startbare Apps)');
 if (!m.includes('android.permission.SYSTEM_ALERT_WINDOW')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&' + ['SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE'].map((r) => `\n$1<uses-permission android:name="android.permission.${r}" />`).join(''), 'Laden-App-Erlaubnisse');
 if (!m.includes('LadenAppPlugin$Dienst')) m = einmal(m, /^([ \t]*)<\/application>[ \t]*$/m, (_, e) => `${e}    <service android:name=".LadenAppPlugin$Dienst" android:exported="false" android:foregroundServiceType="microphone" />\n${_}`, 'Laden-App-Dienst');
+if (!m.includes('".HandyFach"')) m = einmal(m, /^([ \t]*)<\/application>[ \t]*$/m, (_, e) => `${e}    <provider android:name=".HandyFach" android:authorities="${cap.appId}.handyfach" android:exported="true" />\n${_}`, 'Handy-Briefkasten');
 if (!m.includes('android.permission.POST_NOTIFICATIONS')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n$1<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />', 'Kochuhr-Erlaubnisse');
 if (!m.includes('android.permission.USE_FULL_SCREEN_INTENT')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.SCHEDULE_EXACT_ALARM" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />', 'Kochuhr über dem Sperrbildschirm');
 if (!m.includes('KochuhrPlugin$Wecker')) m = einmal(m, /^([ \t]*)<\/application>[ \t]*$/m, (_, e) => `${e}    <receiver android:name=".KochuhrPlugin$Wecker" android:exported="false" />\n${_}`, 'Kochuhr-Empfänger');
@@ -119,6 +121,7 @@ writeFileSync(join(javaOrdner, 'TresorOrdnerPlugin.java'), readFileSync(join(dir
 writeFileSync(join(javaOrdner, 'KochuhrPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'KochuhrPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'SprachePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'SprachePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'PortemonnaiePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'PortemonnaiePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
+for (const d of ['HandyLager', 'HandyFach']) writeFileSync(join(javaOrdner, d + '.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), d + '.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ProspektPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ProspektPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'LadenAppPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'LadenAppPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
