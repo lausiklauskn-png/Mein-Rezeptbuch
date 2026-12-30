@@ -11,8 +11,8 @@ import android.os.Process;
 import java.io.File;
 
 /**
- * Tür zum Briefkasten auf dem Handy für das Portemonnaie der Privaten Akte. Android startet ihn bei Bedarf, Mein Rezeptbuch muss dafür nicht offen sein.
- * ⛔ Hinein darf nur diese App selbst und die Private Akte: Android nennt den Rufer (getCallingPackage), geprüft wird dazu ihre Signatur (PortemonnaiePlugin.echt). Alle anderen bekommen nichts, auch nicht, ob es etwas gibt.
+ * Tür zum Briefkasten auf dem Handy für das Portemonnaie in der Privaten Akte und der Familienakte. Android startet ihn bei Bedarf, Mein Rezeptbuch muss dafür nicht offen sein.
+ * ⛔ Hinein dürfen nur diese App selbst und die in PortemonnaiePlugin.APPS genannten: Android nennt den Rufer (getCallingPackage), geprüft wird dazu ihre Signatur (PortemonnaiePlugin.echt). Alle anderen bekommen nichts, auch nicht, ob es etwas gibt.
  * Drinnen liegt nur Verschlüsseltes; den Schlüssel kennt dieser Teil nicht. Anlegen darf nur diese App.
  */
 public final class HandyFach extends ContentProvider {
@@ -26,7 +26,7 @@ public final class HandyFach extends ContentProvider {
     }
     @Override public Bundle call(String was, String arg, Bundle b) {
         Context c = getContext(); if (c == null || b == null || !"ruf".equals(was)) return null; boolean eigen = Binder.getCallingUid() == Process.myUid();
-        if (!eigen && !(PortemonnaiePlugin.APP.equals(getCallingPackage()) && PortemonnaiePlugin.echt(c))) return null;
+        if (!eigen && !PortemonnaiePlugin.echt(c, getCallingPackage())) return null;
         return ruf(c, b, eigen);
     }
     @Override public boolean onCreate() { return true; }

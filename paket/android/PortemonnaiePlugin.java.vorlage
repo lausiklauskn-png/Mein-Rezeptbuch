@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -27,9 +28,12 @@ import java.security.MessageDigest;
  */
 @CapacitorPlugin(name = "Portemonnaie")
 public class PortemonnaiePlugin extends Plugin {
-    static final String APP = "de.familyprojekt.privateakte", STELLE = APP + ".ListeAnnehmen";
-    /** SHA-256 des Zertifikats, mit dem die Private Akte signiert ist (dort signing/android-certificate.json). */
-    static final String ZEUGNIS = "836dea0684cc055b5fa2f78d4b02db6085cf9a8dee0c733dad31caa7b4b0bf30";
+    /** Wer die Einkaufsliste bekommen kann: Paketname, SHA-256 des Zertifikats (dort signing/android-certificate.json), Name. Jede App nimmt sie an derselben Stelle an (ListeAnnehmen) und fragt dort. */
+    static final String[][] APPS = {
+        { "de.familyprojekt.privateakte", "836dea0684cc055b5fa2f78d4b02db6085cf9a8dee0c733dad31caa7b4b0bf30", "Private Akte" },
+        { "de.familyprojekt.familienakte", "1f06819ff85a4a48c0bfc2c24409094141b5f86e9ac5e0bf715aa87a5fbf8f19", "Familienakte" },
+    };
+    private static ComponentName stelle(String app) { return new ComponentName(app, app + ".ListeAnnehmen"); }
 
     private static String zeugnis(PackageManager pm, String paket) throws Exception {
         PackageInfo p = pm.getPackageInfo(paket, Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES);
@@ -37,26 +41,27 @@ public class PortemonnaiePlugin extends Plugin {
         if (s == null || s.length != 1) return "";
         StringBuilder h = new StringBuilder(); for (byte b : MessageDigest.getInstance("SHA-256").digest(s[0].toByteArray())) h.append(String.format("%02x", b)); return h.toString();
     }
-    private boolean echt() { return echt(getContext()); }
-    static boolean echt(Context c) {
+    /** Eine der Apps oben, wirklich von uns signiert, und sie kennt die Stelle. */
+    static boolean echt(Context c, String app) {
+        String[] a = null; for (String[] x : APPS) if (x[0].equals(app)) a = x; if (a == null) return false;
         try {
-            PackageManager pm = c.getPackageManager(); if (!pm.getActivityInfo(new ComponentName(APP, STELLE), 0).exported) return false;
-            String z = zeugnis(pm, APP); if (ZEUGNIS.equals(z)) return true;
+            PackageManager pm = c.getPackageManager(); if (!pm.getActivityInfo(stelle(app), 0).exported) return false;
+            String z = zeugnis(pm, app); if (a[1].equals(z)) return true;
             // Nur im Prüfbau (nie in einer veröffentlichten App): beide mit demselben Prüfschlüssel signiert
             return (c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && !z.isEmpty() && z.equals(zeugnis(pm, c.getPackageName()));
         } catch (Exception e) { return false; }
     }
 
-    /** Ist die Private Akte da, und kennt sie diesen Weg? */
-    @PluginMethod public void da(PluginCall call) { call.resolve(new JSObject().put("da", echt()).put("hier", getContext().getPackageName())); }
+    /** Welche dieser Apps sind da und kennen den Weg? */
+    @PluginMethod public void da(PluginCall call) { JSArray l = new JSArray(); for (String[] a : APPS) if (echt(getContext(), a[0])) l.put(new JSObject().put("app", a[0]).put("name", a[2])); call.resolve(new JSObject().put("da", l.length() > 0).put("apps", l).put("hier", getContext().getPackageName())); }
 
     @PluginMethod public void uebergeben(PluginCall call) {
-        String liste = call.getString("liste", ""), server = call.getString("server", "");
+        String liste = call.getString("liste", ""), server = call.getString("server", ""), app = call.getString("app", "");
         // Capacitor legt offene Aufrufe samt ihren Daten ab, solange die andere App vorn ist: der Schlüssel bleibt nicht darin
         call.getData().remove("liste");
         if (liste == null || !liste.matches("[0-9a-f]{64}") || server == null || server.isEmpty()) { call.reject("PORTEMONNAIE_ANGABEN"); return; }
-        if (!echt()) { call.reject("PORTEMONNAIE_FEHLT"); return; }
-        startActivityForResult(call, new Intent().setComponent(new ComponentName(APP, STELLE)).putExtra("v", 1).putExtra("liste", liste).putExtra("server", server), "fertig");
+        if (!echt(getContext(), app)) { call.reject("PORTEMONNAIE_FEHLT"); return; }
+        startActivityForResult(call, new Intent().setComponent(stelle(app)).putExtra("v", 1).putExtra("liste", liste).putExtra("server", server), "fertig");
     }
     /** Der Briefkasten auf diesem Handy (HandyFach), von der eigenen Seite aus. {art, pfad, token, fach, stand, bytes (Base64)} → {status, stand, bytes}. */
     @PluginMethod public void fach(PluginCall call) {

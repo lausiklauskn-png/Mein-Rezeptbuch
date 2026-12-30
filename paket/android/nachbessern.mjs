@@ -50,7 +50,7 @@
 //      startbare Apps (nur ihre Namen, bleibt auf dem Gerät).
 //  14. Portemonnaie (Klaus 29.12.2026, Verbinden ohne Ziffern): das Plugin „Portemonnaie“ aus paket/android/PortemonnaiePlugin.java.vorlage reicht den
 //      Schlüssel der Einkaufsliste an die Private Akte auf demselben Handy weiter (Paketname und Signatur geprüft). Dazu im Manifest <queries> mit
-//      genau diesem Paket (Sichtbarkeit ab Android 11). Seit 0.55.0 ohne Server (Klaus 30.12.2026: „innerhalb des Handys“): HandyLager und HandyFach, ein Briefkasten im eigenen Speicher;
+//      genau diesen Paketen (Private Akte, Familienakte; Sichtbarkeit ab Android 11). Seit 0.55.0 ohne Server (Klaus 30.12.2026: „innerhalb des Handys“): HandyLager und HandyFach, ein Briefkasten im eigenen Speicher;
 //      der Anbieter im Manifest ist exportiert, hinein lässt er nur die Private Akte (Paketname und Signatur).
 // Jede Stelle muss GENAU EINMAL treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich dann geändert).
 //
@@ -106,7 +106,7 @@ if (!m.includes('android.intent.action.SEND')) m = einmal(m, /^([ \t]*)<\/activi
    nachgebessertes Projekt die neuen Filter auch bekommt). */
 if (!m.includes('android:mimeType="application/pdf"')) m = einmal(m, /^([ \t]*)<\/activity>[ \t]*$/m, ['VIEW', 'SEND'].map((a) => `$1    <intent-filter>\n$1        <action android:name="android.intent.action.${a}" />\n$1        <category android:name="android.intent.category.DEFAULT" />\n$1        <data android:mimeType="application/pdf" />\n$1        <data android:mimeType="text/plain" />\n$1    </intent-filter>\n`).join('') + '$&', 'Öffnen mit / Teilen (Bons: application/pdf, text/plain)');
 if (!m.includes('android.speech.RecognitionService')) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, '    <queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService" />\n        </intent>\n    </queries>\n$&', 'Spracheingabe (queries RecognitionService)');
-if (!m.includes('android:name="de.familyprojekt.privateakte"')) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, '    <queries>\n        <package android:name="de.familyprojekt.privateakte" />\n    </queries>\n$&', 'Portemonnaie (queries Private Akte)');
+for (const app of ['de.familyprojekt.privateakte', 'de.familyprojekt.familienakte']) if (!m.includes(`android:name="${app}"`)) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, `    <queries>\n        <package android:name="${app}" />\n    </queries>\n$&`, 'Portemonnaie (queries ' + app + ')');
 if (!m.includes('android.intent.category.LAUNCHER" /></intent>')) m = einmal(m, /^([ \t]*)<\/manifest>[ \t]*$/m, '    <queries>\n        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>\n    </queries>\n$&', 'Laden-App (queries startbare Apps)');
 if (!m.includes('android.permission.SYSTEM_ALERT_WINDOW')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&' + ['SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE'].map((r) => `\n$1<uses-permission android:name="android.permission.${r}" />`).join(''), 'Laden-App-Erlaubnisse');
 if (!m.includes('LadenAppPlugin$Dienst')) m = einmal(m, /^([ \t]*)<\/application>[ \t]*$/m, (_, e) => `${e}    <service android:name=".LadenAppPlugin$Dienst" android:exported="false" android:foregroundServiceType="microphone" />\n${_}`, 'Laden-App-Dienst');

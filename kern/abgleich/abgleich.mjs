@@ -175,7 +175,7 @@ export function abgleich(app) {
   async function annehmen(geheimnisse, name, server, gast = false) { for (const art of Object.keys(ARTEN)) if (geheimnisse[art]) { const a = await neueAblage(art, geheimnisse[art], name, server); a.gast = gast; offen[art]++; abl[art] = a; app.siegel[art] = ''; await festhalten(art); } }
 
   /** Kommt ein Server dazu, endet der Briefkasten auf dem Handy: das Portemonnaie wird danach neu gefragt. Was auf der Liste steht, bleibt. */
-  const hierAlt = () => { const a = abl.liste; return istHandy(a?.server) ? async () => { try { await netzVon(a.server).beenden(await bund(await aufschliessen(a))); } catch { /* bleibt ungenutzt liegen */ } } : async () => {}; };
+  const hierAlt = async () => { if (!istHandy(abl.liste?.server)) return async () => {}; await laeuft?.catch(() => {}); await jetzt().catch(() => {});   /* was dort gerade noch abgehakt wurde, kommt mit */ const a = abl.liste; return a ? async () => { try { await netzVon(a.server).beenden(await bund(await aufschliessen(a))); } catch { /* bleibt ungenutzt liegen */ } } : async () => {}; };
 
   return {
     jetzt, lage, laden: async () => { await laden(); return lage(); }, codeForm,
@@ -199,7 +199,7 @@ export function abgleich(app) {
       const c = zugangLesen(code); if (!c) nein('codeform'); if (c.server && server === VORGABE) server = c.server; const N = netzVon(server);   /* eine eingefügte Einladung nennt den Server selbst */
       const k = await codeKennung(c.code), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(k, bl, app.teilTage);
       try { await N.anlegen(k, await bund(g.buch), app.teilTage); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; }
-      const alt = hierAlt(); await allein(() => annehmen(g, name, server)); await alt(); return jetzt();
+      const alt = await hierAlt(); await allein(() => annehmen(g, name, server)); await alt(); return jetzt();
     },
     /** Nur innerhalb dieses Handys: die Einkaufsliste in den Briefkasten der App selbst, ohne Server und ohne Code. Läuft schon ein Abgleich, bleibt er. */
     async beginnenHier(name, server) {
@@ -214,7 +214,7 @@ export function abgleich(app) {
     async beitreten(nummer, name, fragen, server = VORGABE) {
       const N = netzVon(server), v = (verbindung = { ende: false }), d = await trittBei(N, nummer, { frage: fragen, v, takt: app.takt }); if (!d) return null;
       if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.liste) || (d.buch && !/^[0-9a-f]{64}$/.test(d.buch))) nein('fassung');
-      const alt = hierAlt(); await allein(() => annehmen({ liste: unhex(d.liste), ...(d.buch ? { buch: unhex(d.buch) } : {}) }, name, server, true)); await alt(); return jetzt();
+      const alt = await hierAlt(); await allein(() => annehmen({ liste: unhex(d.liste), ...(d.buch ? { buch: unhex(d.buch) } : {}) }, name, server, true)); await alt(); return jetzt();
     },
     /** Auf demselben Gerät an eine andere App: nur die Einkaufsliste, nie der Schlüssel der Rezepte. Den Weg dorthin sichert die App (Android: Paketname und Signatur); über das Netz geht dieses Paket nie. */
     async uebergeben() {
