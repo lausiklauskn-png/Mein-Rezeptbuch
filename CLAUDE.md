@@ -2955,6 +2955,16 @@ Klaus: *„Es geht Peer-to-Peer, da so und so alles auf dem Handy ist“* · *�
   Aufruf. Bekommt die Private Akte je eine neue Signatur, `ZEUGNIS` hier ändern, umgekehrt `ZEUGNIS` in deren `ListeAnnehmen.java`.
 - Proben: `test/kern-abgleich.test.js` 51, `test/paket-android-portemonnaie.test.js`, `tests/smoke_neu_abgleich.mjs` Teil F. ⚠ Beide Apps zusammen auf einem echten Handy sind ungeprüft.
 
+## 🔢 Vier Ziffern, dann ein Code (Klaus 30.12.2026, PWA 0.60.0, Kern 0.67.0, Zweig `claude/vier-ziffern`)
+
+Klaus: *„länger drauf, dann kommt ein Code, ein 4-stelliger … und dann komme ich auf die vorausgefüllte Seite … mein Rezeptbuch, da soll das genauso funktionieren“* · *„Mach das Rezeptbuch mit den vier Ziffern auch fertig“*. Gebaut von HS-GELD, wie im Portemonnaie der beiden Akten.
+- **Bedienung:** drei Sekunden auf die Überschrift des Fensters drücken (`neu/ziffern.mjs`, `[data-ziffern]`). **Eigene Geräte** (Einstellungen › Sichern › „Mit anderen Geräten abgleichen“): vier Ziffern, dann Gerätename und Code; leer = erstes Gerät, die App gibt den Code. „Weiteres Gerät“ zeigt ihn. **Freunde** (Bibliothek › „Vom Server“): vier Ziffern, dann der Code der gemeinsamen Bibliothek („Freund einladen“ › „Code statt Link“). Der Link gilt weiter.
+- **Vergeben** werden die Ziffern genauso: am verbundenen Gerät drücken, zweimal eingeben. Das darf auf dem Server nur der älteste eingeladene Zugang.
+- **⛔ Regeln:** Die Ziffern öffnen nie Rezepte, sie ersetzen nur Adresse und Einladung. Ohne langen Druck steht nirgends etwas davon, das Gerät merkt sie sich nicht. Zwei Sorten Code (`kern/abgleich/tuer.mjs`, `geraete` und `buecher`) mit eigenen Prüfzeichen: vertippt oder verwechselt fällt auf, ohne den Server zu fragen. **Der Code der eigenen Geräte öffnet Liste und Rezepte, also nie an Freunde.** Kein Code geht zum Server. Eine neue gemeinsame Bibliothek geht nur mit einer Einladung, weil ihre Bücher liegen bleiben.
+- **⛔ Gäste vergeben keine Ziffern:** Wer nur die Einkaufsliste hat oder als Freund in der Bibliothek ist, hängt auf dem Server am Zugang des Besitzers. Die App sperrt es (`besitzer`); der Server muss es selbst können.
+- Braucht Datei-Post mit `freischalten.mjs` und einem Schein, der für beide Fächer (`liste`, `buch`) gilt. Die alte Verbindung mit kurzer Zahl und Prüfzahl heißt jetzt „Geräte nebeneinander“ und gilt weiter, auch für „Nur die Einkaufsliste“.
+- Proben: `test/kern-tuer.test.js` 7, `tests/smoke_neu_vierziffern.mjs` (vier Browser; GEGEN=1…3 → rot). ⚠ Kein echtes Gerät, nicht der echte Server. Mein Mixarium hat es noch nicht (Kern per Pin).
+
 ## 👥 Gemeinsame Bücher auf dem Server (Klaus 29.12.2026, PWA 0.47.0, Kern 0.59.0, Zweig `claude/gemeinsame-buecher`)
 
 Klaus: *„feste Rezepte, die in der Bibliothek sind … über das Plus … aus sonst woher holen, von meinem Rechner oder vom Server … ein geteilter, jeder hat Zugang“*. Gebaut von HS-NEU.

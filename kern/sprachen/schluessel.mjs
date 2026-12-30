@@ -34,7 +34,7 @@ export const AUSSEN = {
  *  'NAME' nimmt die ganze Konstante aus, 'NAME.feld' nur die Listen hinter diesem Feld. */
 export const KEIN_PAAR = {
   'oberflaeche/sprache.mjs': ['SPRACHEN', 'ORT'], 'oberflaeche/diktat.mjs': ['SPRECH_SPRACHEN', 'BEFEHLE'], 'oberflaeche/geraete.mjs': ['GERAETE.worte'],
-  'modell/einheiten.mjs': ['SYSTEME'], 'modell/doppel.mjs': ['BILD_FELDER'], 'modell/prospekt.mjs': ['KETTEN', 'FAMILIEN', 'WEITERE', 'MEHRDEUTIG'], 'ausgabe/ausgabe.mjs': ['LIEFERUNG'], 'suche/bedeutung.mjs': ['BAUSTEINE', 'SYNONYME'],
+  'modell/einheiten.mjs': ['SYSTEME'], 'modell/doppel.mjs': ['BILD_FELDER'], 'abgleich/tuer.mjs': ['SORTEN'], 'modell/prospekt.mjs': ['KETTEN', 'FAMILIEN', 'WEITERE', 'MEHRDEUTIG'], 'ausgabe/ausgabe.mjs': ['LIEFERUNG'], 'suche/bedeutung.mjs': ['BAUSTEINE', 'SYNONYME'],
   'oberflaeche/spracherkennung.mjs': ['PROBESAETZE'],   /* je Sprache zwei Probesätze fürs Testfeld, keine Übersetzungspaare */
   'oberflaeche/tresorordner.mjs': ['BON_ENDUNGEN'],   /* Dateiendungen der Bons, keine Texte */
 };
