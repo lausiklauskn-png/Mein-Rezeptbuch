@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.52.0';
+const FASSUNG = '0.53.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -217,8 +217,11 @@ let toastUhr = null;
 function melde(text, knopf, tun) {
   const t = $('toast'); t.innerHTML = `<span>${esc(text)}</span>` + (knopf ? `<button data-a="toast-tun">${esc(knopf)}</button>` : '');   /* der Text kürzt sich mit „…“, der Knopf bleibt immer ganz im Bild */
   t.title = text;
-  const zurueck = tun && (E.abgleich || E.regal) && knopf === L('Rückgängig', 'Undo') ? Date.now() : null;   /* Abgleich: „Rückgängig“ setzt einen alten Stand zurück. Was inzwischen von einem anderen Gerät kam, muss darin wieder stehen, sonst gälte es als hier gelöscht. */
-  toastTun = zurueck == null ? tun || null : () => { const r = tun(), nach = () => { if (Z.regal && RG.zuletzt >= zurueck - 5000) { Z.regal = { ...Z.regal, s: '' }; sichern(); }   /* inzwischen kam etwas vom gemeinsamen Buch: der alte Stand kennt es nicht, es gilt nicht als weggenommen */ if (ABG.ui?.nachtragen(zurueck)) { sichern(); zeichne(true); } }; if (r?.then) r.then(nach, nach); else nach(); return r; }; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
+  toastTun = tun && knopf === L('Rückgängig', 'Undo') ? zurueckMit(tun) : tun || null; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
+}
+function zurueckMit(tun) {
+  const zurueck = E.abgleich || E.regal ? Date.now() : null;   /* Abgleich: „Rückgängig“ setzt einen alten Stand zurück. Was inzwischen von einem anderen Gerät kam, muss darin wieder stehen, sonst gälte es als hier gelöscht. */
+  return zurueck == null ? tun : () => { const r = tun(), nach = () => { if (Z.regal && RG.zuletzt >= zurueck - 5000) { Z.regal = { ...Z.regal, s: '' }; sichern(); }   /* inzwischen kam etwas vom gemeinsamen Buch: der alte Stand kennt es nicht, es gilt nicht als weggenommen */ if (ABG.ui?.nachtragen(zurueck)) { sichern(); zeichne(true); } }; if (r?.then) r.then(nach, nach); else nach(); return r; };
 }
 let toastTun = null;
 
@@ -884,7 +887,7 @@ function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einka
 const ekNeuZahl = () => { const n = E.ekNeu; if (!n || !Object.keys(n).length) return 0; const da = new Set(ekZeilen().map((x) => x.schluessel)); return Object.keys(n).filter((k) => da.has(k) && !Z.einkauf.haken[k]).length; };
 const ekNeuZeigen = () => { document.body.classList.toggle('ek-neu-da', ekNeuZahl() > 0); };
 const EKZ = { m: null, laedt: null };
-const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, wischFrei: (el, x, y) => !rolltQuer(el) && !amRand(x, y) && !flInZone(x, y), aufraeumen: ekAufraeumen, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, E: () => E, spr, neuZahl: ekNeuZahl, sprechenGeht: () => SR.moeglich(), hoeren: (feld, stand, ziel) => (async () => { if (!(await SR.mikro('diktat'))) { (EKZ.m?.sagen || melde)(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(feld, spr(), stand, { beiFehler: (satz) => (EKZ.m?.sagen || melde)(satz), ...SR.diktatWahl(spr(), ziel) }); })(), hoertZu: diktatLaeuft, hoerenAus: diktatAus, abgleich: () => (E.abgleich ? ABG.ui?.lage() || {} : null), druckKnopf: (a) => ZU.druckKnopf(a) })))));
+const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, wischFrei: (el, x, y) => !rolltQuer(el) && !amRand(x, y) && !flInZone(x, y), aufraeumen: ekAufraeumen, zurueckMit, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, E: () => E, spr, neuZahl: ekNeuZahl, sprechenGeht: () => SR.moeglich(), hoeren: (feld, stand, ziel) => (async () => { if (!(await SR.mikro('diktat'))) { (EKZ.m?.sagen || melde)(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(feld, spr(), stand, { beiFehler: (satz) => (EKZ.m?.sagen || melde)(satz), ...SR.diktatWahl(spr(), ziel) }); })(), hoertZu: diktatLaeuft, hoerenAus: diktatAus, abgleich: () => (E.abgleich ? ABG.ui?.lage() || {} : null), druckKnopf: (a) => ZU.druckKnopf(a) })))));
 function einkaufHtml() {
   if (EKZ.m) return EKZ.m.html();
   ekZiehen().then(() => { if (s.ansicht === 'einkauf') zeichne(); });

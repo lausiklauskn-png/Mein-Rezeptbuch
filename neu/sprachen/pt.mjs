@@ -150,6 +150,7 @@ export default {
   'Zu den Rezepten': 'Para as receitas',
   'Zum Wochenplan': 'Para o plano semanal',
   '{0} von der Liste nehmen': 'Retirar {0} da lista',
+  'Doch behalten': 'Manter',
   '{0} ändern': 'Alterar {0}',
   '„{0}“ entfernt': '“{0}” removido',
   'Laden': 'Loja',

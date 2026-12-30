@@ -3,10 +3,10 @@ package {appId};
 // Prospekt des Ladens in der APK (Klaus 30.12.2026: „halbtransparent über der Prospektfläche, die vollflächig auf dem Handy zu sehen ist, eine Spracheingabe“).
 // Die fremde Seite läuft in einer EIGENEN WebView über der App, so wie sie ist: nichts wird herausgelesen, gespeichert oder verändert, und sie bekommt keine Brücke zur App (kein
 // addJavascriptInterface, kein Skript hinein). Die App darunter läuft weiter; sie hört zu und schreibt auf die Liste, diese Fläche zeigt nur an.
-//  · oeffnen {url, zu, sprechen, hinweis, fehler}   nur https
-//  · sage {text, an, rueck}                          Zeile unten, Mikrofon an/aus, Wort für „Rückgängig“ (leer: kein Knopf)
+//  · oeffnen {url, zu, sprechen, gut, hinweis, fehler}   nur https
+//  · sage {text, an, rueck}                          Zeile unten, Mikrofon an/aus, Wort für „Rückgängig“ (leer: weder dieser Knopf noch der Haken)
 //  · schliessen
-//  Ereignisse: "mikro" (Mikrofon angetippt), "zurueck" („Rückgängig“ angetippt), "zu" (geschlossen, auch über Zurück)
+//  Ereignisse: "mikro" (Mikrofon angetippt), "zurueck" („Rückgängig“ angetippt), "gut" (Haken angetippt), "zu" (geschlossen, auch über Zurück)
 // Standort, Dateien, Kamera und Mikrofon gibt es für die fremde Seite nicht. Keine Stelle im Manifest, keine Sonderrechte.
 
 import android.app.Activity;
@@ -42,10 +42,11 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "Prospekt")
 public class ProspektPlugin extends Plugin {
-    static final int GRUND = 0x99201810, KNOPF = 0xB3A3470B, HOERT = 0xD9C62828;   // halbdurchsichtig: der Prospekt bleibt darunter zu sehen
+    static final int GRUND = 0x99201810, KNOPF = 0xB3A3470B, HOERT = 0xD9C62828, GUT = 0xD92F6A4A;   // halbdurchsichtig: der Prospekt bleibt darunter zu sehen
     private FrameLayout decke;
     private WebView seite;
-    private TextView zeile, rueck;
+    private TextView zeile, rueck, haken;
+    private LinearLayout antwort;
     private ImageButton mikro;
     private OnBackPressedCallback zurueck;
 
@@ -55,11 +56,11 @@ public class ProspektPlugin extends Plugin {
 
     @PluginMethod
     public void oeffnen(PluginCall call) {
-        final String url = call.getString("url", ""), zu = call.getString("zu", ""), sprechen = call.getString("sprechen", ""), hinweis = call.getString("hinweis", ""), fehler = call.getString("fehler", "");
+        final String url = call.getString("url", ""), zu = call.getString("zu", ""), sprechen = call.getString("sprechen", ""), gut = call.getString("gut", ""), hinweis = call.getString("hinweis", ""), fehler = call.getString("fehler", "");
         if (!sicher(url)) { call.reject("PROSPEKT_ADRESSE"); return; }
         final Activity a = getActivity();
         a.runOnUiThread(() -> {
-            try { abbauen(); bauen(url, zu, sprechen, hinweis, fehler); call.resolve(); }
+            try { abbauen(); bauen(url, zu, sprechen, gut, hinweis, fehler); call.resolve(); }
             catch (Exception e) { abbauen(); call.reject("PROSPEKT_FEHLER"); }   // etwa keine WebView auf dem Gerät: die App öffnet dann den Browser
         });
     }
@@ -71,7 +72,7 @@ public class ProspektPlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (decke != null) {
                 if (text != null) zeile.setText(text);
-                if (wort != null) { rueck.setText(wort); rueck.setVisibility(wort.isEmpty() ? View.GONE : View.VISIBLE); }
+                if (wort != null) { rueck.setText(wort); antwort.setVisibility(wort.isEmpty() ? View.GONE : View.VISIBLE); }
                 if (an != null) { mikro.setBackground(flaeche(an ? HOERT : KNOPF, dp(30))); mikro.setSelected(an); }
             }
             call.resolve();
@@ -81,7 +82,7 @@ public class ProspektPlugin extends Plugin {
     @PluginMethod
     public void schliessen(PluginCall call) { getActivity().runOnUiThread(() -> { zumachen(); call.resolve(); }); }
 
-    private void bauen(String url, String zu, String sprechen, String hinweis, String fehler) {
+    private void bauen(String url, String zu, String sprechen, String gut, String hinweis, String fehler) {
         final Activity a = getActivity();
         decke = new FrameLayout(a); decke.setBackgroundColor(Color.WHITE); decke.setClickable(true);
         seite = new WebView(a);
@@ -107,9 +108,16 @@ public class ProspektPlugin extends Plugin {
 
         LinearLayout leiste = new LinearLayout(a); leiste.setGravity(Gravity.CENTER_VERTICAL); leiste.setBackground(flaeche(GRUND, dp(32))); leiste.setPadding(dp(18), dp(4), dp(4), dp(4));
         zeile = new TextView(a); zeile.setTextColor(Color.WHITE); zeile.setTextSize(15); zeile.setMaxLines(2); zeile.setEllipsize(TextUtils.TruncateAt.END); zeile.setText(hinweis); zeile.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        leiste.addView(zeile, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        rueck = new TextView(a); rueck.setTextColor(Color.WHITE); rueck.setTextSize(14); rueck.setTypeface(null, android.graphics.Typeface.BOLD); rueck.setGravity(Gravity.CENTER); rueck.setMinHeight(dp(44)); rueck.setPadding(dp(12), 0, dp(12), 0); rueck.setVisibility(View.GONE);
-        rueck.setOnClickListener(v -> notifyListeners("zurueck", new JSObject())); leiste.addView(rueck, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        // Text oben, darunter „Rückgängig“ und der Haken weit auseinander (Klaus 30.12.2026: aus Versehen auf „Rückgängig“ gekommen und alles noch einmal gesprochen)
+        LinearLayout mitte = new LinearLayout(a); mitte.setOrientation(LinearLayout.VERTICAL); mitte.setPadding(0, dp(4), dp(8), dp(4));
+        mitte.addView(zeile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        antwort = new LinearLayout(a); antwort.setGravity(Gravity.CENTER_VERTICAL); antwort.setVisibility(View.GONE); mitte.addView(antwort, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        leiste.addView(mitte, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        rueck = new TextView(a); rueck.setTextColor(Color.WHITE); rueck.setTextSize(14); rueck.setTypeface(null, android.graphics.Typeface.BOLD); rueck.setGravity(Gravity.CENTER); rueck.setMinHeight(dp(44)); rueck.setPadding(0, 0, dp(12), 0);
+        rueck.setOnClickListener(v -> notifyListeners("zurueck", new JSObject())); antwort.addView(rueck, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
+        antwort.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
+        haken = new TextView(a); haken.setText("\u2713"); haken.setTextColor(Color.WHITE); haken.setTextSize(22); haken.setTypeface(null, android.graphics.Typeface.BOLD); haken.setGravity(Gravity.CENTER); haken.setBackground(flaeche(GUT, dp(22))); haken.setContentDescription(gut);
+        haken.setOnClickListener(v -> notifyListeners("gut", new JSObject())); antwort.addView(haken, new LinearLayout.LayoutParams(dp(64), dp(44)));
         mikro = new ImageButton(a); mikro.setImageResource(android.R.drawable.ic_btn_speak_now); mikro.setColorFilter(Color.WHITE); mikro.setScaleType(ImageView.ScaleType.CENTER); mikro.setBackground(flaeche(KNOPF, dp(30))); mikro.setContentDescription(sprechen);
         mikro.setOnClickListener(v -> notifyListeners("mikro", new JSObject())); leiste.addView(mikro, new LinearLayout.LayoutParams(dp(60), dp(60)));
         FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM); ll.setMargins(dp(12), 0, dp(12), dp(14)); decke.addView(leiste, ll);
@@ -130,7 +138,7 @@ public class ProspektPlugin extends Plugin {
         if (decke != null && decke.getParent() instanceof ViewGroup) ((ViewGroup) decke.getParent()).removeView(decke);
         if (seite != null) { seite.stopLoading(); decke.removeView(seite); seite.destroy(); seite = null; }
         if (decke != null) getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        decke = null; zeile = null; rueck = null; mikro = null;
+        decke = null; zeile = null; rueck = null; haken = null; antwort = null; mikro = null;
     }
 
     @Override protected void handleOnPause() { super.handleOnPause(); if (seite != null) seite.onPause(); }

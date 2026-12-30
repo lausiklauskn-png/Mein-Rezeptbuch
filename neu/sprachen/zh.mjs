@@ -150,6 +150,7 @@ export default {
   'Zu den Rezepten': '前往食谱',
   'Zum Wochenplan': '前往周计划',
   '{0} von der Liste nehmen': '从清单中移除 {0}',
+  'Doch behalten': '还是保留',
   '{0} ändern': '修改{0}',
   '„{0}“ entfernt': '已移除“{0}”',
   'Laden': '商店',

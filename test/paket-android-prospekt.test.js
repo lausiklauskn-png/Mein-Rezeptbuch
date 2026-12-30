@@ -31,6 +31,7 @@ test('Prospekt: eingesetzt, einmal angemeldet; die fremde Seite bekommt nichts v
     assert.match(p, new RegExp('^package ' + ID.replace(/\./g, '\\.') + ';')); assert.doesNotMatch(p, /\{appId\}/); assert.equal((readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(ProspektPlugin\.class\)/g) || []).length, 1); assert.doesNotMatch(manifest(o), /Prospekt/);
     const code = p.replace(/^\s*\/\/.*$/gm, ''); assert.doesNotMatch(code, /addJavascriptInterface|evaluateJavascript|loadData|Log\.|FileOutputStream|getCookie/, 'keine Brücke, kein Skript hinein, nichts herausgelesen');
     assert.match(code, /if \(!sicher\(url\)\)/); assert.match(code, /return !sicher\(r\.getUrl/, 'nur https'); for (const x of ['setAllowFileAccess(false)', 'setAllowContentAccess(false)', 'setGeolocationEnabled(false)', 'MIXED_CONTENT_NEVER_ALLOW', 'r.deny()']) assert.ok(code.includes(x), x);
+    assert.match(code, /notifyListeners\("gut"/, 'der Haken'); assert.ok(code.indexOf('antwort.addView(rueck') < code.indexOf('antwort.addView(new View(a)') && code.indexOf('antwort.addView(new View(a)') < code.indexOf('antwort.addView(haken'), '„Rückgängig“ links, der Haken rechts, Platz dazwischen');
     assert.match(code, /onRenderProcessGone[^}]*return true/, 'stürzt die fremde Seite ab, bleibt die App'); assert.match(code, /handleOnDestroy\(\) \{ abbauen\(\)/);
   } finally { rmSync(o, { recursive: true, force: true }); }
 });

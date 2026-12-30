@@ -79,15 +79,19 @@ export function einkaufZiehen(app) {
      wird hier in der App wie immer; das Plugin zeigt nur an (paket/android/ProspektPlugin.java.vorlage). Im Browser und unter Windows geht das nicht, dort öffnet der Link wie bisher. */
   const prospektBruecke = () => { try { const c = globalThis.Capacitor; return c?.isNativePlatform?.() && c.isPluginAvailable?.('Prospekt') ? c.Plugins?.Prospekt || null : null; } catch { return null; } };
   let prosp = null, prospHoert = false;
-  const sagen = (text, wort = '', tun = null) => { if (!prosp) { melde(text, wort, tun || undefined); return; } prosp.tun = tun; prospektBruecke()?.sage({ text, rueck: tun ? wort : '' }); };
+  const sagen = (text, wort = '', tun = null) => { if (!prosp) { melde(text, wort, tun || undefined); return; } prosp.tun = tun && app.zurueckMit(tun); prosp.text = text; prosp.wort = wort; prosp.doch = null; prospektBruecke()?.sage({ text, rueck: tun ? wort : '' }); };
   async function prospektAuf(l, url) {
     const P = prospektBruecke(), feld = document.createElement('input'); feld.id = 'ek-prosp-feld'; feld.hidden = true; feld.setAttribute('aria-hidden', 'true');
     if (!prospHoert) { prospHoert = true;
       P.addListener('mikro', () => { const o = prosp; if (!o) return; if (!app.sprechenGeht()) { sagen(L('Hier gibt es keine Spracheingabe.', 'There is no voice input here.')); return; } A['ek-sprich']({ dataset: { feld: '#ek-prosp-feld', l: o.l }, setAttribute: (n, w) => { const an = w === 'true'; prospektBruecke()?.sage({ an, ...(an ? { text: L('Ich höre zu …', 'Listening …'), rueck: '' } : {}) }); } }); });
-      P.addListener('zurueck', () => { const t = prosp?.tun; if (!t) return; prosp.tun = null; t(); prospektBruecke()?.sage({ text: L('Zurückgenommen', 'Undone'), rueck: '' }); });
+      /* Aus Versehen „Rückgängig“ angetippt (Klaus 30.12.2026: „muss ich es nochmal einsprechen“): derselbe Knopf holt es zurück. */
+      P.addListener('zurueck', () => { const o = prosp; if (!o) return; if (o.doch) { const d = o.doch; o.doch = null; d(); return; } const t = o.tun; if (!t) return; o.tun = null; const { text, wort } = o, nach = app.Z().einkauf; t();
+        o.doch = app.zurueckMit(() => { const vor = app.Z().einkauf; app.setzeEinkauf(nach); sichern(); zeichne(); sagen(text, wort, () => { app.setzeEinkauf(vor); sichern(); zeichne(); }); }); prospektBruecke()?.sage({ text: L('Zurückgenommen', 'Undone') + ': ' + text, rueck: L('Doch behalten', 'Keep it') }); });
+      /* Der Haken: passt so, die Leiste ist frei für das Nächste. */
+      P.addListener('gut', () => { if (!prosp) return; prosp.tun = prosp.doch = null; prospektBruecke()?.sage({ text: prosp.hinweis, rueck: '' }); });
       P.addListener('zu', () => prospektZu()); }
-    prospektZu(); prosp = { l, feld, tun: null }; document.body.appendChild(feld); feld.addEventListener('input', () => { if (feld.value.trim()) prospektBruecke()?.sage({ text: feld.value }); });
-    try { await P.oeffnen({ url, zu: L('Prospekt schließen', 'Close the leaflet'), sprechen: L('Sprechen', 'Speak'), hinweis: fuelle(L('Für {0} sprechen, z. B. „Mandarinen für 3,99 €“', 'Speak for {0}, e.g. “oranges for 3.99 €”'), ladenName(l)), fehler: L('Der Prospekt lädt nicht. Ist das Internet an?', 'The leaflet does not load. Is the internet on?') }); }
+    prospektZu(); prosp = { l, feld, tun: null, hinweis: fuelle(L('Für {0} sprechen, z. B. „Mandarinen für 3,99 €“', 'Speak for {0}, e.g. “oranges for 3.99 €”'), ladenName(l)) }; document.body.appendChild(feld); feld.addEventListener('input', () => { if (feld.value.trim()) prospektBruecke()?.sage({ text: feld.value }); });
+    try { await P.oeffnen({ url, zu: L('Prospekt schließen', 'Close the leaflet'), sprechen: L('Sprechen', 'Speak'), gut: L('Fertig', 'Done'), hinweis: prosp.hinweis, fehler: L('Der Prospekt lädt nicht. Ist das Internet an?', 'The leaflet does not load. Is the internet on?') }); }
     catch { prospektZu(); globalThis.open?.(url, '_blank', 'noopener,noreferrer'); }
   }
   function prospektZu() { if (!prosp) return; if (app.hoertZu(prosp.feld)) app.hoerenAus(); prosp.feld.remove(); prosp = null; }
@@ -146,6 +150,8 @@ export function einkaufZiehen(app) {
   };
   async function gesagt(saetze, laden, gid = null) {
     const { einkaufBefehl, zeileFinden } = await import('../kern/modell/einkauf-sprache.mjs'), vorher = app.Z().einkauf, hol = () => app.Z().einkauf, setz = (x) => app.setzeEinkauf(x), kennung = (n) => ladenListe(hol()).find((l) => ladenName(l) === n || l === n) || null;
+    /* „Butter“ steht schon da, jetzt „zweimal Butter“: die Zeile bekommt ihre Zahl, keine zweite Zeile. */
+    const mitZahl = (text) => { const v = zeigen(text), x = v.menge && hol().eigene.find((y) => !hol().haken['eig:' + y.id] && y.text.trim().toLowerCase() === v.name.toLowerCase()); if (!x) return null; setz({ ...hol(), eigene: hol().eigene.map((y) => (y === x ? { ...y, text } : y)) }); return hol().eigene.find((y) => y.id === x.id); };
     const legeAn = (n) => { const a = ladenNeu(hol(), n); if (a.neu) setz(a.lae); return a; }, inLaden = (k, l) => { if (l && (l !== ladenListe(hol())[0] || ladenVon(hol(), k) !== l)) setz(zeilenInLaden(hol(), [k], l)); }, getan = [], nicht = [];
     if (laden) aktiv = { l: laden, g: gid || (aktiv?.l === laden ? aktiv.g : null) };
     for (const b of saetze.flatMap((t) => einkaufBefehl(t, { laeden: ladenListe(vorher).map(ladenName), sprache: spr(), abteilungen: abts().map((g) => ({ id: g.id, name: heisst(g) })) }))) {
@@ -159,7 +165,7 @@ export function einkaufZiehen(app) {
       if (zeile && b.gruppe) { setz(zuordnen(hol(), zeile, b.gruppe)); getan.push(`${zeile.name} → ${abtName(b.gruppe)}`); continue; }
       const genannt = b.neu || b.neuerLaden ? legeAn(b.laden).name : b.laden && kennung(b.laden), hier = ladenListe(hol()).includes(aktiv?.l) ? aktiv.l : null, ziel = genannt || hier;
       if (zeile) { inLaden(zeile.schluessel, genannt); getan.push(`${zeile.name} → ${ladenName(genannt)}`); continue; }
-      const da = hol().eigene.find((x) => x.text.toLowerCase() === b.text.toLowerCase() && !hol().haken['eig:' + x.id]); let k = da && 'eig:' + da.id; if (!da) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); k = 'eig:' + id; setz({ ...hol(), eigene: [...hol().eigene, { id, text: b.text, ...(b.preis ? { preis: b.preis } : {}) }] }); } else if (b.preis && da.preis !== b.preis) setz({ ...hol(), eigene: hol().eigene.map((x) => (x.id === da.id ? { ...x, preis: b.preis } : x)) });
+      const da = hol().eigene.find((x) => x.text.toLowerCase() === b.text.toLowerCase() && !hol().haken['eig:' + x.id]) || mitZahl(b.text); let k = da && 'eig:' + da.id; if (!da) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); k = 'eig:' + id; setz({ ...hol(), eigene: [...hol().eigene, { id, text: b.text, ...(b.preis ? { preis: b.preis } : {}) }] }); } else if (b.preis && da.preis !== b.preis) setz({ ...hol(), eigene: hol().eigene.map((x) => (x.id === da.id ? { ...x, preis: b.preis } : x)) });
       const g = b.gruppe || (!genannt || genannt === hier ? aktivIn(hier) : null); inLaden(k, ziel); if (g) setz(zuordnen(hol(), { schluessel: k, name: b.text, eigen: true }, g)); const steht = zeilen().find((x) => x.schluessel === k); getan.push(`+ ${b.text}${b.preis ? ' ' + b.preis : ''} · ${abtName(hol().zuGruppe?.[k] || steht.gruppe)}` + (ziel && ladenListe(hol()).length > 1 ? ` · ${ladenName(ziel)}` : ''));
     }
     if (getan.length) { sichern(); zeichne(); }

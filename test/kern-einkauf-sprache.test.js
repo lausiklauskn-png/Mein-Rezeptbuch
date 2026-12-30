@@ -1,7 +1,7 @@
 // Einkaufsliste per Sprache (Klaus 29.12.2026). Alles erfunden.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { einkaufBefehl, zeileFinden, ladenFinden, postenTeilen } from '../kern/modell/einkauf-sprache.mjs';
+import { einkaufBefehl, zeileFinden, ladenFinden, postenTeilen, postenName } from '../kern/modell/einkauf-sprache.mjs';
 
 const L = ['Supermarkt', 'Fischladen', 'Drogerie Muster'];
 const b = (t, mehr = {}) => einkaufBefehl(t, { laeden: L, laden: null, sprache: 'de', ...mehr });
@@ -51,4 +51,13 @@ test('Abteilungen per Sprache (Klaus 30.12.2026)', () => {
   assert.deepEqual(a('Verschiebe Milch in die Obstabteilung'), ['zuordnen|Milch||obst']); assert.deepEqual(a('Verschiebe Tomaten zu Gemüse'), ['zuordnen|Tomaten||gemuese']); assert.deepEqual(a('Ordne Lachs der Abteilung Fisch zu'), ['zuordnen|Lachs||fleisch']);
   assert.deepEqual(a('Füge Äpfel und Birnen in die Obstabteilung hinzu', { laden: 'Fischladen' }), ['dazu|Äpfel|Fischladen|obst', 'dazu|Birnen|Fischladen|obst']);
   assert.deepEqual(a('Thunfisch in Öl'), ['dazu|Thunfisch in Öl||']); assert.deepEqual(a('Joghurt mit Obst'), ['dazu|Joghurt mit Obst||']); assert.deepEqual(a('Verschiebe Milch in den Fischladen'), ['zuordnen|Milch|Fischladen|']);
+});
+test('Gesprochene Menge: „einmal“, „mal“, Zahlwörter, halbe, hinten genannt', () => {
+  const de = (t) => einkaufBefehl(t).map((x) => x.text), en = (t) => einkaufBefehl(t, { sprache: 'en' }).map((x) => x.text);
+  for (const [t, soll] of [['einmal Kartoffeln', '1 Kartoffeln'], ['ein mal Kartoffeln', '1 Kartoffeln'], ['1 mal Kartoffeln', '1 Kartoffeln'], ['3x Joghurt', '3 Joghurt'], ['Füge zweimal Milch hinzu', '2 Milch'], ['noch einmal Butter', '1 Butter'], ['eine Gurke', '1 Gurke'], ['fünfhundert Gramm Hackfleisch', '500 Gramm Hackfleisch'], ['hundertfünfzig Gramm Käse', '150 Gramm Käse'],
+    ['fünfundzwanzig Teelichter', '25 Teelichter'], ['fünfzehn Brötchen', '15 Brötchen'], ['ein halbes Kilo Zwiebeln', '½ Kilo Zwiebeln'], ['anderthalb Liter Milch', '1 ½ Liter Milch'], ['zweieinhalb Kilo Mehl', '2 ½ Kilo Mehl'], ['ein Dutzend Eier', '12 Eier'], ['ein halbes Dutzend Eier', '6 Eier'], ['einmal ein Kilo Kartoffeln', '1 Kilo Kartoffeln'], ['zweimal ein Kilo Mehl', '2 Kilo Mehl'], ['zweimal 500 Gramm Nudeln', '2 x 500 Gramm Nudeln'],
+    ['Kartoffeln zwei Kilo', '2 Kilo Kartoffeln'], ['Butter einmal', '1 Butter'], ['ein paar Bananen', 'Bananen']]) assert.deepEqual(de(t), [soll], t);
+  for (const t of ['Einmalhandschuhe', 'Vitamin B 12', 'Milch', 'Achtkornbrot', 'Dreikönigskuchen', 'Einlegegurken', '7up', 'Mandelmilch']) assert.deepEqual(de(t), [t[0].toUpperCase() + t.slice(1)], t);
+  assert.deepEqual(de('dreimal Joghurt, einmal Butter und zwei Liter Milch'), ['3 Joghurt', '1 Butter', '2 Liter Milch']); assert.deepEqual(en('twice milk and a dozen eggs'), ['2 milk', '12 eggs'].map((x) => x)); assert.deepEqual(en('half a kilo of potatoes'), ['½ kilo of potatoes']);
+  assert.equal(postenName('1 ½ Liter Milch'), 'milch'); assert.equal(zeileFinden([{ schluessel: 'a', name: '1 Kartoffeln' }], 'Kartoffeln')?.schluessel, 'a');
 });

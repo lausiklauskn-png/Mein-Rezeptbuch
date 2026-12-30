@@ -151,6 +151,7 @@ export default {
   'Zu den Rezepten': 'Ir a las recetas',
   'Zum Wochenplan': 'Ir al plan semanal',
   '{0} von der Liste nehmen': 'Quitar {0} de la lista',
+  'Doch behalten': 'Conservarlo',
   '{0} ändern': 'Cambiar {0}',
   '„{0}“ entfernt': '«{0}» quitado',
   'Laden': 'Tienda',

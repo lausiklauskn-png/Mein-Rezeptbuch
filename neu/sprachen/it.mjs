@@ -151,6 +151,7 @@ export default {
   'Zu den Rezepten': 'Vai alle ricette',
   'Zum Wochenplan': 'Vai al piano',
   '{0} von der Liste nehmen': 'Togli {0} dalla lista',
+  'Doch behalten': 'Tenerlo',
   '{0} ändern': 'Modificare {0}',
   '„{0}“ entfernt': '«{0}» tolto',
   'Laden': 'Negozio',
