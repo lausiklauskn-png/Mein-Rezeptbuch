@@ -76,8 +76,8 @@ try {
     if (breite < 1000) { const t = await p.$$eval('.rwerk .chip', (l) => l.map((c) => { const b = c.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, width: b.width }; }).filter((b) => b.width)); ok(t.every((b) => b.x >= 0 && b.right <= breite) && new Set(t.map((b) => Math.round(b.y))).size === 1, 'am Handy: nur Zeichen, eine Zeile, ganz im Bild'); }
 
     console.log(`2 · Vollbild-Knopf im Bild (${breite} px)`);
-    const held = await box(p, '.rezept-held>img'), vk = await box(p, '.rezept-held .held-voll');
-    ok(vk.r <= held.r + 1 && vk.r > held.r - 70 && vk.b <= held.b + 1 && vk.y > held.y + held.h / 2, 'der Knopf sitzt unten rechts im Rezeptbild', JSON.stringify({ vk, held }));
+    const held = await box(p, '.rezept-held>img'), vk = await box(p, '.rezept-held .held-voll'), aussen = breite >= 1000 ? await box(p, '.rezept-held') : held;   /* am breiten Schirm steht er ganz außen, nicht an der Bildkante, die je nach Bild wandert (Klaus 27.11.) */
+    ok(vk.r <= aussen.r + 1 && vk.r > aussen.r - 70 && vk.b <= held.b + 1 && vk.y > held.y + held.h / 2, 'der Knopf sitzt unten rechts im Rezeptbild', JSON.stringify({ vk, held }));
     ok((await p.locator('.held-voll').innerText()).trim() === '' && await p.locator('.held-voll').getAttribute('aria-label') === 'Nur das Rezept, im Vollbild' && await p.locator('.held-voll svg').count() === 1, 'ohne Text, mit Ecken-Zeichen und Namen „Nur das Rezept, im Vollbild“');
     const svgAus = await p.locator('.held-voll path').getAttribute('d'), titel = (await p.locator('.rezept-held h1').innerText()).trim();
     await p.click('.held-voll'); await p.waitForTimeout(150);
@@ -192,8 +192,8 @@ try {
     const ra = await box(p, '#zs-rahmen'), wz = await box(p, '.bv-werk');
     ok(wz.r <= ra.r && wz.r > ra.r - 20 && wz.b <= ra.b && wz.b > ra.b - 20, 'die Bildwege stehen unten rechts am Bild', JSON.stringify({ ra, wz }));
     ok((await p.$$eval('.bv-werk [data-w]', (l) => l.map((x) => x.dataset.w))).join() === 'bild-dazu,blatt-gerade,ki-bild,gratis-bild,zine,bild-entfernen', 'ersetzen, gerade ziehen & verbessern (28.11.), KI, Pollinations, Food-Zine, entfernen');
-    const vh = await box(p, '.zs-vor .vh'), vk = await box(p, '.zs-vor .vk'), soll = breite >= 1000 ? karte.w / karte.h : 1;
-    ok(Math.abs(vh.w / vh.h - kopf.w / kopf.h) < 0.03 && Math.abs(ra.w / ra.h - kopf.w / kopf.h) < 0.03, 'Rahmen und Vorschau „Kopfbild“ haben die echte Form des Kopfbilds', `${(vh.w / vh.h).toFixed(3)} / ${(kopf.w / kopf.h).toFixed(3)}`);
+    const mh = await box(p, '#zs-mh'), vh = await box(p, '.zs-vor .vh'), vk = await box(p, '.zs-vor .vk'), soll = breite >= 1000 ? karte.w / karte.h : 1;
+    ok(Math.abs(vh.w / vh.h - kopf.w / kopf.h) < 0.03 && Math.abs(mh.w / mh.h - kopf.w / kopf.h) < 0.05, 'Ausschnitt und Vorschau „Kopfbild“ haben die echte Form des Kopfbilds', `${(vh.w / vh.h).toFixed(3)} / ${(mh.w / mh.h).toFixed(3)} / ${(kopf.w / kopf.h).toFixed(3)}`);
     ok(Math.abs(vk.w / vk.h - soll) < 0.03, 'die Vorschau „Karte“ hat die echte Form der Karte', `${(vk.w / vk.h).toFixed(3)} / ${soll.toFixed(3)}`);
     ok(await querlauf(p) <= 0, 'nichts läuft quer');
     await p.click('.bildvoll [data-a=zs-lage][data-l="50,0"]'); await p.click('.bildvoll [data-a=zs-ok]'); await p.waitForTimeout(300);

@@ -48,7 +48,7 @@ try {
   console.log('1 · Der Explorer steht in der Leiste und zeigt alle Kategorien');
   let { p, k } = await seite();
   await p.click('[data-a=beispiel]'); await p.waitForSelector('.karte', { timeout: 20000 });
-  await p.click('#leiste .fl-griff'); ok(await p.locator('#leiste [data-zu=baum]').count() === 1 && (await p.locator('#leiste [role=menuitem]').allInnerTexts()).map((t) => t.trim()).slice(0, 2).join('|') === 'Rezepte|Ordner', 'fliegende Leiste: „Ordner“ steht direkt unter „Rezepte“');
+  await p.click('#leiste .fl-griff'); ok(await p.locator('#leiste [data-zu=baum]').count() === 1 && (await p.locator('#leiste [role=menuitem]').allInnerTexts()).map((t) => t.replace(/\s*\d+\s*$/, '').trim()).slice(0, 2).join('|') === 'Rezepte|Ordner'   /* dahinter steht die Zahl der Rezepte und Ordner */ , 'fliegende Leiste: „Ordner“ steht direkt unter „Rezepte“');
   await p.click('#leiste [data-zu=baum]'); await aeste(p); await p.waitForSelector('.bz-gruppe');
   let z = await zustand(p); const nRez = z.rezepte.filter((r) => r.name && !r.blank).length;
   const zahlen = await p.locator('.bz-baum[data-teil=kat] .bz-zahl').allInnerTexts(), summe = zahlen.reduce((n, t) => n + +t.match(/^(\d+)/)[1], 0);

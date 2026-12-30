@@ -119,9 +119,9 @@ try {
   for (const t of ['scan', 'web', 'text', 'pakete']) { await p.click(`.imp-reihe [data-t=${t}]`); await p.waitForSelector(`.imp-p[data-weg=${t}]`); if (t === 'scan') await p.click('#scan-mehr summary'); await merke(p, 'Neu: ' + t); if (t === 'web') { await p.click('[data-a=web-einfuegen]'); await p.waitForSelector('#web-text'); await merke(p, 'Neu: web einfügen'); } }
   await zu(p);
   await leisteAuf(p); await merke(p, 'Fliegende Leiste');
-  ok((await p.locator('#leiste [role=menuitem]').allInnerTexts()).map(glatt).join(' | ').startsWith('Recipes | Folders | Planner | Shopping') && await p.getAttribute('#leiste', 'aria-label') === 'Sections', 'fliegende Leiste: Bereiche und Werkzeuge auf Englisch', (await p.locator('#leiste [role=menuitem]').allInnerTexts()).map(glatt).join(' | '));
+  ok((await p.locator('#leiste [role=menuitem]').allInnerTexts()).map((t) => glatt(t).replace(/ \d+$/, '')).join(' | ').startsWith('Recipes | Folders | Planner | Shopping') && await p.getAttribute('#leiste', 'aria-label') === 'Sections', 'fliegende Leiste: Bereiche und Werkzeuge auf Englisch', (await p.locator('#leiste [role=menuitem]').allInnerTexts()).map(glatt).join(' | '));
   await geh(p, 'einkauf', '#ek-liste'); await merke(p, 'Einkauf');
-  ok(glatt(await p.locator('.laeden .chip').first().innerText()) === 'Supermarket' && (await p.locator('.ek-gruppe h3').allInnerTexts()).every((t) => !/[äöü]/.test(t)), 'Einkauf: der erste Laden und die Warengruppen auf Englisch', (await p.locator('.ek-gruppe h3').allInnerTexts()).join(' | '));
+  ok(glatt(await p.locator('#ek-liste .ek-laden').first().innerText()).startsWith('Supermarket') && (await p.locator('.ek-gruppe h3').allInnerTexts()).every((t) => !/[äöü]/.test(t)), 'Einkauf: der erste Laden und die Warengruppen auf Englisch', (await p.locator('.ek-gruppe h3').allInnerTexts()).join(' | '));
   await p.click('[data-a=ek-laden-neu]'); await p.waitForSelector('[data-form=laden]'); await merke(p, 'Fenster Neuer Laden'); await zu(p);
   await geh(p, 'plan', '.w-tage'); await merke(p, 'Plan');
   const planKopf = glatt(await p.locator('.w-kopf strong').innerText()), tage = (await p.locator('.w-tag .d small').allTextContents()).join(' ');

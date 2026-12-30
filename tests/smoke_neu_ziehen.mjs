@@ -62,7 +62,7 @@ try {
   await geh(p, 'start');
 
   console.log('3 · Finger: auf ein Kategorie-Foto und auf einen Event-Ordner fallen lassen');
-  await p.click('.fotokat [data-kat=backen]'); await p.waitForSelector('.gitter.eins .karte');
+  if (!(await p.locator('.gitter.eins .karte').count())) await p.click('.fotokat [data-kat=backen]');   /* noch gewählt aus Teil 2: ein zweiter Tipp öffnet „Umbenennen“ */ await p.waitForSelector('.gitter.eins .karte');
   await p.evaluate(() => scrollTo(0, 0));
   const d = await mitte(p, '.karte[data-uid=r-4]'), fz = await p.locator('.fotokat [data-kat=fleisch]').evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 20 }; });
   await fingerZug(p, cdp, d, fz);
