@@ -18,7 +18,7 @@ import { schriftSetzen, schriftRegler, schriftWert } from '../kern/oberflaeche/s
 import { bildAusDatei, platzSparen, datenGroesse, aufloesung, ausschnittRechteck } from '../kern/oberflaeche/bild.mjs';
 import { zutatenFuerSchritt, zeitImSchritt } from '../kern/modell/kochen.mjs';
 import { GERAETE, erkenne, geraetSvg } from '../kern/oberflaeche/geraete.mjs';
-import { einkaufsliste, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
+import { einkaufsliste, mengenVonHand, warengruppe, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
 import { rezeptAusText, zutatAusZeile, zutatZeile } from '../kern/import/text.mjs';
 import { diktat, diktatAus, diktatMoeglich, diktatLaeuft } from '../kern/oberflaeche/diktat.mjs';
 import { kiBild, gratisBild, KOSTEN } from '../kern/ki/bild.mjs';
@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.48.0';
+const FASSUNG = '0.49.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -875,7 +875,7 @@ const mitZahl = (knopf, n) => (n ? knopf.replace(/<\/button>$/, `<span class="za
 /* Läden als eigene Listen (Klaus 21.12.2026, Paket K): jede Zutat gehört einem Laden (Vorgabe: der erste), kann in eine andere
    Warengruppe und an eine eigene Stelle gezogen werden. Die Zuordnung führt der Kern (modell/einkauf: aufteilen, zeileVerschieben …);
    eine Zeile nennt er nur bei ihrem Schlüssel – selbst notierte Posten heißen „eig:<id>“ wie beim Abhaken. */
-const ekZeilen = () => [...einkaufsliste(ekPosten()), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
+const ekZeilen = () => [...mengenVonHand(Z.einkauf, einkaufsliste(ekPosten())), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, menge: '', aus: [], gruppe: warengruppe(x.text), eigen: true }))];
 function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einkauf, new Set(ekZeilen().map((x) => x.schluessel))); }
 /* Die Einkaufsliste selbst (Läden als Spalten), Ziehen, Mitscrollen und das Laden-Fenster laden erst mit der Einkaufsliste (oder beim ersten
    Gruppen-Ziehen): neu/einkauf-ziehen.mjs.
@@ -2522,7 +2522,7 @@ function gzZiel() {
   for (const g of andere) { const r = g.getBoundingClientRect(); ziel = g; if (gz.cy < r.top + r.height / 2) { vor = true; break; } vor = false; }
   if (ziel) { ziel.classList.add(vor ? 'ziel-vor' : 'ziel-nach'); gz.ziel = { id: ziel.dataset.g || ziel.dataset.kid || ziel.dataset.oid, vor, nach: ziel.nextElementSibling === gz.gr ? ziel.nextElementSibling?.nextElementSibling : ziel.nextElementSibling }; }
 }
-document.addEventListener('pointerdown', (ev) => { const h = ev.target.closest?.('.ek-gruppe h3, .kat-zeile .griff'); if (!h) return; ekZiehen(); const gr = h.closest('.ek-gruppe, .kat-zeile'); gz = { gr, art: gr.classList.contains('ord-zeile') ? 'ord' : gr.classList.contains('kat-zeile') ? 'kat' : 'ek', y: ev.clientY, cy: ev.clientY, x: ev.clientX, weit: false, ziel: null, uhr: setTimeout(gzAn, 350) }; gz.s0 = gzRahmenTop(); try { h.setPointerCapture(ev.pointerId); } catch { /* ohne */ } });
+document.addEventListener('pointerdown', (ev) => { const h = ev.target.closest?.('.ek-gruppe h3, .kat-zeile .griff'); if (!h || ev.target.closest('.mik')) return;   /* das Mikrofon der Abteilung ist kein Griff: mit der Maus hielte das Verschieben sonst den Klick fest */ ekZiehen(); const gr = h.closest('.ek-gruppe, .kat-zeile'); gz = { gr, art: gr.classList.contains('ord-zeile') ? 'ord' : gr.classList.contains('kat-zeile') ? 'kat' : 'ek', y: ev.clientY, cy: ev.clientY, x: ev.clientX, weit: false, ziel: null, uhr: setTimeout(gzAn, 350) }; gz.s0 = gzRahmenTop(); try { h.setPointerCapture(ev.pointerId); } catch { /* ohne */ } });
 document.addEventListener('pointermove', (ev) => { if (!gz) return; gz.cy = ev.clientY; gz.x = ev.clientX; if (!gz.weit && Math.abs(ev.clientY - gz.y) < 8) return; gzAn(); gzZiel(); });
 const gzLos = () => { if (!gz) return; const g = gz; gz = null; clearTimeout(g.uhr); cancelAnimationFrame(g.raf); if (!g.weit) return;
   if (g.ziel) { const vorId = g.ziel.vor ? g.ziel.id : (g.ziel.nach?.dataset.g || g.ziel.nach?.dataset.kid || g.ziel.nach?.dataset.oid || null);

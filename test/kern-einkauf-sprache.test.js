@@ -46,3 +46,9 @@ test('Die gemeinte Zeile und der gemeinte Laden: eindeutig oder gar nicht', () =
   assert.equal(ladenFinden('Fisch', L), 'Fischladen'); assert.equal(ladenFinden('Drogerie', L), 'Drogerie Muster'); assert.equal(ladenFinden('Bäcker', L), null); assert.equal(ladenFinden('Markt', ['Supermarkt', 'Baumarkt']), null);
 });
 test('Leeres und Unsinn werfen nie', () => { for (const t of ['', '   ', null, '...', 'füge hinzu', 'ab', 'und']) assert.ok(Array.isArray(b(t))); assert.deepEqual(b('  '), []); });
+test('Abteilungen per Sprache (Klaus 30.12.2026)', () => {
+  const abteilungen = [{ id: 'obst', name: 'Obst' }, { id: 'fleisch', name: 'Fleisch & Fisch' }, { id: 'gewuerze', name: 'Gewürze & Öle' }, { id: 'gemuese', name: 'Gemüse' }], a = (t, mehr = {}) => b(t, { abteilungen, ...mehr }).map((x) => [x.art, x.text, x.laden || '', x.gruppe || ''].join('|'));
+  assert.deepEqual(a('Verschiebe Milch in die Obstabteilung'), ['zuordnen|Milch||obst']); assert.deepEqual(a('Verschiebe Tomaten zu Gemüse'), ['zuordnen|Tomaten||gemuese']); assert.deepEqual(a('Ordne Lachs der Abteilung Fisch zu'), ['zuordnen|Lachs||fleisch']);
+  assert.deepEqual(a('Füge Äpfel und Birnen in die Obstabteilung hinzu', { laden: 'Fischladen' }), ['dazu|Äpfel|Fischladen|obst', 'dazu|Birnen|Fischladen|obst']);
+  assert.deepEqual(a('Thunfisch in Öl'), ['dazu|Thunfisch in Öl||']); assert.deepEqual(a('Joghurt mit Obst'), ['dazu|Joghurt mit Obst||']); assert.deepEqual(a('Verschiebe Milch in den Fischladen'), ['zuordnen|Milch|Fischladen|']);
+});

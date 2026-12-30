@@ -79,13 +79,16 @@ export function einkaufMit({ gruppen = WARENGRUPPEN, einheiten = {} } = {}) {
 /* Läden der Einkaufsliste (Paket K): was die App beim Start braucht, steht hier; alles Übrige in ./laeden.mjs, das erst mit der Liste lädt. */
 const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 export function ladenListe(lae) { const l = Object.keys(obj(lae?.laeden)); return l.length ? l : ['Supermarkt']; }
+/** Mengen, die jemand von Hand geändert hat (Klaus 30.12.2026): mengen { schluessel: { m: Menge, v: was damals gerechnet war } }. Sie gilt, solange die Rezepte dasselbe ergeben; kommt ein Gericht dazu oder gehen
+ *  die Portionen hoch, zählt wieder die gerechnete – sonst fehlte beim Einkauf etwas, ohne dass man es merkt. */
+export function mengenVonHand(lae, zeilen) { const m = obj(lae?.mengen); return zeilen.map((x) => { const w = m[x.schluessel]; return w && w.m && w.v === x.menge ? { ...x, menge: String(w.m), gerechnet: x.menge } : x; }); }
 /** Was nicht mehr auf der Liste steht, verliert seine Zuordnung (Klaus: „solange die Zutat auf der Liste steht“). Nichts zu tun → dasselbe Objekt. */
 export function zuordnungAufraeumen(lae, schluesselDa) {
   const da = schluesselDa instanceof Set ? schluesselDa : new Set(schluesselDa); let anders = false;
   const nur = (o) => Object.fromEntries(Object.entries(obj(o)).filter(([k]) => { const b = da.has(k); if (!b) anders = true; return b; }));
-  const zuLaden = nur(lae?.zuLaden), zuGruppe = nur(lae?.zuGruppe), reihen = {};
+  const zuLaden = nur(lae?.zuLaden), zuGruppe = nur(lae?.zuGruppe), mengen = nur(lae?.mengen), reihen = {};
   for (const [n, r] of Object.entries(obj(lae?.reihen))) { const f = Array.isArray(r) ? r.filter((k) => da.has(k)) : []; if (!Array.isArray(r) || f.length !== r.length) anders = true; reihen[n] = f; }
-  return anders ? { ...lae, zuLaden, zuGruppe, reihen } : lae;
+  return anders ? { ...lae, zuLaden, zuGruppe, reihen, ...(lae?.mengen ? { mengen } : {}) } : lae;
 }
 
 /* ---------- Gemeinsame Einkaufsliste (Abgleich, Klaus 29.12.2026): ein Gericht kann auf der Liste stehen, ohne dass es das Rezept hier gibt (jemand zu Hause hat es daraufgesetzt, oder ein

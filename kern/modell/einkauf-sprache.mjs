@@ -53,22 +53,29 @@ const R = {
     ort: /^(.+?)\s+(?:to|at|for|from|in|into)\s+(?:the\s+|a\s+)?(new\s+)?(?:shop\s+|store\s+)?(.+?)$/i,
   },
 };
+/** Die gemeinte Abteilung: „Obstabteilung“, „Abteilung Obst“, „Fleisch“ → id oder null. abteilungen: [{ id, name }]; bei „Fleisch & Fisch“ zählt jeder Teil. `genannt`: nur, wenn das Wort „Abteilung“ fällt. */
+export function abteilungFinden(gesagt, abteilungen = [], genannt = false) {
+  const k = klein(gesagt).replace(/^(?:die|der|den|das|the) /, ''), m = /^(?:abteilung (.+)|(.+?) ?abteilung|(.+?) (?:department|section|aisle))$/.exec(k); if (genannt && !m) return null;
+  const g = m ? (m[1] || m[2] || m[3]).trim() : k; if (!g) return null;
+  const passt = (w) => w === g || (w.length >= 4 && stamm(w) === stamm(g)); return abteilungen.find((a) => klein(a.name) === g || String(a.name).split(/\s*&\s*/).map(klein).some(passt))?.id || null;
+}
 const erster = (muster, t) => { for (const m of muster) { const x = m.exec(t); if (x) return x; } return null; };
 /** Ein Satz → Aufträge: { art: 'laden', name } · { art: 'dazu', text, laden|null, neuerLaden? } · { art: 'zuordnen', text, laden, neu } · { art: 'ab', text } · { art: 'weg', text }.
- *  `laeden`: die Namen, die es gibt (so, wie sie gesprochen werden). `laden`: der angetippte Laden; er gilt für neue Posten, solange kein anderer genannt ist. */
-export function einkaufBefehl(satz, { laeden = [], laden = null, sprache = 'de' } = {}) {
+ *  `laeden`: die Namen, die es gibt (so, wie sie gesprochen werden). `laden`: der angetippte Laden; er gilt für neue Posten, solange kein anderer genannt ist.
+ *  `abteilungen` ([{ id, name }], darf fehlen): dann tragen `dazu` und `zuordnen` auch `gruppe`, wenn eine genannt ist („Milch in die Obstabteilung“, „Verschiebe Milch zu Obst“); `laden` ist beim Zuordnen dann null. */
+export function einkaufBefehl(satz, { laeden = [], laden = null, sprache = 'de', abteilungen = [] } = {}) {
   const r = R[sprache]; let t = glatt(satz).replace(/[.!?…]+$/, '').trim(); if (!t) return [];
   if (!r) return postenTeilen(t, sprache).map((text) => ({ art: 'dazu', text, laden }));
   t = t.replace(r.vorweg, '').replace(r.nachher, '').trim(); let m;
   if ((m = erster(r.neuerLaden, t))) return [{ art: 'laden', name: erstesGross(ladenName(m[1])) }];
-  if ((m = erster(r.zuordnen, t))) { const da = ladenFinden(m[3], laeden); if (da || m[2]) return postenTeilen(m[1], sprache).map((text) => ({ art: 'zuordnen', text, laden: da || erstesGross(ladenName(m[3])), neu: !da })); }
+  if ((m = erster(r.zuordnen, t))) { const da = ladenFinden(m[3], laeden); if (da || m[2]) return postenTeilen(m[1], sprache).map((text) => ({ art: 'zuordnen', text, laden: da || erstesGross(ladenName(m[3])), neu: !da })); const g = abteilungFinden(m[3], abteilungen); if (g) return postenTeilen(m[1], sprache).map((text) => ({ art: 'zuordnen', text, laden: null, neu: false, gruppe: g })); }
   if ((m = erster(r.ab, t))) return postenTeilen(m[1], sprache).map((text) => ({ art: 'ab', text }));
   if ((m = erster(r.weg, t))) return postenTeilen(m[1], sprache).map((text) => ({ art: 'weg', text }));
   /* Ein Posten: Tuwort vorn und Rest hinten weg. „auf“ und „ein“ am Ende zählen nur mit Tuwort davor („schreib Milch auf“). */
   let ohne = t, vorher; const tun = r.tun.test(ohne); if (tun) ohne = ohne.replace(r.tun, '');
   if (tun || /(?:hinzu|dazu|list(?:e)?|hinzufügen|kaufen|einkaufen)$/i.test(ohne)) do { vorher = ohne; ohne = ohne.replace(r.schwanz, ''); } while (ohne !== vorher);
-  ohne = ohne.replace(r.vor, ''); let ziel = laden, neu = false;
-  if ((m = r.ort.exec(ohne))) { const da = ladenFinden(m[3], laeden); if (da || m[2]) { ohne = m[1]; ziel = da || erstesGross(ladenName(m[3])); neu = !da; } }
-  return postenTeilen(ohne || t, sprache).map((text) => ({ art: 'dazu', text, laden: ziel, ...(neu ? { neuerLaden: true } : {}) }));
+  ohne = ohne.replace(r.vor, ''); let ziel = laden, neu = false, gruppe = null;
+  if ((m = r.ort.exec(ohne))) { const da = ladenFinden(m[3], laeden); if (da || m[2]) { ohne = m[1]; ziel = da || erstesGross(ladenName(m[3])); neu = !da; } else if ((gruppe = abteilungFinden(m[3], abteilungen, true))) ohne = m[1]; }
+  return postenTeilen(ohne || t, sprache).map((text) => ({ art: 'dazu', text, laden: ziel, ...(neu ? { neuerLaden: true } : {}), ...(gruppe ? { gruppe } : {}) }));
 }
 function ladenName(s) { return glatt(s).replace(/^(?:den|die|das|dem|der|the)\s+/i, ''); }
