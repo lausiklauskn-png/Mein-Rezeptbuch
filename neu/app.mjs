@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.49.0';
+const FASSUNG = '0.50.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -875,7 +875,7 @@ const mitZahl = (knopf, n) => (n ? knopf.replace(/<\/button>$/, `<span class="za
 /* Läden als eigene Listen (Klaus 21.12.2026, Paket K): jede Zutat gehört einem Laden (Vorgabe: der erste), kann in eine andere
    Warengruppe und an eine eigene Stelle gezogen werden. Die Zuordnung führt der Kern (modell/einkauf: aufteilen, zeileVerschieben …);
    eine Zeile nennt er nur bei ihrem Schlüssel – selbst notierte Posten heißen „eig:<id>“ wie beim Abhaken. */
-const ekZeilen = () => [...mengenVonHand(Z.einkauf, einkaufsliste(ekPosten())), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
+const ekZeilen = () => [...mengenVonHand(Z.einkauf, einkaufsliste(ekPosten())), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, ...(x.preis ? { preis: x.preis } : {}), menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
 function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einkauf, new Set(ekZeilen().map((x) => x.schluessel))); }
 /* Die Einkaufsliste selbst (Läden als Spalten), Ziehen, Mitscrollen und das Laden-Fenster laden erst mit der Einkaufsliste (oder beim ersten
    Gruppen-Ziehen): neu/einkauf-ziehen.mjs.
@@ -884,7 +884,7 @@ function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einka
 const ekNeuZahl = () => { const n = E.ekNeu; if (!n || !Object.keys(n).length) return 0; const da = new Set(ekZeilen().map((x) => x.schluessel)); return Object.keys(n).filter((k) => da.has(k) && !Z.einkauf.haken[k]).length; };
 const ekNeuZeigen = () => { document.body.classList.toggle('ek-neu-da', ekNeuZahl() > 0); };
 const EKZ = { m: null, laedt: null };
-const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, E: () => E, spr, neuZahl: ekNeuZahl, sprechenGeht: () => SR.moeglich(), hoeren: (feld, stand, ziel) => (async () => { if (!(await SR.mikro('diktat'))) { melde(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(feld, spr(), stand, { beiFehler: (satz) => melde(satz), ...SR.diktatWahl(spr(), ziel) }); })(), hoertZu: diktatLaeuft, hoerenAus: diktatAus, abgleich: () => (E.abgleich ? ABG.ui?.lage() || {} : null), druckKnopf: (a) => ZU.druckKnopf(a) })))));
+const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, E: () => E, spr, neuZahl: ekNeuZahl, sprechenGeht: () => SR.moeglich(), hoeren: (feld, stand, ziel) => (async () => { if (!(await SR.mikro('diktat'))) { (EKZ.m?.sagen || melde)(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(feld, spr(), stand, { beiFehler: (satz) => (EKZ.m?.sagen || melde)(satz), ...SR.diktatWahl(spr(), ziel) }); })(), hoertZu: diktatLaeuft, hoerenAus: diktatAus, abgleich: () => (E.abgleich ? ABG.ui?.lage() || {} : null), druckKnopf: (a) => ZU.druckKnopf(a) })))));
 function einkaufHtml() {
   if (EKZ.m) return EKZ.m.html();
   ekZiehen().then(() => { if (s.ansicht === 'einkauf') zeichne(); });

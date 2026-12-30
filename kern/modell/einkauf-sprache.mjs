@@ -3,8 +3,11 @@
 // Was kein Befehl ist, gilt als Posten („10 Eier und Milch“). Die Befehlswörter gibt es auf Deutsch und Englisch; in den übrigen Sprachen wird jeder Satz
 // ein Posten. Lädt erst mit dem Mikrofon der Liste.
 import { stamm } from './einkauf.mjs';
+import { preiseMerken, preiseVerteilen } from './angebot.mjs';
 
 const ZAHL = { de: { zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12 }, en: { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 } };
+/* „eine Sahnetorte“ ist „Sahnetorte“, „ein Kilo Äpfel“ ist „1 Kilo Äpfel“ */
+const EINE = { de: /^ein(?:e|en)?\s+(?:((?:kilo(?:gramm)?|kg|liter|l|pfund|packung|päckchen|dose|glas|flasche|becher|bund|beutel|tüte|tafel|kiste|kasten|netz|kopf|stück)\s))?(?=\S)/iu, en: /^an?\s+(?:((?:kilo|kg|litre|liter|pound|pack|can|jar|bottle|bunch|bag|box)\s(?:of\s+)?))?(?=\S)/iu };
 const glatt = (s) => String(s ?? '').replace(/[„“”"»«]/g, '').replace(/\s+/g, ' ').trim();
 const klein = (s) => glatt(s).toLocaleLowerCase('de').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 const erstesGross = (s) => (s ? s[0].toLocaleUpperCase('de') + s.slice(1) : s);
@@ -29,7 +32,7 @@ export function zeileFinden(zeilen, gesagt) {
 export function postenTeilen(text, sprache = 'de') {
   const z = ZAHL[sprache] || {}, und = sprache === 'de' ? /\s+(?:und|sowie)\s+(?:noch\s+|auch\s+)?/i : sprache === 'en' ? /\s+and\s+(?:also\s+)?/i : null;
   return glatt(text).split(/\s*[;\n]\s*|\s*,(?!\d)\s*/).flatMap((t) => (und ? t.split(und) : [t]))
-    .map((t) => glatt(t).replace(/^(?:und|noch|auch|and|also)\s+/i, '').replace(/^(\p{L}+)(?=\s)/u, (w) => z[w.toLowerCase()] ?? w)).filter(Boolean).map(erstesGross);
+    .map((t) => glatt(t).replace(/^(?:und|noch|auch|and|also)\s+/i, '').replace(EINE[sprache] || /^$/, (a, mass) => (mass ? '1 ' + mass : '')).replace(/^(\p{L}+)(?=\s)/u, (w) => z[w.toLowerCase()] ?? w)).filter(Boolean).map(erstesGross);
 }
 
 const R = {
@@ -63,9 +66,13 @@ export function abteilungFinden(gesagt, abteilungen = [], genannt = false) {
 }
 const erster = (muster, t) => { for (const m of muster) { const x = m.exec(t); if (x) return x; } return null; };
 /** Ein Satz → Aufträge: { art: 'laden', name } · { art: 'dazu', text, laden|null, neuerLaden? } · { art: 'zuordnen', text, laden, neu } · { art: 'umziehen', id, text, laden, neu } (eine ganze Abteilung in einen anderen Laden) · { art: 'ab', text } · { art: 'weg', text } · { art: 'abteilung', name, id?, laden|null } (nur mit `abteilungen`: „Abteilung Gemüse“ eröffnet sie, was danach kommt, gehört hinein).
+ *  Ein genannter Preis („Mandarinen für 3,99 €“, angebot.mjs) steht bei `dazu` als `preis`, nie im Text und nie als Zahl des Postens.
  *  `laeden`: die Namen, die es gibt (so, wie sie gesprochen werden). `laden`: der angetippte Laden; er gilt für neue Posten, solange kein anderer genannt ist.
  *  `abteilungen` ([{ id, name }], darf fehlen): dann tragen `dazu` und `zuordnen` auch `gruppe`, wenn eine genannt ist („Milch in die Obstabteilung“, „Verschiebe Milch zu Obst“); `laden` ist beim Zuordnen dann null. */
-export function einkaufBefehl(satz, { laeden = [], laden = null, sprache = 'de', abteilungen = null } = {}) {
+export function einkaufBefehl(satz, wie = {}) { const { text, preise } = preiseMerken(satz), aus = []; if (!preise.length) return befehle(text, wie);
+  for (const b of befehle(text, wie)) { const t = b.text ?? b.name ?? '', [x] = preiseVerteilen([t], preise); if (!x) { const vor = aus[aus.length - 1], [p] = preiseVerteilen(['x', t], preise); if (vor?.art === 'dazu' && !vor.preis && p?.preis) vor.preis = p.preis; continue; } aus.push({ ...b, ...(b.text === undefined ? { name: x.text } : { text: x.text }), ...(b.art === 'dazu' && x.preis ? { preis: x.preis } : {}) }); }
+  return aus; }
+function befehle(satz, { laeden = [], laden = null, sprache = 'de', abteilungen = null } = {}) {
   const r = R[sprache]; let t = glatt(satz).replace(/[.!?…]+$/, '').trim(); if (!t) return [];
   if (!r) return postenTeilen(t, sprache).map((text) => ({ art: 'dazu', text, laden }));
   t = t.replace(r.vorweg, '').replace(r.nachher, '').trim(); let m;

@@ -32,7 +32,9 @@ export function hinweiseEinrichten(doc = document, { aus = () => false, verzoege
   };
   const SEL = `[title],[${NAME}],button[aria-label],[role=button][aria-label]`;
   const ziel = (e) => { const el = e.target && e.target.closest && e.target.closest(SEL); return el && text(el) ? el : null; };
-  doc.addEventListener('mouseover', (e) => { const el = ziel(e); if (el) zeig(el); });
+  /* Nach einem Tipp meldet der Browser auch „Maus darüber“, und noch einmal, wenn die Seite neu gezeichnet wird: ohne Maus bliebe die Blase stehen (30.12.2026, über der Einkaufsliste). */
+  let finger = false; doc.addEventListener('touchstart', () => { finger = true; }, { passive: true }); doc.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') finger = false; });
+  doc.addEventListener('mouseover', (e) => { if (finger) return; const el = ziel(e); if (el) zeig(el); });
   doc.addEventListener('mouseout', (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest(SEL)) weg(); });
   doc.addEventListener('touchstart', (e) => { const el = ziel(e); if (el) { zeig(el); w.setTimeout(weg, tippDauer); } }, { passive: true });
   doc.addEventListener('mousedown', weg); doc.addEventListener('scroll', weg, true);
