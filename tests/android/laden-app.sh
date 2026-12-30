@@ -8,5 +8,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed; adb shell 
 adb shell am start -W -n "$app/.MainActivity" | tail -2; sleep 20
 pid=$(adb shell pidof "$app" | tr -d '\r'); adb forward tcp:9333 "localabstract:webview_devtools_remote_$pid"
 APP="$app" node tests/android/laden-app.mjs; r=$?
+# Bilder zusätzlich im Protokoll: das Artefakt ist nicht überall abrufbar
+for b in 1-leiste 3-antwort 4-klein; do [ -f "$raus/$b.png" ] && base64 -w 3000 "$raus/$b.png" | sed "s/^/BILD $b /"; done
 [ $r = 0 ] || { adb logcat -d -v brief AndroidRuntime:E ActivityManager:W '*:S' | tail -40; }
 exit $r
