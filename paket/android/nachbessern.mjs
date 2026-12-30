@@ -44,6 +44,7 @@
 //      mit Ton, wenn die App im Hintergrund ist (AlarmManager, genau mit setAlarmClock). Dazu im Manifest POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM,
 //      USE_FULL_SCREEN_INTENT (Meldung über dem Sperrbildschirm) und der
 //      Empfänger KochuhrPlugin$Wecker (nicht exportiert).
+//  15. Prospekt (Klaus 30.12.2026, Mikrofon über dem Prospekt): das Plugin „Prospekt“ aus paket/android/ProspektPlugin.java.vorlage. Keine Stelle im Manifest.
 //  14. Portemonnaie (Klaus 29.12.2026, Verbinden ohne Ziffern): das Plugin „Portemonnaie“ aus paket/android/PortemonnaiePlugin.java.vorlage reicht den
 //      Schlüssel der Einkaufsliste an die Private Akte auf demselben Handy weiter (Paketname und Signatur geprüft). Dazu im Manifest <queries> mit
 //      genau diesem Paket (Sichtbarkeit ab Android 11).
@@ -112,6 +113,7 @@ writeFileSync(join(javaOrdner, 'TresorOrdnerPlugin.java'), readFileSync(join(dir
 writeFileSync(join(javaOrdner, 'KochuhrPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'KochuhrPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'SprachePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'SprachePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'PortemonnaiePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'PortemonnaiePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
+writeFileSync(join(javaOrdner, 'ProspektPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ProspektPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
 
@@ -129,6 +131,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SprachePlugin.class);
         registerPlugin(KochuhrPlugin.class);
         registerPlugin(PortemonnaiePlugin.class);
+        registerPlugin(ProspektPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
     }
@@ -172,4 +175,4 @@ public class VollbildPlugin extends Plugin {
     }
 }
 `);
-console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Tresor-Ordner · Drucken · Spracheingabe · Kochuhr · Portemonnaie · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);
+console.log(`✓ nachgebessert: ${cap.appId} · versionName ${fassung} · versionCode ${nummer} · Sicherung durch Android ${sicherung} · Vollbild-Plugin · Mikrofon-Erlaubnis · Modell-Ablage · Dateien (AppDatei) · Tresor-Ordner · Drucken · Spracheingabe · Kochuhr · Portemonnaie · Prospekt · Update ${ziel.app}${schema ? ` · Schema ${schema}://teilen` : ''}${ziel.schluessel ? '' : ' (ohne Schlüssel: nicht eingerichtet)'}`);

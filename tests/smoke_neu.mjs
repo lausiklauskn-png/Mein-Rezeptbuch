@@ -121,7 +121,7 @@ try {
   await auf('Gebratener Reis'); await p.click('[data-a=auf-liste]'); await auf('Linsen-Curry'); await p.click('[data-a=portion][data-d="1"]'); await p.click('[data-a=auf-liste]');
   await p.click('#leiste .fl-griff'); ok((await p.locator('#leiste [data-zu=einkauf] .zahl').innerText()) !== '', 'die Leiste zeigt die Zahl der offenen Posten'); await p.click('#leiste [data-zu=einkauf]'); await p.waitForSelector('.ek-gruppe');
   const knob = p.locator('.ek-zeile', { has: p.getByText('Knoblauchzehe', { exact: false }) }).first(); const kt = await knob.innerText();
-  ok(/Gebratener Reis, Linsen-Curry|Linsen-Curry, Gebratener Reis/.test(kt), 'gleiche Zutat aus zwei Rezepten steht einmal, mit beiden Rezepten', kt.replace(/\n/g, ' / '));
+  ok(await p.locator('.ek-zeile', { hasText: 'Knoblauchzehen' }).count() === 1 && /^\s*Knoblauchzehen\s+\d/.test(kt) && !/Reis|Curry/.test(kt), 'gleiche Zutat aus zwei Rezepten steht einmal da, zusammengezählt, ohne Rezeptnamen darunter (Klaus 30.12.2026)', kt.replace(/\n/g, ' / '));
   const gruppen = async () => p.locator('.ek-gruppe').evaluateAll((g) => g.map((x) => x.dataset.g));
   const vorG = await gruppen(); ok(vorG[0] === 'gemuese', 'Vorgabe: Gemüse zuerst', vorG.join(','));
   const offen0 = +(await p.locator('.ueber small').innerText()).match(/\d+/)[0]; await knob.click(); const offen1 = +(await p.locator('.ueber small').innerText()).match(/\d+/)[0];

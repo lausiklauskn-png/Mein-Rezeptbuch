@@ -2970,7 +2970,7 @@ Klaus: *„feste Rezepte, die in der Bibliothek sind … über das Plus … aus 
   entziehen) · wird der Zugang dessen entzogen, der die Bibliothek angelegt hat, verschwindet sie vom Server.
 - **Datenschutz:** eigener Abschnitt 3b in `impressum.html` (acht Sprachen), von Klaus freigegeben 29.12.2026. Fristen darin nie ändern, ohne den Text zu ändern.
 
-## 🛒 Einkaufsliste ändern, Abteilungen, Einklappen, Prospekt (Klaus 30.12.2026, PWA 0.49.0, Kern 0.61.0, Zweig `claude/liste-aendern`)
+## 🛒 Einkaufsliste ändern, Abteilungen, Einklappen, Prospekt (Klaus 30.12.2026, PWA 0.49.0 und 0.50.0, Kern 0.62.0)
 
 Klaus: *„einmal draufdrücken und den Text in dem Textfeld ändern … die Zahl und die Zutat getrennt“* · *„sollen die Läden auch einklappbar sein“* · *„einzelne Abteilung … dann darunter die einzelnen Produkte“* ·
 *„Spracheingabe … für das einzelne Abteilung“* · *„ein kleines Prospekt-Icon, Strich-Icon“*. Gebaut von HS-GELD.
@@ -2986,6 +2986,9 @@ Klaus: *„einmal draufdrücken und den Text in dem Textfeld ändern … die Zah
 - **Einklappen:** Laden und Abteilung (`E.ekZu`, nur auf diesem Gerät), am Laden erledigt/alle und ein Balken.
 - **Prospekt** (`kern/modell/prospekt.mjs`): Zeichen nur bei bekannten Läden, öffnet „Prospekt zum Blättern“ bei marktguru im Browser, der Standort wird dort gewählt. „Aldi“ allein: Nord oder Süd, gemerkt. **⛔ Nichts von dort laden, kopieren oder einbetten:** Prospekte gehören den Läden, die Seite verbietet das Einbetten
   (`x-frame-options: deny`); direkte Links wünscht sie sich (`llms.txt`). Jede Kennung war am 30.12.2026 erreichbar; ändert marktguru die Adressen, hier nachziehen.
+- **Mikrofon über dem Prospekt (0.50.0; Klaus: „halbtransparent über der Prospektfläche … eine Spracheingabe“), nur Android-App:** die fremde Seite läuft in einer eigenen WebView über der App (`paket/android/ProspektPlugin.java.vorlage`, Schritt 15), unten halbdurchsichtig Zeile, „Rückgängig“ und Mikrofon. Zugehört und geschrieben wird in der App darunter (`prospektAuf`, `sagen`), immer in den Laden des Prospekts.
+  **⛔ Die fremde Seite bekommt keine Brücke, kein Skript, keinen Standort; es wird nichts aus ihr gelesen.** Browser und Windows: der Link öffnet den Browser wie bisher, darüber lässt sich dort nichts legen.
+- **Angebotspreis** (`kern/modell/angebot.mjs`; Klaus: „Preise nicht als Stückzahl benennen“): „Mandarinen für 3,99 €“ wird Mandarinen mit `preis` am Posten (`eigene[].preis`, im Abgleich `e:` Feld `p`), gesprochen und getippt, auch mehrere in einem Satz und „das Kilo“. Er steht grau hinter dem Namen, beim Ändern im eigenen Feld. Derselbe Posten noch einmal genannt: der neue Preis gilt.
 - Rot vom anderen Gerät auch bei Geändertem: „mehr“, „weniger als vorher“, „geändert“; mehr oder etwas anderes macht Abgehaktes wieder offen.
-- Proben: `test/kern-einkauf-teile.test.js`, `test/kern-prospekt.test.js`, `test/kern-einkauf-sprache.test.js` (Abteilungen), `test/kern-abteilungen.test.js`, `tests/smoke_neu_liste_aendern.mjs` 109 (GEGEN=1…5 → rot; Handy mit Finger, Rechner mit Maus), `smoke_neu_abgleich` und `smoke_neu_einkauf_laeden` nachgezogen.
+- Proben: `test/kern-einkauf-teile.test.js`, `test/kern-prospekt.test.js`, `test/kern-einkauf-sprache.test.js` (Abteilungen), `test/kern-abteilungen.test.js`, `test/kern-angebot.test.js`, `test/paket-android-prospekt.test.js`, `tests/smoke_neu_liste_aendern.mjs` 147 (GEGEN=1…6 → rot; Handy mit Finger, Rechner mit Maus), `smoke_neu_abgleich` und `smoke_neu_einkauf_laeden` nachgezogen.
 - ⚠ **Grenzen:** am Gerät nicht gemessen, Sprache und Prospektseite gestellt · unbekannte Produkte stehen unter Sonstiges, bis man sie einmal zuordnet · die Wörterliste ist deutsch · das Portemonnaie zeigt bis zu seinem Nachzug die gerechnete Menge · das Mixarium hat das alles noch nicht.
