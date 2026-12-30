@@ -4,7 +4,9 @@
 // nach dem freigegebenen Entwurf, als Linien (fill none) im selben Raster.
 // Ausnahme „geraete“ und „abgleich“ (Klaus 29.12.2026, Abgleich zwischen Geräten): Tablet mit Handy davor, zwei Pfeile im Kreis – eigene Linien im selben Raster.
 // Ausnahme „bibliothek“ (Klaus 08.12.2026, Bibliothek in der Navi): drei Bücher im Regal, eines angelehnt – eigene Zeichnung im selben Stil.
+// Ausnahme „prospekt“ (Klaus 30.12.2026, Einkaufsliste: „kleines Prospekt-Icon, Strich-Icon“): ein Heft mit Prozentzeichen – eigene Linien im selben Raster.
 export const SYMBOLE = {
+"prospekt": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M72 40h112a16 16 0 0 1 16 16v160H72a24 24 0 0 1-24-24V64a24 24 0 0 1 24-24z\"/><path d=\"M48 192a24 24 0 0 1 24-24h128\"/><circle cx=\"104\" cy=\"84\" r=\"10\"/><circle cx=\"148\" cy=\"124\" r=\"10\"/><path d=\"M154 76l-56 56\"/></g>",
 "kochuhr": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"20\" stroke-linecap=\"round\"><circle cx=\"128\" cy=\"128\" r=\"96\"/><path d=\"M128 128L90.67 90.67M128 128l42.67-26.67\"/></g>",
 "geraete": "<rect x=\"40\" y=\"56\" width=\"112\" height=\"144\" rx=\"12\" opacity=\"0.2\"/><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M128 200H52a12 12 0 0 1-12-12V60a12 12 0 0 1 12-12h104a12 12 0 0 1 12 12v20\"/><rect x=\"152\" y=\"104\" width=\"64\" height=\"104\" rx=\"10\"/><path d=\"M178 184h12\"/></g>",
 "abgleich": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M176 96h40V56M80 160H40v40\"/><path d=\"M213 96A92 92 0 0 0 52 84M43 160a92 92 0 0 0 161 12\"/></g>",

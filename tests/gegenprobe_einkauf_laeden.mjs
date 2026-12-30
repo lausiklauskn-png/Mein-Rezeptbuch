@@ -16,7 +16,7 @@ const FAELLE = [
   { teil: 'A', name: 'Gruppenfolge des Ladens vergessen', datei: KERN, alt: 'const gs = gruppenFolge(obj(lae?.laeden)[laden] || [], gruppen)', neu: 'const gs = gruppenFolge([], gruppen)', rot: 'Gruppenfolge des Ladens aus den alten Daten' },
   { teil: 'A', name: 'Laden-Zuordnung nicht gespeichert', datei: KERN, alt: 'const zuLaden = { ...obj(lae?.zuLaden), [k]: l }, zuGruppe', neu: 'const zuLaden = { ...obj(lae?.zuLaden) }, zuGruppe', rot: 'Lachs steht jetzt im Fischladen' },
   { teil: 'A', name: 'kein Rahmen um den Ziel-Laden', datei: ZIEH, alt: "laden.classList.add('ek-ziel-in'); ez.ziel = { laden: laden.dataset.l, gruppe: null };", neu: 'ez.ziel = { laden: laden.dataset.l, gruppe: null };', rot: 'ein Rahmen zeigt' },
-  { teil: 'A', name: 'Gruppe je Zutat nicht gespeichert', datei: KERN, alt: 'if (gruppe && gruppe !== natur && gruppen.some((x) => x.id === gruppe)) zuGruppe[k] = gruppe;', neu: 'if (false) zuGruppe[k] = gruppe;', rot: 'in eine andere Warengruppe gezogen' },
+  { teil: 'A', name: 'Gruppe je Zutat nicht gespeichert', datei: 'neu/einkauf-ziehen.mjs', alt: 'app.setzeEinkauf(x && e.ziel.gruppe !== jetzt ? zuordnen(neu, x, e.ziel.gruppe) : neu)', neu: 'app.setzeEinkauf({ ...neu, zuGruppe: {}, abtMerk: {} })', rot: 'in eine andere Warengruppe gezogen' },
   { teil: 'A', name: 'kein Strich an der Zielzeile', datei: ZIEH, alt: "zeile.classList.add(vorher ? 'ek-ziel-vor' : 'ek-ziel-nach'); ", neu: '', rot: 'ein Strich zeigt' },
   { teil: 'A', name: 'eigene Reihenfolge nicht beachtet', datei: KERN, alt: '.sort((a, b) => platz(a[0].schluessel) - platz(b[0].schluessel) || a[1] - b[1])', neu: '.sort((a, b) => a[1] - b[1])', rot: 'an eine andere Stelle in der Gruppe' },
   { teil: 'A', name: 'jeder Klick wird verschluckt', datei: ZIEH, alt: 'ezMarkenWeg(); if (!e.weit) return;', neu: 'ezMarkenWeg(); if (false) return;', rot: 'ein kurzer Klick hakt ab' },
@@ -30,7 +30,7 @@ const FAELLE = [
   // B · Mitscrollen mit der Maus
   { teil: 'B', name: 'Gruppe ziehen ohne Mitscrollen', datei: APP, alt: 'if (EKZ.m?.randScroll(gz.x, gz.cy, gz.gr)) gzZiel();', neu: 'if (false) gzZiel();', rot: 'eine ganze Warengruppe: am oberen Rand' },
   { teil: 'B', name: 'Zutat ziehen ohne Mitscrollen', datei: ZIEH, alt: 'if (randScroll(ez.x, ez.y, ez.el)) ezZiel();', neu: 'if (false) ezZiel();', rot: 'eine Zutat: am oberen Rand' },
-  { teil: 'B', name: 'Gruppe wandert beim Mitscrollen nicht mit', datei: APP, alt: 'gz.gr.style.transform = `translateY(${gz.cy - gz.y + gzRahmenTop() - gz.s0}px)`;', neu: 'gz.gr.style.transform = `translateY(${gz.cy - gz.y}px)`;', rot: 'bleibt beim Mitscrollen unter dem Zeiger' },
+  { teil: 'B', name: 'Gruppe wandert beim Mitscrollen nicht mit', datei: APP, alt: '${gz.cy - gz.y + gzRahmenTop() - gz.s0}px', neu: '${gz.cy - gz.y}px', rot: 'bleibt beim Mitscrollen unter dem Zeiger' },
   // C · 360 px mit dem Finger
   { teil: 'C', name: 'schmal nebeneinander', datei: CSS, alt: '.ek-laeden{display:flex;flex-direction:column;', neu: '.ek-laeden{display:flex;flex-direction:row;', rot: 'schmal: die Läden stehen untereinander' },
   /* Benannte Grenze: „eine Bewegung vor dem Langdruck bricht ab“ (weg > 10 px) hat keinen Fall – in Chromium beendet der Browser selbst den Zug mit

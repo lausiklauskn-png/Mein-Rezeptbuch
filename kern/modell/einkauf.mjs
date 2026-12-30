@@ -15,10 +15,19 @@ export function zahlAus(menge) {
   const bereich = s.split(/\s*(?:–|-|bis)\s*/).map(teil).filter((x) => x != null);
   return bereich.length ? Math.max(...bereich) : null;
 }
+/* Die Abteilung eines Produkts (Klaus 30.12.2026: „automatisch sortiert, je nach Produkt“). Im Deutschen sagt der hintere Teil, was es ist („Butterkekse“ sind Kekse, „Glühbirnen“ kein Obst): es gilt das Wort, das am weitesten
+   hinten endet, bei Gleichstand das längere. Was nach „für“, „mit“, „in“ … kommt, zählt nicht („Milch für den Kaffee“, „Thunfisch in Öl“). Umlaute zählen wie ihr Grundlaut („Äpfel“, „Würste“); Wörter bis drei Buchstaben nur
+   als ganzes Wort, „öl“ auch am Wortende. */
+const grund = (t) => t.replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u'), REST = /\s(?:für|mit|in|im|aus|ohne|zum|zur|vom|von|ohne|nach|am|auf|for|with|from)\s.*$/u;
 export function warengruppe(name, gruppen = WARENGRUPPEN) {
-  const n = ' ' + falten(name) + ' ';
-  for (const g of gruppen) if (g.worte.some((w) => n.includes(w))) return g.id;
-  return 'sonstiges';
+  const ganz = falten(name).replace(/\([^)]*\)/g, ' '), kopf = ` ${ganz.replace(REST, '')} `, k = grund(kopf); let best = null;
+  for (const g of gruppen) for (const roh of g.worte) {
+    const w = roh.trim(); if (!w) continue; let ende = -1;
+    if (w.length <= 3) { const i = kopf.replace(/[^\p{L}\p{N}]/gu, ' ').lastIndexOf(` ${w} `); ende = i >= 0 ? i + 1 + w.length : w === 'öl' && /öle?[\s,]*$/u.test(kopf) ? kopf.trimEnd().length : -1; }
+    else { const x = grund(w), i = k.lastIndexOf(x); if (i >= 0) ende = i + x.length; }
+    if (ende >= 0 && (!best || ende > best.ende || (ende === best.ende && w.length > best.lang))) best = { ende, lang: w.length, id: g.id };
+  }
+  return best ? best.id : 'sonstiges';
 }
 function schoen(basis, v) {
   if (basis === 'tl') return v >= 3 ? [Math.round(v / 3 * 10) / 10, 'EL'] : [Math.round(v * 10) / 10, 'TL'];
@@ -79,13 +88,16 @@ export function einkaufMit({ gruppen = WARENGRUPPEN, einheiten = {} } = {}) {
 /* Läden der Einkaufsliste (Paket K): was die App beim Start braucht, steht hier; alles Übrige in ./laeden.mjs, das erst mit der Liste lädt. */
 const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 export function ladenListe(lae) { const l = Object.keys(obj(lae?.laeden)); return l.length ? l : ['Supermarkt']; }
+/** Mengen, die jemand von Hand geändert hat (Klaus 30.12.2026): mengen { schluessel: { m: Menge, v: was damals gerechnet war } }. Sie gilt, solange die Rezepte dasselbe ergeben; kommt ein Gericht dazu oder gehen
+ *  die Portionen hoch, zählt wieder die gerechnete – sonst fehlte beim Einkauf etwas, ohne dass man es merkt. */
+export function mengenVonHand(lae, zeilen) { const m = obj(lae?.mengen); return zeilen.map((x) => { const w = m[x.schluessel]; return w && w.m && w.v === x.menge ? { ...x, menge: String(w.m), gerechnet: x.menge } : x; }); }
 /** Was nicht mehr auf der Liste steht, verliert seine Zuordnung (Klaus: „solange die Zutat auf der Liste steht“). Nichts zu tun → dasselbe Objekt. */
 export function zuordnungAufraeumen(lae, schluesselDa) {
   const da = schluesselDa instanceof Set ? schluesselDa : new Set(schluesselDa); let anders = false;
   const nur = (o) => Object.fromEntries(Object.entries(obj(o)).filter(([k]) => { const b = da.has(k); if (!b) anders = true; return b; }));
-  const zuLaden = nur(lae?.zuLaden), zuGruppe = nur(lae?.zuGruppe), reihen = {};
+  const zuLaden = nur(lae?.zuLaden), zuGruppe = nur(lae?.zuGruppe), mengen = nur(lae?.mengen), reihen = {};
   for (const [n, r] of Object.entries(obj(lae?.reihen))) { const f = Array.isArray(r) ? r.filter((k) => da.has(k)) : []; if (!Array.isArray(r) || f.length !== r.length) anders = true; reihen[n] = f; }
-  return anders ? { ...lae, zuLaden, zuGruppe, reihen } : lae;
+  return anders ? { ...lae, zuLaden, zuGruppe, reihen, ...(lae?.mengen ? { mengen } : {}) } : lae;
 }
 
 /* ---------- Gemeinsame Einkaufsliste (Abgleich, Klaus 29.12.2026): ein Gericht kann auf der Liste stehen, ohne dass es das Rezept hier gibt (jemand zu Hause hat es daraufgesetzt, oder ein

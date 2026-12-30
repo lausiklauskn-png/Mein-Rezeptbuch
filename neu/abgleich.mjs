@@ -24,7 +24,7 @@ export function abgleichUi(app) {
       if (art !== 'liste') { app.setzeZ(z); if (still) return; if (kopien.length) spaeterSagen(fuelle(L('„{0}“ wurde auf zwei Geräten geändert. Beide Fassungen stehen im Buch.', '“{0}” was changed on two devices. Both versions are in the book.'), kopien[0].name)); else if (weg.length) spaeterSagen(weg.length === 1 ? fuelle(L('„{0}“ wurde auf einem anderen Gerät gelöscht', '“{0}” was deleted on another device'), weg[0].name) : fuelle(L('{0} Rezepte wurden auf einem anderen Gerät gelöscht', '{0} recipes were deleted on another device'), weg.length)); return; }
       const blick = () => ({ posten: app.ekPosten().map((p) => ({ name: p.rezept.name, portionen: p.portionen })), zeilen: app.ekZeilen() }), vor = blick(); app.setzeZ(z); if (erst) return;
       const neu = dazugekommen(vor, blick()), haken = { ...app.Z().einkauf.haken }; let auf = false;
-      for (const k of Object.keys(neu)) if (haken[k]) { if (neu[k] === 'mehr') { delete haken[k]; auf = true; } else delete neu[k]; }   /* schon abgehakt, jetzt wird mehr gebraucht: wieder offen, sonst vergisst man es */
+      for (const k of Object.keys(neu)) if (haken[k]) { if (neu[k] === 'mehr' || neu[k] === 'anders') { delete haken[k]; auf = true; } else delete neu[k]; }   /* schon abgehakt, jetzt wird mehr oder etwas anderes gebraucht: wieder offen, sonst vergisst man es */
       if (auf) { app.setzeZ({ ...app.Z(), einkauf: { ...app.Z().einkauf, haken } }); x.geaendert(); setTimeout(() => jetzt(), 50); }
       const da = new Set(app.ekZeilen().map((y) => y.schluessel)), alt = Object.fromEntries(Object.entries(E().ekNeu || {}).filter(([k]) => da.has(k))); E().ekNeu = { ...alt, ...neu };
     },

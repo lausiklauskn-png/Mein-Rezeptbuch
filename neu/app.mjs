@@ -18,7 +18,7 @@ import { schriftSetzen, schriftRegler, schriftWert } from '../kern/oberflaeche/s
 import { bildAusDatei, platzSparen, datenGroesse, aufloesung, ausschnittRechteck } from '../kern/oberflaeche/bild.mjs';
 import { zutatenFuerSchritt, zeitImSchritt } from '../kern/modell/kochen.mjs';
 import { GERAETE, erkenne, geraetSvg } from '../kern/oberflaeche/geraete.mjs';
-import { einkaufsliste, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
+import { einkaufsliste, mengenVonHand, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
 import { rezeptAusText, zutatAusZeile, zutatZeile } from '../kern/import/text.mjs';
 import { diktat, diktatAus, diktatMoeglich, diktatLaeuft } from '../kern/oberflaeche/diktat.mjs';
 import { kiBild, gratisBild, KOSTEN } from '../kern/ki/bild.mjs';
@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.48.0';
+const FASSUNG = '0.49.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -875,7 +875,7 @@ const mitZahl = (knopf, n) => (n ? knopf.replace(/<\/button>$/, `<span class="za
 /* Läden als eigene Listen (Klaus 21.12.2026, Paket K): jede Zutat gehört einem Laden (Vorgabe: der erste), kann in eine andere
    Warengruppe und an eine eigene Stelle gezogen werden. Die Zuordnung führt der Kern (modell/einkauf: aufteilen, zeileVerschieben …);
    eine Zeile nennt er nur bei ihrem Schlüssel – selbst notierte Posten heißen „eig:<id>“ wie beim Abhaken. */
-const ekZeilen = () => [...einkaufsliste(ekPosten()), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
+const ekZeilen = () => [...mengenVonHand(Z.einkauf, einkaufsliste(ekPosten())), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
 function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einkauf, new Set(ekZeilen().map((x) => x.schluessel))); }
 /* Die Einkaufsliste selbst (Läden als Spalten), Ziehen, Mitscrollen und das Laden-Fenster laden erst mit der Einkaufsliste (oder beim ersten
    Gruppen-Ziehen): neu/einkauf-ziehen.mjs.
@@ -2517,18 +2517,20 @@ let gz = null;
 const gzAn = () => { if (!gz || gz.weit) return; gz.weit = true; gz.gr.classList.add('zieht'); const lauf = () => { if (!gz?.weit) return; if (EKZ.m?.randScroll(gz.x, gz.cy, gz.gr)) gzZiel(); gz.raf = requestAnimationFrame(lauf); }; gz.raf = requestAnimationFrame(lauf); };
 const gzRahmenTop = () => { let t = 0; for (let e = gz.gr.parentElement; e && e !== document.body; e = e.parentElement) t += e.scrollTop || 0; return t + scrollStand(); };
 function gzZiel() {
-  gz.gr.style.transform = `translateY(${gz.cy - gz.y + gzRahmenTop() - gz.s0}px)`;
+  gz.gr.style.transform = `translate(${gz.art === 'ek' ? gz.x - gz.x0 : 0}px,${gz.cy - gz.y + gzRahmenTop() - gz.s0}px)`; document.querySelectorAll('.ek-laden.ek-ziel-in').forEach((l) => l.classList.remove('ek-ziel-in'));
   const andere = [...(gz.art === 'ek' ? gz.gr.closest('.ek-laden').querySelectorAll('.ek-gruppe') : document.querySelectorAll('.kat-zeile'))].filter((g) => g !== gz.gr); andere.forEach((g) => g.classList.remove('ziel-vor', 'ziel-nach')); let ziel = null, vor = true;
+  if (gz.art === 'ek') { const l = [...document.querySelectorAll('.ek-laden')].find((x) => { const r = x.getBoundingClientRect(); return gz.x >= r.left && gz.x <= r.right && gz.cy >= r.top && gz.cy <= r.bottom; }); if (l && l !== gz.gr.closest('.ek-laden')) { l.classList.add('ek-ziel-in'); gz.ziel = { laden: l.dataset.l }; return; } }   /* über einem anderen Laden: die ganze Abteilung zieht dorthin um */
   for (const g of andere) { const r = g.getBoundingClientRect(); ziel = g; if (gz.cy < r.top + r.height / 2) { vor = true; break; } vor = false; }
   if (ziel) { ziel.classList.add(vor ? 'ziel-vor' : 'ziel-nach'); gz.ziel = { id: ziel.dataset.g || ziel.dataset.kid || ziel.dataset.oid, vor, nach: ziel.nextElementSibling === gz.gr ? ziel.nextElementSibling?.nextElementSibling : ziel.nextElementSibling }; }
 }
-document.addEventListener('pointerdown', (ev) => { const h = ev.target.closest?.('.ek-gruppe h3, .kat-zeile .griff'); if (!h) return; ekZiehen(); const gr = h.closest('.ek-gruppe, .kat-zeile'); gz = { gr, art: gr.classList.contains('ord-zeile') ? 'ord' : gr.classList.contains('kat-zeile') ? 'kat' : 'ek', y: ev.clientY, cy: ev.clientY, x: ev.clientX, weit: false, ziel: null, uhr: setTimeout(gzAn, 350) }; gz.s0 = gzRahmenTop(); try { h.setPointerCapture(ev.pointerId); } catch { /* ohne */ } });
-document.addEventListener('pointermove', (ev) => { if (!gz) return; gz.cy = ev.clientY; gz.x = ev.clientX; if (!gz.weit && Math.abs(ev.clientY - gz.y) < 8) return; gzAn(); gzZiel(); });
+document.addEventListener('pointerdown', (ev) => { const h = ev.target.closest?.('.ek-gruppe h3, .kat-zeile .griff'); if (!h || ev.target.closest('.mik')) return;   /* das Mikrofon der Abteilung ist kein Griff: mit der Maus hielte das Verschieben sonst den Klick fest */ ekZiehen(); const gr = h.closest('.ek-gruppe, .kat-zeile'); gz = { gr, art: gr.classList.contains('ord-zeile') ? 'ord' : gr.classList.contains('kat-zeile') ? 'kat' : 'ek', y: ev.clientY, cy: ev.clientY, x: ev.clientX, x0: ev.clientX, weit: false, ziel: null, uhr: setTimeout(gzAn, 350) }; gz.s0 = gzRahmenTop(); try { h.setPointerCapture(ev.pointerId); } catch { /* ohne */ } });
+document.addEventListener('pointermove', (ev) => { if (!gz) return; gz.cy = ev.clientY; gz.x = ev.clientX; if (!gz.weit && Math.max(Math.abs(ev.clientY - gz.y), gz.art === 'ek' ? Math.abs(ev.clientX - gz.x0) : 0) < 8) return; gzAn(); gzZiel(); });
 const gzLos = () => { if (!gz) return; const g = gz; gz = null; clearTimeout(g.uhr); cancelAnimationFrame(g.raf); if (!g.weit) return;
+  if (g.ziel?.laden) { EKZ.m.abtUmziehen(g.gr.closest('.ek-laden').dataset.l, g.gr.dataset.g, g.ziel.laden); return; }
   if (g.ziel) { const vorId = g.ziel.vor ? g.ziel.id : (g.ziel.nach?.dataset.g || g.ziel.nach?.dataset.kid || g.ziel.nach?.dataset.oid || null);
     if (g.art === 'ord') Z.ordner = ordUmsortieren(Z.ordner, g.gr.dataset.oid, vorId);
     else if (g.art === 'kat') Z.kategorien = katUmsortieren(Z.rezepte, Z.kategorien, g.gr.dataset.kid, vorId);
-    else { const l = g.gr.closest('.ek-laden')?.dataset.l || ladenListe(Z.einkauf)[0]; Z.einkauf = { ...Z.einkauf, laeden: { ...Z.einkauf.laeden, [l]: gruppeVerschieben(Z.einkauf.laeden[l], g.gr.dataset.g, vorId) } }; }
+    else { const l = g.gr.closest('.ek-laden')?.dataset.l || ladenListe(Z.einkauf)[0]; Z.einkauf = { ...Z.einkauf, laeden: { ...Z.einkauf.laeden, [l]: gruppeVerschieben(Z.einkauf.laeden[l], g.gr.dataset.g, vorId, EKZ.m?.abteilungen()) } }; }
     sichern(); }
   zeichne(); };
 document.addEventListener('pointerup', gzLos); document.addEventListener('pointercancel', gzLos);

@@ -7,6 +7,10 @@
 .ek-laden-kopf h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ek-laden-kopf h3 .ic{width:18px;height:18px;flex:none}
 .ek-laden-kopf small{color:var(--mut);font-size:12px;margin-right:auto}
+.ek-prospekt{color:inherit;text-decoration:none}
+.ek-laden-auf{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:32px;text-align:left}.ek-pfeil{flex:none;width:8px;height:8px;margin:0 6px 3px 2px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+.ek-laden.zu .ek-pfeil{transform:rotate(-45deg);margin-bottom:0}.ek-laden-auf small{font-variant-numeric:tabular-nums}
+.ek-balken{height:3px;border-radius:2px;background:var(--line);margin:-3px 2px 8px;overflow:hidden}.ek-balken i{display:block;height:100%;background:#2f6a4a}.ek-laden.zu .ek-balken{margin-bottom:0}
 .ek-laden-leer{border:2px dashed var(--line);border-radius:16px;padding:16px 12px;color:var(--mut);font-size:13px;text-align:center;margin-bottom:10px}
 .ek-eigen{margin-top:2px}
 .ek-laden.ek-ziel-in{box-shadow:0 0 0 3px var(--akz)}
@@ -17,6 +21,15 @@
 .ek-zeile,.quelle-chip{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #ek-abg-stand:not(:empty)::before{content:' · '}
 @media (max-width:699px){#ek-abg-stand:not(.abg-fehler){display:none}}   /* am Handy zählt die Höhe; wann zuletzt abgeglichen wurde, steht im Fenster */
+/* Selbst Notiertes: Kästchen, Text und Zahl sind drei Tippflächen; beim Ändern zwei Felder in derselben Zeile (Klaus 30.12.2026) */
+.ek-zeile.eigen{padding:0;gap:0;align-items:stretch}.ek-hak{display:grid;place-items:center;flex:none;width:43px;min-height:40px}
+.ek-zeile.eigen .was{padding:6px 0;text-align:left;cursor:text}.ek-menge{flex:none;min-width:44px;padding:0 12px 0 8px;text-align:right;cursor:text}
+.ek-zeile.rez .ek-hak{display:flex;align-items:center;gap:10px;flex:1;width:auto;min-width:0;padding-left:12px;text-align:left}.ek-zeile.rez .was{cursor:inherit}.ek-form .was{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ek-form{gap:6px;padding:4px 8px;flex-wrap:wrap}.ek-abt{flex:1 1 100%;min-width:0;max-width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}.ek-abt input{flex:1 1 0;width:0;box-sizing:border-box;padding:0 9px}.ek-gruppe.aktiv{box-shadow:0 0 0 2px var(--akz)}.ek-gruppe.aktiv h3{color:var(--akz)}.ek-gruppe h3>span{margin-right:auto}.ek-gruppe h3 .mik{width:30px;height:26px;margin:-4px 0;display:grid;place-items:center;color:var(--mut);border-radius:9px}.ek-gruppe h3 .mik[aria-pressed=true]{color:#c62828}
+.ek-abt-ziel{border:1.5px dashed var(--mut);border-radius:14px;padding:11px;margin:0 0 10px;font-size:13px;text-align:center;color:var(--mut);background:var(--fl)}.ek-abt-ziel.ek-ziel-in{border-style:solid;border-color:var(--akz);color:var(--ink);box-shadow:0 0 0 2px var(--akz)}
+.ek-gruppe.zu h3{padding-bottom:7px}.ek-gruppe.zu .ek-pfeil{transform:rotate(-45deg);margin-bottom:0}.ek-gruppe .ek-pfeil{width:6px;height:6px}.ek-form input{min-width:0;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--fl);color:var(--ink);font-size:16px;user-select:text;-webkit-user-select:text}
+.ek-form .ek-zahl{flex:0 0 58px;width:58px;padding:0 4px;text-align:center;font-weight:650;font-variant-numeric:tabular-nums}.ek-form .ek-name{flex:1;padding:0 9px}.ek-form .ek-zahl[aria-invalid]{border-color:#c62828;box-shadow:0 0 0 1px #c62828}
+.ek-fertig{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#2f6a4a;color:#fff}.ek-fertig .ic{width:17px;height:17px}.ek-fertig .ic [opacity]{opacity:0}
 /* Neu von einem anderen Gerät (Klaus 29.12.2026: „wird rot markiert“) */
 .ek-zeile.neu{box-shadow:inset 4px 0 0 0 #c62828}
 .ek-zeile.neu .was,.ek-neu{color:#b3261e}.ek-neu{font-style:normal;font-weight:650}
@@ -30,3 +43,4 @@
  .ek-laeden{flex-direction:row;align-items:stretch;max-width:none;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
  .ek-laden{flex:1 0 290px;max-width:440px;scroll-snap-align:start}
 }
+.ek-zeile .was small{display:inline;color:inherit}   /* eine Zeile je Produkt (Klaus 30.12.2026: „Ich will nur wissen, wie das Produkt heißt“); nur „neu dazugekommen“ steht dahinter */
