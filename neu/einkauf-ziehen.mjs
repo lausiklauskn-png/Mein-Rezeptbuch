@@ -361,7 +361,7 @@ export function einkaufZiehen(app) {
   function einkaufDruckZeilen() {
     const E_ = app.Z().einkauf, mehr = ladenListe(E_).length > 1, aus = [];
     for (const { laden, gruppen } of aufteilen(E_, zeilen(), abts())) for (const { gid, zeilen: zl } of gruppen) { const g = abtName(gid);
-      for (const x of zl.filter((y) => !E_.haken[y.schluessel])) aus.push({ ...(x.eigen ? { text: zeigen(x.name).name, menge: zeigen(x.name).menge, ...(x.preis ? { text: `${zeigen(x.name).name} · ${x.preis}` } : {}) } : { text: x.name, menge: x.menge }), gruppe: g, ...(mehr ? { abschnitt: ladenName(laden) } : {}) }); }
+      for (const x of zl.filter((y) => !E_.haken[y.schluessel])) aus.push({ ...(x.eigen ? { text: zeigen(x.name).name, menge: zeigen(x.name).menge, ...(x.preis ? { text: `${zeigen(x.name).name} · ${x.preis}` } : {}) } : { text: x.name, menge: kurz(x.menge) }), gruppe: g, ...(mehr ? { abschnitt: ladenName(laden) } : {}) }); }
     return aus;
   }
   /* Notieren je Laden und „＋ Laden“: die Formulare stehen nur in der Einkaufsliste, also erst, wenn dieser Baustein geladen ist. */
