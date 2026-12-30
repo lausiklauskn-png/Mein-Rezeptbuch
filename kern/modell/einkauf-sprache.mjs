@@ -5,9 +5,50 @@
 import { stamm } from './einkauf.mjs';
 import { preiseMerken, preiseVerteilen } from './angebot.mjs';
 
-const ZAHL = { de: { zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12 }, en: { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 } };
-/* „eine Sahnetorte“ ist „Sahnetorte“, „ein Kilo Äpfel“ ist „1 Kilo Äpfel“ */
-const EINE = { de: /^ein(?:e|en)?\s+(?:((?:kilo(?:gramm)?|kg|liter|l|pfund|packung|päckchen|dose|glas|flasche|becher|bund|beutel|tüte|tafel|kiste|kasten|netz|kopf|stück)\s))?(?=\S)/iu, en: /^an?\s+(?:((?:kilo|kg|litre|liter|pound|pack|can|jar|bottle|bunch|bag|box)\s(?:of\s+)?))?(?=\S)/iu };
+/* Gesprochene Menge (Klaus 30.12.2026: „Wenn ich zum Beispiel sage einmal Kartoffeln, wird das einmal oder 1 nicht erkannt“): „einmal“, „zwei mal“, „3x“, „fünfhundert Gramm“, „ein halbes Kilo“, „anderthalb Liter“,
+   „ein Dutzend“; auch hinten („Kartoffeln zwei Kilo“, „Butter einmal“). „eine Gurke“ ist 1 Gurke. „ein paar Bananen“ hat keine Zahl. */
+const EINS = { ein: 1, eins: 1, eine: 1, einen: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, sechzehn: 16, siebzehn: 17 }, ZEHNER = { zwanzig: 20, dreißig: 30, dreissig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90 };
+const EN = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, once: 1, twice: 2 };
+const eigen = (o, k) => (Object.hasOwn(o, k) ? o[k] : null);
+/** Ein deutsches Zahlwort bis 9999 → Zahl, sonst null. */
+export function zahlWort(w) {
+  const k = String(w).toLocaleLowerCase('de'), e = eigen(EINS, k) ?? eigen(ZEHNER, k); if (e !== null) return e; let m;
+  if ((m = /^(.*?)tausend(?:und)?(.*)$/.exec(k))) { const a = m[1] ? zahlWort(m[1]) : 1, b = m[2] ? zahlWort(m[2]) : 0; return a !== null && a < 10 && b !== null && b < 1000 ? a * 1000 + b : null; }
+  if ((m = /^(.*?)hundert(?:und)?(.*)$/.exec(k))) { const a = m[1] ? zahlWort(m[1]) : 1, b = m[2] ? zahlWort(m[2]) : 0; return a !== null && a < 10 && b !== null && b < 100 ? a * 100 + b : null; }
+  if ((m = /^(.+)und(.+)$/.exec(k))) { const a = eigen(EINS, m[1]), b = eigen(ZEHNER, m[2]); return a !== null && a < 10 && b !== null ? a + b : null; }
+  if ((m = /^(.+)zehn$/.exec(k))) { const a = eigen(EINS, m[1]); return a !== null && a > 2 && a < 10 ? 10 + a : null; }
+  return null;
+}
+const MASSWORT = '(?:g|kg|gramm|kilo(?:gramm)?|pfund|ml|cl|l|liter|stück|dosen?|packung(?:en)?|päckchen|gläser|glas|flaschen?|becher|bund|beutel|tüten?|tafeln?|köpfe|kopf|kisten?|kästen|kasten|rollen?|netze?|scheiben?|kilos?|litres?|liters?|pounds?|packs?|cans?|jars?|bottles?|bunch(?:es)?|bags?|box(?:es)?)';
+/** Zahl am Anfang eines Postens → [Zahl als Text, Rest, mit „mal“ gesagt] oder null. */
+function zahlVorn(t, sprache) {
+  let m = /^(\d+(?:[.,]\d+)?)\s*(x|×|mal|times)\s+(\S.*)$/iu.exec(t); if (m) return [m[1], m[3], true];
+  if ((m = /^(\d+(?:[.,]\d+)?|[½¼¾])\s+(\S.*)$/u.exec(t))) return [m[1], m[2], false];
+  if (sprache === 'en') {
+    if ((m = /^(?:a\s+)?half\s+(a\s+)?dozen\s+(\S.*)$/i.exec(t))) return ['6', m[2], false]; if ((m = /^(?:(\p{L}+)\s+)?dozen\s+(\S.*)$/iu.exec(t))) { const n = m[1] ? eigen(EN, m[1].toLowerCase()) : 1; if (n) return [String(n * 12), m[2], false]; }
+    if ((m = /^(?:a\s+)?half\s+(?:an?\s+)?(\S.*)$/i.exec(t))) return ['½', m[1], false]; if ((m = /^an?\s+(?:few|couple(?:\s+of)?|bit\s+of)\s+(\S.*)$/i.exec(t))) return ['', m[1], false];
+    m = /^(\p{L}+)\s+(times\s+)?(\S.*)$/iu.exec(t); const n = m && eigen(EN, m[1].toLowerCase()); return n ? [String(n), m[3], !!m[2] || /^(?:once|twice)$/i.test(m[1])] : null;
+  }
+  if (sprache !== 'de') return null;
+  if ((m = /^(?:ein(?:e|en)?\s+)?(?:paar|bisschen|wenig)\s+(\S.*)$/i.exec(t))) return ['', m[1], false];
+  if ((m = /^(?:ein\s+)?halbes\s+dutzend\s+(\S.*)$/i.exec(t))) return ['6', m[1], false]; if ((m = /^(?:(\p{L}+|\d+)\s+)?dutzend\s+(\S.*)$/iu.exec(t))) { const n = m[1] ? Number(m[1]) || zahlWort(m[1]) : 1; if (n) return [String(n * 12), m[2], false]; }
+  if ((m = /^(?:ein(?:e|en)?\s+)?(?:halbe[ns]?|halber)\s+(\S.*)$/i.exec(t))) return ['½', m[1], false]; if ((m = /^(?:anderthalb|eineinhalb|einundeinhalb)\s+(\S.*)$/i.exec(t))) return ['1 ½', m[1], false];
+  if ((m = /^(\p{L}+?)(?:und)?einhalb\s+(\S.*)$/iu.exec(t))) { const n = zahlWort(m[1]); if (n) return [`${n} ½`, m[2], false]; }
+  if ((m = /^dreiviertel\s+(\S.*)$/i.exec(t))) return ['¾', m[1], false]; if ((m = new RegExp(`^(?:ein(?:en)?\\s+)?viertel\\s+(${MASSWORT}\\s+\\S.*)$`, 'iu').exec(t))) return ['¼', m[1], false];
+  if ((m = /^(\p{L}+?)\s?mal\s+(\S.*)$/iu.exec(t))) { const n = zahlWort(m[1]); if (n) return [String(n), m[2], true]; }
+  m = /^(\p{L}+)\s+(\S.*)$/u.exec(t); const n = m && zahlWort(m[1]); return n ? [String(n), m[2], false] : null;
+}
+const MIT_MASS = new RegExp(`^${MASSWORT}\\s+\\S`, 'iu');
+function mengeVorn(t, sprache) {
+  let z = zahlVorn(t, sprache);
+  if (!z) { /* hinten genannt: nur mit „mal“ oder einem Maß, sonst gehörte die Zahl zum Namen („Vitamin B 12“) */
+    const h = /^(\S.*?)\s+((?:\S+\s+){0,3}\S+)$/u.exec(t), w = t.split(' '); if (!h) return t;
+    for (let i = 1; i < w.length; i++) { const vorn = w.slice(0, i).join(' '), y = zahlVorn(w.slice(i).join(' ') + ' §', sprache); if (!y || !y[0]) continue; const r = y[1].replace(/\s*§$/, ''); if (y[2] ? !r : new RegExp(`^${MASSWORT}$`, 'iu').test(r)) return `${y[0]} ${r ? r + ' ' : ''}${vorn}`; }
+    return t; }
+  let rest = z[1].replace(/^(?:bitte|noch|please|more)\s+(?=\S)/i, ''); if (!z[0]) return rest;
+  if (z[2]) { const innen = zahlVorn(rest, sprache); if (innen?.[0]) { if (z[0] === '1') return mengeVorn(rest, sprache); return innen[0] === '1' && MIT_MASS.test(innen[1]) ? `${z[0]} ${innen[1]}` : `${z[0]} x ${innen[0]} ${innen[1]}`; } }
+  return `${z[0]} ${rest}`;
+}
 const glatt = (s) => String(s ?? '').replace(/[„“”"»«]/g, '').replace(/\s+/g, ' ').trim();
 const klein = (s) => glatt(s).toLocaleLowerCase('de').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 const erstesGross = (s) => (s ? s[0].toLocaleUpperCase('de') + s.slice(1) : s);
@@ -20,7 +61,7 @@ export function ladenFinden(gesagt, laeden) {
   return nah.length === 1 ? nah[0] : null;
 }
 /** Name eines Postens ohne Menge: „10 Eier“ → „eier“, „2 Liter Milch“ → „milch“. */
-const MASS = /^(?:(?:ca|etwa) )?(?:\d+(?:[.,]\d+)?(?:\/\d+)?|ein(?:e|en|er)?|an?|½|¼|¾)? ?(?:(?:g|kg|gramm|kilo|kilogramm|ml|cl|l|liter|litre|el|tl|stück|stueck|dosen?|packungen|packung|päckchen|pck|gläser|glas|flaschen?|becher|bund|beutel|tüten?|tafeln?|köpfe|kopf|cans?|bottles?|packs?|jars?|bunch) )?(?:of )?/u;
+const MASS = /^(?:(?:ca|etwa) )?(?:\d+ ?[½¼¾]|\d+(?:[.,]\d+)?(?:\/\d+)?|ein(?:e|en|er)?|an?|½|¼|¾)? ?(?:(?:g|kg|gramm|kilo|kilogramm|ml|cl|l|liter|litre|el|tl|stück|stueck|dosen?|packungen|packung|päckchen|pck|gläser|glas|flaschen?|becher|bund|beutel|tüten?|tafeln?|köpfe|kopf|kisten?|kästen|kasten|rollen?|netze?|scheiben?|pfund|cans?|bottles?|packs?|jars?|bunch) )?(?:of )?/u;
 export const postenName = (t) => { const k = klein(t), o = k.replace(MASS, ''); return stamm(o || k); };
 /** Die Zeile der Liste, die gemeint ist. zeilen: [{ schluessel, name }]. Erst der gleiche Name, dann ein ganzes Wort darin – nur, wenn es eindeutig ist. */
 export function zeileFinden(zeilen, gesagt) {
@@ -30,9 +71,9 @@ export function zeileFinden(zeilen, gesagt) {
 }
 /** „10 Eier, Milch und zwei Liter Saft“ → drei Posten. „1,5 Liter“ bleibt ganz. */
 export function postenTeilen(text, sprache = 'de') {
-  const z = ZAHL[sprache] || {}, und = sprache === 'de' ? /\s+(?:und|sowie)\s+(?:noch\s+|auch\s+)?/i : sprache === 'en' ? /\s+and\s+(?:also\s+)?/i : null;
+  const und = sprache === 'de' ? /\s+(?:und|sowie)\s+(?:noch\s+|auch\s+)?/i : sprache === 'en' ? /\s+and\s+(?:also\s+)?/i : null;
   return glatt(text).split(/\s*[;\n]\s*|\s*,(?!\d)\s*/).flatMap((t) => (und ? t.split(und) : [t]))
-    .map((t) => glatt(t).replace(/^(?:und|noch|auch|and|also)\s+/i, '').replace(EINE[sprache] || /^$/, (a, mass) => (mass ? '1 ' + mass : '')).replace(/^(\p{L}+)(?=\s)/u, (w) => z[w.toLowerCase()] ?? w)).filter(Boolean).map(erstesGross);
+    .map((t) => glatt(t).replace(/^(?:und|noch|auch|and|also)\s+/i, '')).filter(Boolean).map((t) => mengeVorn(t, sprache)).map(erstesGross);
 }
 
 const R = {

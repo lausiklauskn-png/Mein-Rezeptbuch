@@ -150,6 +150,8 @@ export function einkaufZiehen(app) {
   };
   async function gesagt(saetze, laden, gid = null) {
     const { einkaufBefehl, zeileFinden } = await import('../kern/modell/einkauf-sprache.mjs'), vorher = app.Z().einkauf, hol = () => app.Z().einkauf, setz = (x) => app.setzeEinkauf(x), kennung = (n) => ladenListe(hol()).find((l) => ladenName(l) === n || l === n) || null;
+    /* „Butter“ steht schon da, jetzt „zweimal Butter“: die Zeile bekommt ihre Zahl, keine zweite Zeile. */
+    const mitZahl = (text) => { const v = zeigen(text), x = v.menge && hol().eigene.find((y) => !hol().haken['eig:' + y.id] && y.text.trim().toLowerCase() === v.name.toLowerCase()); if (!x) return null; setz({ ...hol(), eigene: hol().eigene.map((y) => (y === x ? { ...y, text } : y)) }); return hol().eigene.find((y) => y.id === x.id); };
     const legeAn = (n) => { const a = ladenNeu(hol(), n); if (a.neu) setz(a.lae); return a; }, inLaden = (k, l) => { if (l && (l !== ladenListe(hol())[0] || ladenVon(hol(), k) !== l)) setz(zeilenInLaden(hol(), [k], l)); }, getan = [], nicht = [];
     if (laden) aktiv = { l: laden, g: gid || (aktiv?.l === laden ? aktiv.g : null) };
     for (const b of saetze.flatMap((t) => einkaufBefehl(t, { laeden: ladenListe(vorher).map(ladenName), sprache: spr(), abteilungen: abts().map((g) => ({ id: g.id, name: heisst(g) })) }))) {
@@ -163,7 +165,7 @@ export function einkaufZiehen(app) {
       if (zeile && b.gruppe) { setz(zuordnen(hol(), zeile, b.gruppe)); getan.push(`${zeile.name} → ${abtName(b.gruppe)}`); continue; }
       const genannt = b.neu || b.neuerLaden ? legeAn(b.laden).name : b.laden && kennung(b.laden), hier = ladenListe(hol()).includes(aktiv?.l) ? aktiv.l : null, ziel = genannt || hier;
       if (zeile) { inLaden(zeile.schluessel, genannt); getan.push(`${zeile.name} → ${ladenName(genannt)}`); continue; }
-      const da = hol().eigene.find((x) => x.text.toLowerCase() === b.text.toLowerCase() && !hol().haken['eig:' + x.id]); let k = da && 'eig:' + da.id; if (!da) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); k = 'eig:' + id; setz({ ...hol(), eigene: [...hol().eigene, { id, text: b.text, ...(b.preis ? { preis: b.preis } : {}) }] }); } else if (b.preis && da.preis !== b.preis) setz({ ...hol(), eigene: hol().eigene.map((x) => (x.id === da.id ? { ...x, preis: b.preis } : x)) });
+      const da = hol().eigene.find((x) => x.text.toLowerCase() === b.text.toLowerCase() && !hol().haken['eig:' + x.id]) || mitZahl(b.text); let k = da && 'eig:' + da.id; if (!da) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); k = 'eig:' + id; setz({ ...hol(), eigene: [...hol().eigene, { id, text: b.text, ...(b.preis ? { preis: b.preis } : {}) }] }); } else if (b.preis && da.preis !== b.preis) setz({ ...hol(), eigene: hol().eigene.map((x) => (x.id === da.id ? { ...x, preis: b.preis } : x)) });
       const g = b.gruppe || (!genannt || genannt === hier ? aktivIn(hier) : null); inLaden(k, ziel); if (g) setz(zuordnen(hol(), { schluessel: k, name: b.text, eigen: true }, g)); const steht = zeilen().find((x) => x.schluessel === k); getan.push(`+ ${b.text}${b.preis ? ' ' + b.preis : ''} · ${abtName(hol().zuGruppe?.[k] || steht.gruppe)}` + (ziel && ladenListe(hol()).length > 1 ? ` · ${ladenName(ziel)}` : ''));
     }
     if (getan.length) { sichern(); zeichne(); }
