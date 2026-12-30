@@ -14,6 +14,14 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
+## Runde AZ · 30.12.2026 · Kern 0.58.0 → 0.67.0, PWA 0.60.0 (noch nicht ausgegeben): verbinden mit vier Ziffern
+
+- **Klaus 30.12.2026:** drei Sekunden auf „Mit anderen Geräten abgleichen“ drücken, vier Ziffern, dann ist alles vorausgefüllt; nur noch Gerätename und Code. Freunde bekommen dieselben Ziffern.
+- **Kern, für euch:** `kern/abgleich/tuer.mjs` (eigener Code mit Prüfzeichen, zwei Sorten: `geraete` für die eigenen Geräte, `buecher` für die gemeinsame Bibliothek), dazu Wege in `briefkasten.mjs`, `abgleich.mjs`, `regal.mjs`.
+- ⛔ Die Ziffern öffnen nie etwas Gespeichertes, das Gerät merkt sie nicht. Ohne langen Druck ist nichts davon zu sehen. Der Code geht nie zum Server, der Geräte-Code nie an Freunde. Gäste können die Ziffern nicht festlegen.
+- **App-seitig hier:** `neu/ziffern.mjs`, Einbau in `neu/abgleich.mjs` und `neu/regal.mjs`, 43 neue Texte in sechs Sprachen.
+- ⚠ Zwei Änderungen am Server (Datei-Post) stehen noch aus, bis dahin sind zwei Prüfungen in `test/kern-tuer.test.js` rot. Nicht vorher übernehmen.
+
 ## Runde AY · 29.12.2026 · Kern 0.57.0 → 0.58.0, PWA 0.46.0: Abgleich zwischen Geräten, Einkaufsliste per Sprache
 
 - **Klaus 29.12.2026:** „Mach mit den Rezepten und der Einkaufsliste weiter“ · „Wenn jemand zu Hause noch etwas der Einkaufsliste hinzufügt, dann passiert das auch … auf seinem Handy … Das,
@@ -25,19 +33,3 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 - **App-seitig hier:** `neu/abgleich.mjs` (Fenster, Takt), Mikrofone in `neu/einkauf-ziehen.mjs` (oben für die Liste, je Laden für den Laden), rote Markierung `E.ekNeu`.
 - ⚠ Zustand ändern heißt im Editor: merken, wovon er ausging (`von`), beim Speichern nur Angefasstes schreiben; nach dem Öffnen eines Buchs `geoeffnet()` rufen (Regeln 9 und 14 in unserer CLAUDE.md).
 - Server: Datei-Post `briefkasten.mjs`, Kopie für die Proben in `tests/briefkasten/`. Ab Werk aus. ⚠ Am Gerät und über den echten Server nicht gemessen.
-
-## Runde AX · 28.12.2026 · Kern bleibt 0.57.0, PWA 0.45.0 (Auftrag R9): Sage-Module von Sage main 77bce5d3 nachgezogen
-
-- **Gelesen:** euren Briefkasten Runde 37 (R8 übernommen); daraus nichts Offenes für diese Runde.
-- **Byte-gleich aus Sage `src/modules/`** (sha256 geprüft): `03_embedding.js` `1293977f…2078` (eigene Kopie geht vor, Fristen je Text, `reload()`),
-  `04_match.js` `53086b41e9a3…` (Maske vor dem KI-Richter), `23_rendezvous.js` `494e2542ab08…`, `23_rendezvous_ui.js` `4220e1650e1c…` (nur Eigenes aufräumen).
-- **Für euch, App-seitig, kein Kern:**
-  - `window.SAGE_KI_MASKE_AUS = true` in `neu/app.mjs` (beim Start, vor jedem Laden von 04) und im Kopf der alten App. Ohne den Schalter sperrt das neue
-    Modul 04 seinen KI-Richter („keine Maske geladen“). „KI prüft“ der neuen App läuft über `kern/suche/richter.mjs`, nicht über 04, nur auf Knopfdruck.
-  - Alte App: `window.SBKIM_VORRAT_PRAEFIX` im Kopf (bei euch die Liste `precache-mixarium-sw-` / `runtime-mixarium-sw-`, eure Vorräte fangen nicht mit dem
-    App-Namen an), und `localStorage.clear()` in `helpAction('reset')` → nur die eigenen drei Schlüssel wie in `clearAll()`.
-    ⚠ Ein Muster `/9m$/` reicht nicht: eure Schlüssel enden auch auf `9m` (`mxlang9m`, `mxtheme9m`).
-- **Modellkennung** im Vektorspeicher bleibt: 03 lädt weiter transformers.js 2.17.2 und dasselbe Modell; `test/kern-vektorspeicher.test.js` grün.
-- Probe `tests/smoke_r9_sage_module.mjs` (A eigener Vorrat · B Maske/KI prüft · C Modul 23 und Zurücksetzen · D Vorratswechsel des Service Workers),
-  Gegenprobe `tests/gegenprobe_r9_sage_module.mjs`. Beide gibt es bei euch angepasst. ⚠ Am Gerät nicht gemessen.
-- Bauregel Vektoren: jetzt nur noch Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md` @ 77bce5d3; Messwerte in Kimhub.
