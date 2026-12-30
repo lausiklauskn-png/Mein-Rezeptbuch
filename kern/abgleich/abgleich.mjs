@@ -100,7 +100,7 @@ export function abgleich(app) {
         if (l.n || a.siegel !== app.siegel[art]) { anders = anwenden(art, a, l.kopien) || anders; await festhalten(art); if (art === 'buch') listeNach = true; }   /* Änderungen von hier bekommen ihre Zeit, auch ohne Netz */
         else if (basis[art]?.siegel !== a.siegel) basis[art] = { siegel: a.siegel, grund: grundAus(a) }; }
       for (let versuch = 0; ; versuch++) {
-        const da = await N.liste(b), bekannt = a.teile, fern = [], geholt = {}, kaputt = [], meine = new Set(['kern']);
+        const { teile: da, platz } = await N.inhalt(b), bekannt = a.teile, fern = [], geholt = {}, kaputt = [], meine = new Set(['kern']);
         for (const id of Object.keys(a.heft)) meine.add(teilVon(art, id)); if (art === 'buch') for (let i = 0; i < 32; i++) meine.add(`r${i}`);
         const namen = new Map(); for (const t of meine) namen.set(await teilName(b, t), t);
         for (const n of Object.keys(bekannt)) if (!da[n]) { delete bekannt[n]; schreiben = true; }
@@ -123,7 +123,7 @@ export function abgleich(app) {
         await gleichzeitig(hinaus, 3, legen);
         { const inhalt = fest({ ...teile.kern, ...(Object.keys(dir).length ? { dir } : {}) }), s = await sha(inhalt); if (bekannt[kern]?.inhalt !== s) await legen([kern, inhalt, s, 'kern']); }
         if (schreiben) { await app.lager.setz(SCHL(art), a); a.gesichert = Date.now(); schreiben = false; }
-        if (!streit) { delete alles[art]; if (art === 'buch') bilderPlanen(a, b, da); break; }
+        if (!streit) { delete alles[art]; if (art === 'buch') bilderPlanen(a, b, da, platz); break; }
         if (versuch > 6) throw new AbgleichFehler('streit'); await new Promise((r) => setTimeout(r, 150 + Math.random() * 500));
       }
       a.zuletzt = zuletzt[art] = Date.now(); a.fehler = ''; if (offen[art] === v0) offen[art] = 0;
@@ -138,19 +138,21 @@ export function abgleich(app) {
 
   // ---------- Bilder: nach den Texten, höchstens drei zugleich, nie über mobile Daten ----------
   const mobil = () => { try { return navigator.connection?.type === 'cellular'; } catch { return false; } };
-  function bilderPlanen(a, b, da) { bilderLauf ||= bilderRunde(a, b, da).catch(() => {}).finally(() => { bilderLauf = null; melden(); }); }
-  async function bilderRunde(a, b, da) {
+  function bilderPlanen(a, b, da, platz) { bilderLauf ||= bilderRunde(a, b, da, platz).catch(() => {}).finally(() => { bilderLauf = null; melden(); }); }
+  async function bilderRunde(a, b, da, platz) {
     const N = netzVon(a.server);
     const soll = markenIn(a.heft), name = new Map(); for (const h of soll) name.set(h, await teilName(b, 'b:' + h));
     /* `lag`: war schon einmal auf dem Server. Fehlt es dort, ist es verfallen; hinaus geht es dann erst wieder, wenn ein anderes Gerät darum bittet. */
     const lag = new Set((a.lag || []).filter((h) => soll.has(h))), bitten = new Set(Object.entries(a.heft).filter(([id, d]) => id.startsWith('g:') && id !== `g:${a.geraet}` && lebt(d)).flatMap(([, d]) => { const l = wert(d, 'b'); return Array.isArray(l) && d.b[1] > Date.now() - BITTE_GILT ? l : []; }));
     for (const h of soll) if (da[name.get(h)]) lag.add(h);
-    const hoch = [...soll].filter((h) => bildVon.has(h) && !da[name.get(h)] && (!lag.has(h) || bitten.has(h))), passt = hoch.filter((h) => bildVon.get(h).length * 0.75 < BILD_MAX), runter = [...soll].filter((h) => !bildVon.has(h) && da[name.get(h)]);
-    const B = (bilderStand = { hoch: passt.length, runter: runter.length, wartet: mobil() && passt.length + runter.length > 0, neu: 0, zuGross: hoch.length - passt.length, voll: false }); if (passt.length + runter.length) melden(); if (B.wartet) return;
+    const hoch = [...soll].filter((h) => bildVon.has(h) && !da[name.get(h)] && (!lag.has(h) || bitten.has(h))), klein = hoch.filter((h) => bildVon.get(h).length * 0.75 < BILD_MAX), runter = [...soll].filter((h) => !bildVon.has(h) && da[name.get(h)]);
+    /* Wer über die vier Ziffern kam, hat wenig Platz: Bilder nehmen höchstens die Hälfte, damit Liste und Rezepte immer noch hineinpassen. Der Rest geht hinaus, sobald ältere verfallen sind. */
+    const gross = (h) => (bildVon.get(h)?.length || 0) * 0.75; let frei = platz ? platz / 2 - [...soll].filter((h) => da[name.get(h)]).reduce((n, h) => n + gross(h), 0) : Infinity; const passt = klein.filter((h) => gross(h) <= frei && ((frei -= gross(h)), true));
+    const B = (bilderStand = { hoch: passt.length, runter: runter.length, wartet: mobil() && passt.length + runter.length > 0, neu: 0, zuGross: hoch.length - klein.length, voll: passt.length < klein.length }); if (passt.length + runter.length) melden(); if (B.wartet) return;
     await gleichzeitig(runter, 3, async (h) => { const n = name.get(h), r = await N.holen(b, n); if (r) { let gut = false; try { const t = await bildAuspacken(b, n, r.bytes); if ((await sha(t)).slice(0, 32) === h) { bildVon.set(h, t); hashVon.set(t, h); B.neu++; gut = true; } } catch { /* unlesbar */ }
       if (!gut && (unlesbar.get(h) || 0) < 2) { unlesbar.set(h, (unlesbar.get(h) || 0) + 1); if (await N.teilWeg(b, n, r.stand).catch(() => false)) delete da[n]; } } B.runter--; if (B.neu >= 8) await einsetzen(); melden(); });   /* kaputt angekommen: weg damit, dann schickt es neu, wer es hat */
     await einsetzen();
-    await gleichzeitig(passt, 3, async (h) => { const t = bildVon.get(h); if (t && !B.voll) try { await N.legen(b, name.get(h), 0, await bildVerpacken(b, name.get(h), t)); lag.add(h); } catch (e) { if (e?.art !== 'voll') throw e; B.voll = true; } B.hoch--; melden(); });
+    let dicht = false; await gleichzeitig(passt, 3, async (h) => { const t = bildVon.get(h); if (t && !dicht) try { await N.legen(b, name.get(h), 0, await bildVerpacken(b, name.get(h), t)); lag.add(h); } catch (e) { if (e?.art !== 'voll') throw e; dicht = B.voll = true; } B.hoch--; melden(); });
     const bitte = [...soll].filter((h) => !bildVon.has(h) && !da[name.get(h)]).sort().slice(0, 400), lagListe = [...lag].sort(); let um = false;
     if (fest(lagListe) !== fest(a.lag || []) || fest(bitte) !== fest(a.bitte || [])) await allein(async () => { const x = await frisch('buch'); if (!x) return; um = fest(bitte) !== fest(x.bitte || []); x.lag = lagListe; x.bitte = bitte; await app.lager.setz(SCHL('buch'), x); }); aufraeumen(); if (um) void jetzt();
     async function einsetzen() { if (!B.neu) return; B.neu = 0; await allein(async () => { const x = await frisch('buch'); if (!x) return; await bereit(); if (ruht(x)) return; const l = lokal('buch', x); if (l.frage) return; const an = anwenden('buch', x, l.kopien); await festhalten('buch'); if (an) melden({ bilder: true }); }); }
@@ -172,15 +174,16 @@ export function abgleich(app) {
   }
 
   // ---------- Einrichten ----------
-  /** Was hinter der Tür der eigenen Geräte liegt: beide Schlüssel, Liste und Rezepte. */
-  const paketAlles = async () => ({ v: 1, liste: hex(await aufschliessen(abl.liste)), buch: hex(await aufschliessen(abl.buch)) });
+  /** Was hinter der Tür der eigenen Geräte liegt: beide Schlüssel, Liste und Rezepte, und das Geheimnis dessen, der den Abgleich angelegt hat. ⛔ Das bekommen nur eigene Geräte, nie ein Gast der Einkaufsliste. */
+  const paketAlles = async () => ({ v: 1, liste: hex(await aufschliessen(abl.liste)), buch: hex(await aufschliessen(abl.buch)), ...(abl.buch.besitz ? { besitz: abl.buch.besitz } : {}) });
   /** Der Code für die eigenen Geräte wird vor dem Verfallen neu hingelegt. Gibt es die Tür nicht mehr, gilt er nicht mehr. */
   async function codePflegen() { if (!abl.liste || !abl.buch) return; const v = await app.lager.hol(CODE); if (!faellig(v)) return; try { await tuerPflegen(netzVon(abl.liste.server), await codeAus(v), 'geraete', await paketAlles()); await app.lager.setz(CODE, { ...v, zeit: Date.now() }); } catch (e) { if (e?.art === 'fach' || e?.art === 'beendet') await app.lager.weg(CODE); } }
   /** Nach den vier Ziffern: der Schein des Servers, nur im Arbeitsspeicher. */ let schein = null;
-  const beideAnlegen = async (ausweis, name, server) => { const N = netzVon(server), g = { liste: zufall(32), buch: zufall(32) }, bl = await bund(g.liste); await N.anlegen(ausweis, bl, app.teilTage); try { await N.anlegen(ausweis, await bund(g.buch), app.teilTage); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; } const alt = await hierAlt(); await allein(() => annehmen(g, name, server)); await alt(); return jetzt(); };
+  const beideAnlegen = async (ausweis, name, server) => { const N = netzVon(server), g = { liste: zufall(32), buch: zufall(32), besitz: hex(zufall(32)) }, bl = await bund(g.liste); await N.anlegen(ausweis, bl, app.teilTage, g.besitz); try { await N.anlegen(ausweis, await bund(g.buch), app.teilTage, g.besitz); } catch (e) { await N.beenden(bl).catch(() => {}); throw e; } const alt = await hierAlt(); await allein(() => annehmen(g, name, server)); await alt(); return jetzt(); };
+  const meinFach = async () => { await laden(); const l = abl.liste; if (!l || istHandy(l.server)) nein('aus'); if (!abl.buch) nein('besitzer');   /* wer nur die Einkaufsliste bekommen hat, ist Gast */ if (!abl.buch.besitz) nein('zualt'); return [netzVon(l.server), await bundVon(l), abl.buch.besitz]; };
   async function vergessen(art) { if (art === 'buch') await app.lager.weg(CODE); abl[art] = null; delete frage[art]; delete app.siegel[art]; delete basis[art]; delete ersetztVon[art]; delete zuletzt[art]; await app.lager.weg(SCHL(art)); if (art === 'buch') { korb = []; nachtrag = []; await app.lager.weg(KORB); await app.lager.weg(NACHTRAG); } }
   const neueAblage = async (art, geheim, name, server) => ({ server, fach: (await bund(geheim)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: String(name || '').trim().slice(0, 40) || '?', heft: {}, teile: {}, hier: [], halb: {}, erst: true, siegel: '', zuletzt: 0, fehler: '', ...(art === 'buch' ? { buch: app.buchName() } : {}) });
-  async function annehmen(geheimnisse, name, server, gast = false) { for (const art of Object.keys(ARTEN)) if (geheimnisse[art]) { const a = await neueAblage(art, geheimnisse[art], name, server); a.gast = gast; offen[art]++; abl[art] = a; app.siegel[art] = ''; await festhalten(art); } }
+  async function annehmen(geheimnisse, name, server, gast = false) { for (const art of Object.keys(ARTEN)) if (geheimnisse[art]) { const a = await neueAblage(art, geheimnisse[art], name, server); a.gast = gast; if (art === 'buch' && /^[0-9a-f]{64}$/.test(geheimnisse.besitz || '')) a.besitz = geheimnisse.besitz; offen[art]++; abl[art] = a; app.siegel[art] = ''; await festhalten(art); } }
 
   /** Kommt ein Server dazu, endet der Briefkasten auf dem Handy: das Portemonnaie wird danach neu gefragt. Was auf der Liste steht, bleibt. */
   const hierAlt = async () => { if (!istHandy(abl.liste?.server)) return async () => {}; await laeuft?.catch(() => {}); await jetzt().catch(() => {});   /* was dort gerade noch abgehakt wurde, kommt mit */ const a = abl.liste; return a ? async () => { try { await netzVon(a.server).beenden(await bund(await aufschliessen(a))); } catch { /* bleibt ungenutzt liegen */ } } : async () => {}; };
@@ -215,16 +218,16 @@ export function abgleich(app) {
     /** Weiteres eigenes Gerät: mit dem Code, den das erste zeigt. Alles kommt dazu, hier geht nichts verloren. */
     async mitCode(eingabe, name, server = VORGABE) {
       const c = await codeMuss(eingabe, 'geraete'), d = await tuerAuf(netzVon(server), c, 'geraete'); if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.liste) || !/^[0-9a-f]{64}$/.test(d.buch)) nein('fassung');
-      const alt = await hierAlt(); await allein(async () => { await annehmen({ liste: unhex(d.liste), buch: unhex(d.buch) }, name, server, true); await app.lager.setz(CODE, await codeVerwahren(c, 0)); }); await alt(); return jetzt();
+      const alt = await hierAlt(); await allein(async () => { await annehmen({ liste: unhex(d.liste), buch: unhex(d.buch), besitz: d.besitz }, name, server, true); await app.lager.setz(CODE, await codeVerwahren(c, 0)); }); await alt(); return jetzt();
     },
     /** Der Code für das nächste eigene Gerät; gibt es noch keinen, bekommt der Abgleich jetzt einen. */
     geraeteCode: () => allein(async () => {
       const l = await frisch('liste'); if (!l || !(await frisch('buch'))) nein('aus'); const v = await app.lager.hol(CODE); if (v) return codeZeigen(await codeAus(v));
       const c = await tuerNeu(netzVon(l.server), await bundVon(l), 'geraete', await paketAlles()); await app.lager.setz(CODE, await codeVerwahren(c)); return codeZeigen(c);
     }),
-    /** Die vier Ziffern vergeben: nur wer sie zuerst festgelegt hat, nie jemand, der selbst über sie kam. */
-    async freiLage() { await laden(); const l = abl.liste; if (!l || istHandy(l.server)) nein('aus'); if (!abl.buch) nein('besitzer');   /* wer nur die Einkaufsliste bekommen hat, ist Gast */ return netzVon(l.server).freiLage(await bundVon(l)); },
-    async freiSetzen(ziffern) { await laden(); const l = abl.liste; if (!l || istHandy(l.server)) nein('aus'); if (!abl.buch) nein('besitzer'); await netzVon(l.server).freiSetzen(await bundVon(l), ziffern); },
+    /** Die vier Ziffern vergeben: nur auf eigenen Geräten, nie jemand, der selbst über sie kam. Der Server verlangt dazu das Geheimnis vom Anlegen; ein Abgleich von vor 0.60.0 hat keines (`zualt`). */
+    async freiLage() { const [N, b, besitz] = await meinFach(); return N.freiLage(b, besitz); },
+    async freiSetzen(ziffern) { const [N, b, besitz] = await meinFach(); await N.freiSetzen(b, ziffern, besitz); },
     /** Nur innerhalb dieses Handys: die Einkaufsliste in den Briefkasten der App selbst, ohne Server und ohne Code. Läuft schon ein Abgleich, bleibt er. */
     async beginnenHier(name, server) {
       await laden(); if (abl.liste) return lage(); if (!istHandy(server)) nein('unsicher'); const g = { liste: zufall(32) }; await netzVon(server).anlegen('', await bund(g.liste)); await allein(() => annehmen(g, name, server)); return jetzt();
@@ -232,13 +235,13 @@ export function abgleich(app) {
     /** Weiteres Gerät dazuholen. nur: 'liste' gibt nur die Einkaufsliste weiter. */
     async einladen(nur, zeige, fragen) {
       await laeuft?.catch(() => {}); alles.liste = alles.buch = true; await jetzt(); const l = abl.liste; if (!l) nein(abl.buch ? 'listeaus' : 'aus'); if (l.fehler) nein(l.fehler); if (nur !== 'liste' && !abl.buch) nein('aus');
-      const v = (verbindung = { ende: false }), paket = { v: 1, liste: hex(await aufschliessen(l)), ...(nur !== 'liste' ? { buch: hex(await aufschliessen(abl.buch)) } : {}) };
+      const v = (verbindung = { ende: false }), paket = nur === 'liste' ? { v: 1, liste: hex(await aufschliessen(l)) } : await paketAlles();
       return ladeEin(netzVon(l.server), await bundVon(l), paket, { zeige, frage: fragen, v, takt: app.takt });
     },
     async beitreten(nummer, name, fragen, server = VORGABE) {
       const N = netzVon(server), v = (verbindung = { ende: false }), d = await trittBei(N, nummer, { frage: fragen, v, takt: app.takt }); if (!d) return null;
       if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.liste) || (d.buch && !/^[0-9a-f]{64}$/.test(d.buch))) nein('fassung');
-      const alt = await hierAlt(); await allein(() => annehmen({ liste: unhex(d.liste), ...(d.buch ? { buch: unhex(d.buch) } : {}) }, name, server, true)); await alt(); return jetzt();
+      const alt = await hierAlt(); await allein(() => annehmen({ liste: unhex(d.liste), ...(d.buch ? { buch: unhex(d.buch), besitz: d.besitz } : {}) }, name, server, true)); await alt(); return jetzt();
     },
     /** Auf demselben Gerät an eine andere App: nur die Einkaufsliste, nie der Schlüssel der Rezepte. Den Weg dorthin sichert die App (Android: Paketname und Signatur); über das Netz geht dieses Paket nie. */
     async uebergeben() {

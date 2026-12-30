@@ -1774,6 +1774,7 @@ export default {
   "Auf diesem Server sind noch keine vier Ziffern festgelegt.": "На этом сервере четыре цифры ещё не заданы.",
   "Die vier Ziffern ruhen, es wurde zu oft falsch geraten. Wer sie vergeben hat, muss sie neu festlegen.": "Четыре цифры приостановлены: было слишком много неверных попыток. Тот, кто их задал, должен задать их заново.",
   "Diese vier Ziffern sind zu leicht. Bitte andere.": "Эти четыре цифры слишком простые. Выберите другие.",
+  'Dieser Abgleich ist dafür zu alt. Leg die vier Ziffern in deiner gemeinsamen Bibliothek fest, auf dem Gerät, das sie angelegt hat.': 'Эта синхронизация для этого слишком старая. Задай четыре цифры в своей общей библиотеке, на устройстве, где она создана.',
   "Die vier Ziffern kann nur ändern, wer sie festgelegt hat.": "Изменить четыре цифры может только тот, кто их задал.",
   "Das hat zu lange gedauert. Bitte die vier Ziffern noch einmal eingeben.": "Прошло слишком много времени. Введите четыре цифры ещё раз.",
   "Gerade kann niemand Neues dazukommen. Bitte morgen noch einmal.": "Сейчас никто новый не может подключиться. Попробуйте завтра.",

@@ -1777,6 +1777,7 @@ export default {
   "Auf diesem Server sind noch keine vier Ziffern festgelegt.": "Aucun code à quatre chiffres n’est encore défini sur ce serveur.",
   "Die vier Ziffern ruhen, es wurde zu oft falsch geraten. Wer sie vergeben hat, muss sie neu festlegen.": "Les quatre chiffres sont suspendus après trop d’essais faux. Qui les a donnés doit les redéfinir.",
   "Diese vier Ziffern sind zu leicht. Bitte andere.": "Ces quatre chiffres sont trop faciles. Choisis-en d’autres.",
+  'Dieser Abgleich ist dafür zu alt. Leg die vier Ziffern in deiner gemeinsamen Bibliothek fest, auf dem Gerät, das sie angelegt hat.': 'Cette synchronisation est trop ancienne pour cela. Définis les quatre chiffres dans ta bibliothèque partagée, sur l’appareil qui l’a créée.',
   "Die vier Ziffern kann nur ändern, wer sie festgelegt hat.": "Seule la personne qui a défini les quatre chiffres peut les changer.",
   "Das hat zu lange gedauert. Bitte die vier Ziffern noch einmal eingeben.": "Cela a pris trop de temps. Saisis encore une fois les quatre chiffres.",
   "Gerade kann niemand Neues dazukommen. Bitte morgen noch einmal.": "Personne de nouveau ne peut entrer pour l’instant. Réessaie demain.",

@@ -1774,6 +1774,7 @@ export default {
   "Auf diesem Server sind noch keine vier Ziffern festgelegt.": "Neste servidor ainda não foram definidos quatro algarismos.",
   "Die vier Ziffern ruhen, es wurde zu oft falsch geraten. Wer sie vergeben hat, muss sie neu festlegen.": "Os quatro algarismos estão suspensos após demasiadas tentativas erradas. Quem os deu tem de os definir de novo.",
   "Diese vier Ziffern sind zu leicht. Bitte andere.": "Estes quatro algarismos são demasiado fáceis. Escolhe outros.",
+  'Dieser Abgleich ist dafür zu alt. Leg die vier Ziffern in deiner gemeinsamen Bibliothek fest, auf dem Gerät, das sie angelegt hat.': 'Esta sincronização é demasiado antiga para isso. Define os quatro algarismos na tua biblioteca partilhada, no dispositivo que a criou.',
   "Die vier Ziffern kann nur ändern, wer sie festgelegt hat.": "Só quem definiu os quatro algarismos os pode alterar.",
   "Das hat zu lange gedauert. Bitte die vier Ziffern noch einmal eingeben.": "Demorou demasiado. Introduz outra vez os quatro algarismos.",
   "Gerade kann niemand Neues dazukommen. Bitte morgen noch einmal.": "De momento ninguém novo pode entrar. Tenta amanhã outra vez.",

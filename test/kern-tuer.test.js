@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { briefkastenStarten } from '../tests/briefkasten/server.mjs';
 import { abgleich } from '../kern/abgleich/abgleich.mjs';
 import { regal } from '../kern/abgleich/regal.mjs';
+import { netz, bund, unhex, beitreten } from '../kern/abgleich/briefkasten.mjs';
 import { codeNeu, codeLesen, codeMuss, codeZeigen } from '../kern/abgleich/tuer.mjs';
 import { normalisiere } from '../kern/modell/rezept.mjs';
 import { leererZustand } from '../kern/modell/zustand.mjs';
@@ -11,7 +12,7 @@ import { leereKategorien } from '../kern/modell/kategorien.mjs';
 
 const ZUGANG = '7K4M-P2QX-9TRB', ZIFFERN = '4827', kopie = (x) => (x == null ? x : structuredClone(x)), art = (a) => (e) => e.art === a, TAG = 86400000;
 const R = (uid, name) => normalisiere({ uid, name, ings: [{ amt: '1', unit: 'kg', name: 'Mehl' }], steps: ['Alles mischen.'], servings: 4, cat: 'suppe', modified: '2026-12-01T10:00:00.000Z' });
-let S; const neuerServer = async () => { S?.zu(); S = await briefkastenStarten({ herkunft: 'http://probe', zugang: ZUGANG }); }; test.beforeEach(neuerServer); test.after(() => S.zu());
+let S; const neuerServer = async (mehr) => { S?.zu(); S = await briefkastenStarten({ herkunft: 'http://probe', zugang: ZUGANG, mehr }); }; test.beforeEach(() => neuerServer()); test.after(() => S.zu());
 function geraet(name, rezepte = [], buch = '') {
   const lager = new Map(), g = { name, lager, buch, siegel: {}, Z: { ...leererZustand(), kategorien: leereKategorien(), plan: {}, planPortionen: {}, notizen: [], einkauf: { posten: [], haken: {}, eigene: [], laeden: { Supermarkt: [] }, laden: 'Supermarkt', zuLaden: {}, zuGruppe: {}, reihen: {} }, rezepte } };
   const speicher = { hol: async (k) => kopie(lager.get(k)) ?? null, setz: async (k, w) => void lager.set(k, kopie(w)), weg: async (k) => void lager.delete(k) }, app = { lager: speicher, zustand: () => g.Z, setze: (z) => { g.Z = z; }, siegel: g.siegel, buchName: () => g.buch, kopieName: (n, von) => `${n} (${von || 'andere'})`, gemeldet() {}, schreibe: async (d) => { for (const [k, w] of Object.entries(kopie(d))) lager.set(k, w); }, server: S.adresse, sperre: name + Math.random(), takt: 5, teilTage: 15, adresse: 'https://probe.test/app/' };
@@ -52,4 +53,15 @@ test('Gemeinsame Bibliothek: ein Freund kommt mit Ziffern und Code dazu, der Lin
 });
 test('Gemeinsame Bibliothek: die Tür verfällt, die Bücher nicht; wer nachsieht, legt sie neu hin', async () => {
   await besitzer(); const a = geraet('Anna', [R('r-1', 'Muttertorte')], 'Backen'); await a.r.anlegen(ZUGANG, 'Unsere Rezepte', 'Anna'); await a.r.hinauf(); const c = await a.r.code(); S.tuerenLeeren(); const b = geraet('Bert'); await assert.rejects(b.r.mitCode(c, 'Bert'), art('tuerleer')); assert.equal(await b.r.laden(), false); await spaeter(3, () => a.r.buecher()); await b.r.mitCode(c, 'Bert'); assert.deepEqual(b.r.lage().buecher.map((x) => x.name), ['Backen']);
+});
+test('Ziffern vergeben: das eigene zweite Gerät darf, ein Gast auch mit einer veränderten App nicht', async () => {
+  const a = await besitzer([R('r-1', 'Suppe')]), b = geraet('Handy'); await b.x.mitCode(await a.x.geraeteCode(), 'Handy'); assert.equal((await b.x.freiLage()).darf, true, 'eigenes Gerät'); await b.x.freiSetzen('5071');
+  let nr; const da = new Promise((r) => { nr = r; }), p = a.x.einladen('liste', (n) => nr(n), async () => true); const N = netz(S.adresse), paket = await beitreten(N, await da, { frage: async () => true, v: {}, takt: 5 }); await p; assert.deepEqual(Object.keys(paket).sort(), ['liste', 'v'], 'der Gast bekommt nur die Liste, nie das Geheimnis'); const f = await bund(unhex(paket.liste)); assert.deepEqual(await N.freiLage(f), { gesetzt: true, darf: false }); await assert.rejects(N.freiSetzen(f, '6183'), art('besitzer')); await assert.rejects(N.freiSetzen(f, '6183', 'ab'.repeat(32)), art('besitzer'));
+  await geraet('Probe').x.freischalten('5071'); const alt = a.lager.get('abgleich:buch'); delete alt.besitz; a.neu(); await assert.rejects(a.x.freiLage(), art('zualt'), 'ein Abgleich von früher: gesagt'); await assert.rejects(a.x.freiSetzen('6183'), art('zualt'));
+});
+test('Wenig Platz nach den Ziffern: Bilder nehmen höchstens die Hälfte, Liste und Rezepte gehen immer', async () => {
+  await neuerServer({ BRIEFKASTEN_ZIFFERN_MB: '1' }); await besitzer(); const bild = () => 'data:image/webp;base64,' + Buffer.from(Array.from({ length: 4 }, () => crypto.getRandomValues(new Uint8Array(25000))).flatMap((x) => [...x])).toString('base64');
+  const f = geraet('Freund', Array.from({ length: 8 }, (_, i) => ({ ...R('f-' + i, 'Gericht ' + i), img: bild() }))); await f.x.freischalten(ZIFFERN); S.gelegt(true); await f.x.neuNachZiffern('Freund'); await f.x.bilder(); const l = await f.ab();
+  assert.equal(l.buch.fehler, ''); assert.equal(l.liste.fehler, ''); assert.equal(f.x.lage().buch.bilder.voll, true, 'dass Bilder fehlen, wird gesagt'); const n = S.gelegt(); assert.ok(n > 400000 && n < 640000, 'fünf von acht Bildern: ' + n);
+  const h = geraet('Handy'); await h.x.mitCode(await f.x.geraeteCode(), 'Handy'); await h.ab(); assert.equal(h.namen().length, 8); assert.equal(h.Z.rezepte.filter((r) => r.img).length, 5);
 });

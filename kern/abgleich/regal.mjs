@@ -180,8 +180,8 @@ export function regal(app) {
     istCode: async (t) => !!(await codeLesen(t, 'buecher')),
     mitCode: (eingabe, name, server) => allein(async () => { const s = server || app.server || SERVER, c = await codeMuss(eingabe, 'buecher'), d = await tuerAuf(netzVon(s), c, 'buecher', KREIS); if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.k)) nein('fassung'); const geheim = unhex(d.k), b = await bund(geheim, KREIS); if (R && R.fach === b.fach) return; if (R) nein('schonda'); await netzVon(s).liste(b); await aufnehmen(geheim, s, String(d.t || '').slice(0, NAME_MAX), name); R.code = await codeVerwahren(c, 0); await app.lager.setz(REGAL, R); await verzeichnisHolen(await netzVon(R.server).liste(await oben())); await codePflegen().catch(() => {}); }),
     /* Freunde hängen am Zugang dessen, der die Bibliothek angelegt hat: die Ziffern gehören nur ihm. */
-    async freiLage() { await laden(); muss(); if (!R.besitz) nein('besitzer'); return netzVon(R.server).freiLage(await oben()); },
-    async freiSetzen(ziffern) { await laden(); muss(); if (!R.besitz) nein('besitzer'); await netzVon(R.server).freiSetzen(await oben(), ziffern); },
+    async freiLage() { await laden(); muss(); if (!R.besitz) nein('besitzer'); return netzVon(R.server).freiLage(await oben(), R.besitz); },
+    async freiSetzen(ziffern) { await laden(); muss(); if (!R.besitz) nein('besitzer'); await netzVon(R.server).freiSetzen(await oben(), ziffern, R.besitz); },
     /** Der Link für Freunde. Er trägt den Schlüssel hinter dem `#`: den bekommt kein Server zu sehen. */
     async einladung() { await laden(); muss(); const k = await kreis(); return `${app.adresse}#buecher=${b64url(JSON.stringify({ v: 1, k: hex(k.geheim), ...(R.server === SERVER ? {} : { s: R.server }), t: R.titel }))}`; },
     beitreten: (text, name) => allein(async () => { const e = einladungLesen(text) || nein('einladung'), geheim = unhex(e.geheim), b = await bund(geheim, KREIS); if (R && R.fach === b.fach) return; if (R) nein('schonda'); await netzVon(e.server).liste(b); await aufnehmen(geheim, e.server, e.titel, name); await verzeichnisHolen(await netzVon(R.server).liste(await oben())); }),

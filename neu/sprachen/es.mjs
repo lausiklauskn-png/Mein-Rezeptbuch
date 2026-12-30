@@ -1777,6 +1777,7 @@ export default {
   "Auf diesem Server sind noch keine vier Ziffern festgelegt.": "En este servidor aún no se han establecido cuatro cifras.",
   "Die vier Ziffern ruhen, es wurde zu oft falsch geraten. Wer sie vergeben hat, muss sie neu festlegen.": "Las cuatro cifras están en pausa porque se falló demasiadas veces. Quien las dio debe establecerlas de nuevo.",
   "Diese vier Ziffern sind zu leicht. Bitte andere.": "Estas cuatro cifras son demasiado fáciles. Elige otras.",
+  'Dieser Abgleich ist dafür zu alt. Leg die vier Ziffern in deiner gemeinsamen Bibliothek fest, auf dem Gerät, das sie angelegt hat.': 'Esta sincronización es demasiado antigua para eso. Establece las cuatro cifras en tu biblioteca compartida, en el dispositivo que la creó.',
   "Die vier Ziffern kann nur ändern, wer sie festgelegt hat.": "Solo puede cambiar las cuatro cifras quien las estableció.",
   "Das hat zu lange gedauert. Bitte die vier Ziffern noch einmal eingeben.": "Ha tardado demasiado. Introduce otra vez las cuatro cifras.",
   "Gerade kann niemand Neues dazukommen. Bitte morgen noch einmal.": "Ahora mismo no puede entrar nadie nuevo. Inténtalo mañana.",
