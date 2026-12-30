@@ -1697,5 +1697,11 @@ export default {
   "Zahl ändern: {0}": "Изменить число: {0}",
   "Zahl zu {0}": "Число для: {0}",
   "{0} von {1} erledigt": "Готово: {0} из {1}",
-  "Tippen klappt ein und aus, lange drücken oder ziehen verschiebt": "Нажатие сворачивает и разворачивает, долгое нажатие или перетаскивание перемещает",
+  "Neue Abteilung": "Новый отдел",
+  "Die Abteilung „{0}“ gibt es schon": "Отдел «{0}» уже есть",
+  "Abteilung „{0}“ umbenennen": "Переименовать отдел «{0}»",
+  "{0} aufklappen": "Развернуть {0}",
+  "{0} einklappen": "Свернуть {0}",
+  "Für „{0}“ …": "Для «{0}» …",
+  "Abteilung „{0}“": "Отдел «{0}»",
 };

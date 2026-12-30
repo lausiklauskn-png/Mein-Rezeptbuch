@@ -1700,5 +1700,11 @@ export default {
   "Zahl ändern: {0}": "Cambiar número: {0}",
   "Zahl zu {0}": "Número para {0}",
   "{0} von {1} erledigt": "{0} de {1} hechos",
-  "Tippen klappt ein und aus, lange drücken oder ziehen verschiebt": "Tocar pliega y despliega; mantener pulsado o arrastrar mueve",
+  "Neue Abteilung": "Nueva sección",
+  "Die Abteilung „{0}“ gibt es schon": "La sección «{0}» ya existe",
+  "Abteilung „{0}“ umbenennen": "Cambiar el nombre de la sección «{0}»",
+  "{0} aufklappen": "Desplegar {0}",
+  "{0} einklappen": "Plegar {0}",
+  "Für „{0}“ …": "Para «{0}» …",
+  "Abteilung „{0}“": "Sección «{0}»",
 };

@@ -18,7 +18,7 @@ import { schriftSetzen, schriftRegler, schriftWert } from '../kern/oberflaeche/s
 import { bildAusDatei, platzSparen, datenGroesse, aufloesung, ausschnittRechteck } from '../kern/oberflaeche/bild.mjs';
 import { zutatenFuerSchritt, zeitImSchritt } from '../kern/modell/kochen.mjs';
 import { GERAETE, erkenne, geraetSvg } from '../kern/oberflaeche/geraete.mjs';
-import { einkaufsliste, mengenVonHand, warengruppe, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
+import { einkaufsliste, mengenVonHand, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
 import { rezeptAusText, zutatAusZeile, zutatZeile } from '../kern/import/text.mjs';
 import { diktat, diktatAus, diktatMoeglich, diktatLaeuft } from '../kern/oberflaeche/diktat.mjs';
 import { kiBild, gratisBild, KOSTEN } from '../kern/ki/bild.mjs';
@@ -875,7 +875,7 @@ const mitZahl = (knopf, n) => (n ? knopf.replace(/<\/button>$/, `<span class="za
 /* Läden als eigene Listen (Klaus 21.12.2026, Paket K): jede Zutat gehört einem Laden (Vorgabe: der erste), kann in eine andere
    Warengruppe und an eine eigene Stelle gezogen werden. Die Zuordnung führt der Kern (modell/einkauf: aufteilen, zeileVerschieben …);
    eine Zeile nennt er nur bei ihrem Schlüssel – selbst notierte Posten heißen „eig:<id>“ wie beim Abhaken. */
-const ekZeilen = () => [...mengenVonHand(Z.einkauf, einkaufsliste(ekPosten())), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, menge: '', aus: [], gruppe: warengruppe(x.text), eigen: true }))];
+const ekZeilen = () => [...mengenVonHand(Z.einkauf, einkaufsliste(ekPosten())), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
 function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einkauf, new Set(ekZeilen().map((x) => x.schluessel))); }
 /* Die Einkaufsliste selbst (Läden als Spalten), Ziehen, Mitscrollen und das Laden-Fenster laden erst mit der Einkaufsliste (oder beim ersten
    Gruppen-Ziehen): neu/einkauf-ziehen.mjs.
@@ -2528,7 +2528,7 @@ const gzLos = () => { if (!gz) return; const g = gz; gz = null; clearTimeout(g.u
   if (g.ziel) { const vorId = g.ziel.vor ? g.ziel.id : (g.ziel.nach?.dataset.g || g.ziel.nach?.dataset.kid || g.ziel.nach?.dataset.oid || null);
     if (g.art === 'ord') Z.ordner = ordUmsortieren(Z.ordner, g.gr.dataset.oid, vorId);
     else if (g.art === 'kat') Z.kategorien = katUmsortieren(Z.rezepte, Z.kategorien, g.gr.dataset.kid, vorId);
-    else { const l = g.gr.closest('.ek-laden')?.dataset.l || ladenListe(Z.einkauf)[0]; Z.einkauf = { ...Z.einkauf, laeden: { ...Z.einkauf.laeden, [l]: gruppeVerschieben(Z.einkauf.laeden[l], g.gr.dataset.g, vorId) } }; }
+    else { const l = g.gr.closest('.ek-laden')?.dataset.l || ladenListe(Z.einkauf)[0]; Z.einkauf = { ...Z.einkauf, laeden: { ...Z.einkauf.laeden, [l]: gruppeVerschieben(Z.einkauf.laeden[l], g.gr.dataset.g, vorId, EKZ.m?.abteilungen()) } }; }
     sichern(); }
   zeichne(); };
 document.addEventListener('pointerup', gzLos); document.addEventListener('pointercancel', gzLos);

@@ -107,6 +107,7 @@ const VORRAT = [
  "../kern/modell/einkauf-sprache.mjs",
  "../kern/modell/einkauf-teile.mjs",
  "../kern/modell/prospekt.mjs",
+ "../kern/modell/abteilungen.mjs",
  "../kern/abgleich/gleich.mjs",
  "../kern/abgleich/kueche.mjs",
  "../kern/abgleich/briefkasten.mjs",

@@ -1697,5 +1697,11 @@ export default {
   "Zahl ändern: {0}": "修改数量：{0}",
   "Zahl zu {0}": "{0} 的数量",
   "{0} von {1} erledigt": "已完成 {0}/{1}",
-  "Tippen klappt ein und aus, lange drücken oder ziehen verschiebt": "点按折叠或展开，长按或拖动可移动",
+  "Neue Abteilung": "新分区",
+  "Die Abteilung „{0}“ gibt es schon": "分区“{0}”已存在",
+  "Abteilung „{0}“ umbenennen": "重命名分区“{0}”",
+  "{0} aufklappen": "展开 {0}",
+  "{0} einklappen": "折叠 {0}",
+  "Für „{0}“ …": "加到“{0}” …",
+  "Abteilung „{0}“": "分区“{0}”",
 };

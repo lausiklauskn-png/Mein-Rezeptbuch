@@ -1700,5 +1700,11 @@ export default {
   "Zahl ändern: {0}": "Cambia numero: {0}",
   "Zahl zu {0}": "Numero per {0}",
   "{0} von {1} erledigt": "{0} di {1} fatti",
-  "Tippen klappt ein und aus, lange drücken oder ziehen verschiebt": "Tocca per chiudere e aprire, tieni premuto o trascina per spostare",
+  "Neue Abteilung": "Nuovo reparto",
+  "Die Abteilung „{0}“ gibt es schon": "Il reparto «{0}» esiste già",
+  "Abteilung „{0}“ umbenennen": "Rinomina il reparto «{0}»",
+  "{0} aufklappen": "Apri {0}",
+  "{0} einklappen": "Chiudi {0}",
+  "Für „{0}“ …": "Per «{0}» …",
+  "Abteilung „{0}“": "Reparto «{0}»",
 };

@@ -1,8 +1,9 @@
 // Mein Rezeptbuch · Einkaufsliste: Ziehen über Läden und Gruppen, Rand-Mitscrollen, Laden umbenennen und löschen (Paket K, Klaus 21.12.2026).
 // Lädt erst mit der Einkaufsliste oder beim ersten Gruppen-Ziehen (app.mjs: ekZiehen) – auf dem Startweg liegt davon nichts. Auch die Liste selbst zeichnet dieser Baustein (html).
 // Die Zuordnung führt der Kern (kern/modell/einkauf.mjs); die App reicht ihre Werkzeuge herein.
-import { WARENGRUPPEN, einkaufsliste, warengruppe, ladenListe, zahlAus } from '../kern/modell/einkauf.mjs';
+import { einkaufsliste, ladenListe, zahlAus } from '../kern/modell/einkauf.mjs';
 import { mengeTeilen, mengeSetzen, teilen, zeigen, zahlLesen, aendern, unterschied } from '../kern/modell/einkauf-teile.mjs';
+import { mitAbteilung, abteilungen, zuordnen, abteilungAus, abteilungAuf, abteilungZu, abteilungNennen } from '../kern/modell/abteilungen.mjs';
 import { prospekte } from '../kern/modell/prospekt.mjs';
 import { aufteilen, zeileVerschieben, zeilenInLaden, ladenNeu, ladenUmbenennen, ladenLoeschen, ladenVon } from '../kern/modell/laeden.mjs';
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
@@ -20,6 +21,11 @@ export function einkaufZiehen(app) {
 
   /* Was gerade geändert wird: { k, von } – `von` ist der Text, den man beim Antippen vor sich hatte. */
   let offen = null;
+  /* Zeilen mit ihrer Abteilung, die Abteilungen dieser Liste und ihr Name (von Hand vergeben oder in der Sprache der App). */
+  const zeilen = () => mitAbteilung(app.Z().einkauf, ekZeilen()), abts = () => abteilungen(app.Z().einkauf, zeilen()), heisst = (g) => g?.name || jeSprache(g), abtName = (id) => heisst(abts().find((g) => g.id === id)) || id;
+  /* Wo gerade notiert wird: { l: Laden, g: Abteilung|null }. Antippen wählt (Klaus 30.12.2026: „ab dann kann ich anklicken und in diese Abteilung kommt das rein“), nur auf diesem Gerät und nur, solange die App offen ist. */
+  let aktiv = null; const aktivIn = (l) => (aktiv?.l === l && aktiv.g && aufteilen(app.Z().einkauf, zeilen(), abts()).find((x) => x.laden === l)?.gruppen.some((x) => x.gid === aktiv.g) ? aktiv.g : null);
+  const wahlAus = () => { const f = document.getElementById('ek-abt'); return f && f.value.trim() && f.value.trim() !== f.defaultValue ? abteilungAus(f.value, abts(), heisst) : ''; };
   A['ek-aendern'] = (e) => { const k = e.dataset.k, zahl = e.dataset.feld === 'zahl'; if (offen && !fertig()) return; const x = app.Z().einkauf.eigene.find((y) => 'eig:' + y.id === k), r = !x && ekZeilen().find((y) => y.schluessel === k); if (!x && !r) return;
     offen = x ? { k, von: x.text } : { k, menge: r.menge, gerechnet: r.gerechnet ?? r.menge }; zeichne(); const f = document.getElementById(zahl || r ? 'ek-zahl' : 'ek-name'); if (f) { f.focus(); if (zahl || r) f.select(); else f.setSelectionRange(f.value.length, f.value.length); } };
   /** Übernehmen, was in den zwei Feldern steht. false: die Zahl ist keine, das Feld bleibt offen. */
@@ -27,25 +33,36 @@ export function einkaufZiehen(app) {
     if (!offen) return true; const o = offen, z = document.getElementById('ek-zahl'), n = document.getElementById('ek-name'); if (!z || (!n && o.menge == null)) { offen = null; return true; }
     if (o.menge != null) return rezFertig(o, z);
     if (zahlLesen(z.value) === null) { z.setAttribute('aria-invalid', 'true'); z.focus(); z.select(); return false; }
-    offen = null; const E_ = app.Z().einkauf, x = E_.eigene.find((y) => 'eig:' + y.id === o.k), t = x && aendern(x.text, o.von, { zahl: z.value, name: n.value }), abt = document.getElementById('ek-abt'), wahl = x && abt && ![...abt.options].find((q) => q.value === abt.value)?.defaultSelected ? abt.value : ''; if (!t && !wahl) return true;   /* inzwischen von einem anderen Gerät gelöscht, oder nichts geändert */
-    const haken = { ...E_.haken }, zuGruppe = { ...E_.zuGruppe }; if (wahl) { if (wahl === warengruppe(t || x.text)) delete zuGruppe[o.k]; else zuGruppe[o.k] = wahl; }   /* die Abteilung gilt nur fest, wenn sie von Hand gewählt ist; sonst folgt sie dem Namen */
+    offen = null; const E_ = app.Z().einkauf, x = E_.eigene.find((y) => 'eig:' + y.id === o.k), t = x && aendern(x.text, o.von, { zahl: z.value, name: n.value }), wahl = x ? wahlAus() : ''; if (!t && !wahl) return true;   /* inzwischen von einem anderen Gerät gelöscht, oder nichts geändert */
+    const haken = { ...E_.haken };
     if (t && haken[o.k] && ['mehr', 'anders'].includes(unterschied(x.text, t, zahlAus))) delete haken[o.k];   /* mehr oder etwas anderes: wieder offen */
-    app.setzeEinkauf({ ...E_, eigene: t ? E_.eigene.map((y) => (y === x ? { ...y, text: t } : y)) : E_.eigene, haken, ...(wahl ? { zuGruppe } : {}) }); if (E().ekNeu?.[o.k]) delete E().ekNeu[o.k]; sichern(); return true;
+    const neu = { ...E_, eigene: t ? E_.eigene.map((y) => (y === x ? { ...y, text: t } : y)) : E_.eigene, haken }; app.setzeEinkauf(wahl ? zuordnen(neu, { schluessel: o.k, name: t || x.text, eigen: true }, wahl) : neu); if (E().ekNeu?.[o.k]) delete E().ekNeu[o.k]; sichern(); return true;
   }
   /* Zutat aus einem Rezept: nur die Zahl (und die Abteilung); leer heißt wieder rechnen lassen. */
   function rezFertig(o, z) {
-    const m = z.value.trim() === mengeTeilen(o.menge).zahl ? undefined : mengeSetzen(o.gerechnet, o.menge, z.value), abt = document.getElementById('ek-abt'), wahl = abt && ![...abt.options].find((q) => q.value === abt.value)?.defaultSelected ? abt.value : ''; if (m === null) { z.setAttribute('aria-invalid', 'true'); z.focus(); z.select(); return false; }
+    const m = z.value.trim() === mengeTeilen(o.menge).zahl ? undefined : mengeSetzen(o.gerechnet, o.menge, z.value), wahl = wahlAus(); if (m === null) { z.setAttribute('aria-invalid', 'true'); z.focus(); z.select(); return false; }
     offen = null; if (m === undefined && !wahl) return true; const E_ = app.Z().einkauf, x = ekZeilen().find((y) => y.schluessel === o.k); if (!x) return true;
-    const mengen = { ...E_.mengen }, zuGruppe = { ...E_.zuGruppe }, haken = { ...E_.haken }; if (m === '') delete mengen[o.k]; else if (m) mengen[o.k] = { m, v: x.gerechnet ?? x.menge }; if (wahl) { if (wahl === x.gruppe) delete zuGruppe[o.k]; else zuGruppe[o.k] = wahl; }
-    if (m != null && haken[o.k] && (zahlAus(m || o.gerechnet) ?? 0) > (zahlAus(o.menge) ?? 0)) delete haken[o.k]; app.setzeEinkauf({ ...E_, mengen, zuGruppe, haken }); sichern(); return true;
+    const mengen = { ...E_.mengen }, haken = { ...E_.haken }; if (m === '') delete mengen[o.k]; else if (m) mengen[o.k] = { m, v: x.gerechnet ?? x.menge };
+    if (m != null && haken[o.k] && (zahlAus(m || o.gerechnet) ?? 0) > (zahlAus(o.menge) ?? 0)) delete haken[o.k]; const neu = { ...E_, mengen, haken }; app.setzeEinkauf(wahl ? zuordnen(neu, x, wahl) : neu); sichern(); return true;
   }
   const zumSchluss = () => { if (fertig()) zeichne(); };
   document.addEventListener('submit', (ev) => { if (ev.target.dataset?.form !== 'ek-aendern') return; ev.preventDefault(); zumSchluss(); });
   document.addEventListener('keydown', (ev) => { if (!offen || ev.key !== 'Escape' || !ev.target.closest?.('.ek-form')) return; ev.preventDefault(); ev.stopImmediatePropagation(); offen = null; zeichne(); }, true);
   let runter = null; document.addEventListener('pointerdown', (ev) => { runter = ev.target.closest?.('.ek-gruppe h3') ? { t: performance.now(), x: ev.clientX, y: ev.clientY } : null; }, true);
-  document.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const h = ev.target.closest?.('.ek-gruppe h3'); if (h && !ev.target.closest('.mik')) { ev.preventDefault(); runter = null; h.click(); } });
-  /* Laden und Abteilung klappen gleich; an der Abteilung zählt ein langer Druck oder ein Zug als Verschieben, nicht als Tipp. */
-  A['ek-laden-auf'] = (e, ev) => { if (runter && e.tagName === 'H3' && (performance.now() - runter.t > 340 || Math.hypot(ev.clientX - runter.x, ev.clientY - runter.y) > 6)) return; const l = e.dataset.l, z = { ...E().ekZu }; if (z[l]) delete z[l]; else z[l] = true; E().ekZu = z; sichern(true); zeichne(); [...document.querySelectorAll('[data-a="ek-laden-auf"]')].find((x) => x.dataset.l === l)?.focus({ preventScroll: true }); };
+  document.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const h = ev.target.closest?.('.ek-gruppe h3'); if (h && ev.target === h) { ev.preventDefault(); runter = null; h.click(); } });
+  /* Abteilung antippen: sie ist die aktuelle, was danach getippt oder gesprochen wird, landet dort; noch einmal: wieder nach dem Produkt. Ein langer Druck oder ein Zug verschiebt sie, das ist kein Tipp. */
+  A['ek-abt-tipp'] = (e, ev) => { if (runter && (performance.now() - runter.t > 340 || Math.hypot(ev.clientX - runter.x, ev.clientY - runter.y) > 6)) return; const { l, g } = e.dataset, z = { ...E().ekZu }; aktiv = aktivIn(l) === g ? { l, g: null } : { l, g }; if (aktiv.g && z[l + '\n' + g]) { delete z[l + '\n' + g]; E().ekZu = z; sichern(true); } zeichne(); };
+  A['ek-laden-auf'] = (e) => { const l = e.dataset.l, z = { ...E().ekZu }; if (z[l]) delete z[l]; else z[l] = true; E().ekZu = z; if (!l.includes('\n')) aktiv = z[l] ? (aktiv?.l === l ? null : aktiv) : { l, g: null }; sichern(true); zeichne(); [...document.querySelectorAll('[data-a="ek-laden-auf"]')].find((x) => x.dataset.l === l)?.focus({ preventScroll: true }); };
+  /* Umbenennen (Klaus: „Ich kann sie auch Wurst nennen“); eine leere, die jemand eröffnet hat, lässt sich entfernen. */
+  A['ek-abt-menue'] = (e) => { const { l, g } = e.dataset, leer = !aufteilen(app.Z().einkauf, zeilen(), abts()).find((x) => x.laden === l)?.gruppen.find((x) => x.gid === g)?.zeilen.length;
+    fenster(`<h2>${esc(abtName(g))}</h2><form class="felder" data-form="ek-abt-um" data-g="${esc(g)}"><label>${L('Name', 'Name')}<input class="feld" name="n" value="${esc(abtName(g))}" maxlength="40" autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Umbenennen', 'Rename')}</button>${leer ? `<button class="knopf rot" type="button" data-a="ek-abt-weg" data-l="${esc(l)}" data-g="${esc(g)}">${ic('muell')}${L('Entfernen', 'Remove')}</button>` : ''}<button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`); };
+  A['ek-abt-weg'] = (e) => { app.setzeEinkauf(abteilungZu(app.Z().einkauf, e.dataset.l, e.dataset.g)); aktiv = null; sichern(); fensterZu(); zeichne(); };
+  const neueAbt = (l, k = '') => { fenster(`<h2>${L('Neue Abteilung', 'New department')}</h2><form class="felder" data-form="ek-abt-neu" data-l="${esc(l)}" data-k="${esc(k)}"><label>${L('Name', 'Name')}<input class="feld" name="n" maxlength="40" required autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Anlegen', 'Create')}</button><button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`); document.querySelector('#fensterort [name=n]')?.focus(); };
+  A['ek-abt-neu'] = (e) => neueAbt(e.dataset.l);
+  document.addEventListener('submit', (ev) => { const f = ev.target.dataset?.form; if (f !== 'ek-abt-um' && f !== 'ek-abt-neu') return; ev.preventDefault(); const n = String(new FormData(ev.target).get('n') || '').trim(), { l, k, g } = ev.target.dataset;
+    if (f === 'ek-abt-um') { const a = abteilungNennen(app.Z().einkauf, g, n, abts(), heisst); if (a.art === 'da') { melde(fuelle(L('Die Abteilung „{0}“ gibt es schon', 'The department “{0}” already exists'), n)); return; } if (a.art === 'ok') { app.setzeEinkauf(a.lae); if (aktiv?.g === g) aktiv = { ...aktiv, g: a.id }; sichern(); } }
+    else { const id = abteilungAus(n, abts(), heisst), x = k && zeilen().find((y) => y.schluessel === k); if (!id) return; app.setzeEinkauf(x ? zuordnen(app.Z().einkauf, x, id) : abteilungAuf(app.Z().einkauf, l, id)); if (!x) aktiv = { l, g: id }; sichern(); }
+    fensterZu(); zeichne(); });
   /* Ein Tipp daneben übernimmt; auch wenn er selbst etwas auslöst (abhaken, anderer Laden): erst steht das Geänderte, dann geschieht das Neue. */
   document.addEventListener('click', (ev) => { if (!offen || ev.target.closest?.('.ek-form, [data-a="ek-aendern"]')) return; if (!document.querySelector('.ek-form')) { offen = null; return; } const tut = ev.target.closest?.('[data-a]'); if (fertig() && !tut) zeichne(); }, true);
 
@@ -57,7 +74,8 @@ export function einkaufZiehen(app) {
 
   /* Die Einkaufsliste: jeder Laden eine eigene Liste (breit Spalten, schmal untereinander). */
   const NEU = { neu: () => L('neu dazugekommen', 'newly added'), mehr: () => L('mehr als vorher', 'more than before'), weniger: () => L('weniger als vorher', 'less than before'), anders: () => L('geändert', 'changed') }, neuWort = (n) => `<em class="ek-neu">${(NEU[n] || NEU.neu)()}</em>`;
-  const abtWahl = (x) => `<select class="ek-abt" id="ek-abt" aria-label="${L('Abteilung', 'Department')}">${WARENGRUPPEN.map((g) => `<option value="${g.id}" ${g.id === x.gruppe ? 'selected' : ''}>${esc(jeSprache(g))}</option>`).join('')}</select>`;
+  /* Freies Feld: vorgeschlagen wird nur, was es auf der Liste schon gibt; ein neuer Name eröffnet eine neue Abteilung. */
+  const abtWahl = (x) => `<label class="ek-abt"><span>${L('Abteilung', 'Department')}</span><input id="ek-abt" list="ek-abt-da" value="${esc(abtName(x.gruppe))}" maxlength="40" autocomplete="off" enterkeyhint="done"></label><datalist id="ek-abt-da">${[...new Set(aufteilen(app.Z().einkauf, zeilen(), abts()).flatMap((q) => q.gruppen.map((g) => g.gid)))].map((g) => `<option value="${esc(abtName(g))}"></option>`).join('')}</datalist>`;
   /* Selbst Notiertes (Klaus 30.12.2026: „einmal draufdrücken und den Text ändern … die Zahl und die Zutat getrennt“): das Kästchen hakt ab, ein Tipp auf Text oder Zahl öffnet beide als zwei Felder in derselben Zeile.
      Bei Zutaten aus einem Rezept hakt wie bisher die Zeile ab, nur die Menge rechts lässt sich antippen und ändern. */
   const eigenHtml = (x, an, neu) => { const k = esc(x.schluessel), v = zeigen(x.name);
@@ -74,11 +92,12 @@ export function einkaufZiehen(app) {
     else h += `<div class="quellen">${posten.map((p) => `<span class="quelle-chip" data-uid="${esc(p.rezept.uid)}" title="${L('Auf einen Laden ziehen: alle Zutaten dorthin', 'Drag onto a shop: all its ingredients go there')}">${p.rezept.img ? `<img src="${esc(p.rezept.img)}" alt="">` : ''}${esc(p.rezept.name)} · ${p.portionen}<button data-a="ek-rezept-weg" data-uid="${esc(p.rezept.uid)}" aria-label="${esc(fuelle(L('{0} von der Liste nehmen', 'Take {0} off the list'), p.rezept.name))}">${ic('x')}</button></span>`).join('')}</div>`;
     h += `<div class="laeden"><button class="chip" data-a="ek-laden-neu">${ic('plus')}${L('Laden', 'Shop')}</button>${app.sprechenGeht() ? `<button class="chip" data-a="ek-sprich" data-feld="#ek-feld" aria-pressed="false">${ic('mikro')}${L('Sprechen', 'Speak')}</button>` : ''}${abg ? '' : `<button class="chip" data-a="abg-auf">${ic('geraete')}${L('Abgleichen', 'Sync')}</button>`}${frag(L('Jeder Laden ist eine eigene Liste. Eine Zutat mit der Maus festhalten oder mit dem Finger lange drücken und in einen anderen Laden, eine andere Gruppe oder an eine andere Stelle ziehen. Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten gehen dorthin. Eine Gruppe an der Überschrift ziehen: jeder Laden merkt sich seine Reihenfolge.', 'Each shop is a list of its own. Hold an ingredient with the mouse, or long-press it with a finger, and drag it into another shop, another group or another place. Drag a dish at the top onto a shop: all its ingredients go there. Drag a group by its heading: each shop keeps its own order.'))}</div>
      <div class="ek-laeden" id="ek-liste">`;
-    aufteilen(E_, ekZeilen()).forEach(({ laden, gruppen }, i) => {
+    aufteilen(E_, zeilen(), abts()).forEach(({ laden, gruppen }, i) => {
       const alle = gruppen.flatMap((g) => g.zeilen), hab = alle.filter((x) => E_.haken[x.schluessel]).length, zu = !!E().ekZu?.[laden];
       /* Der Name klappt den Laden ein und aus (Klaus 30.12.2026, nach seinem Bild): erledigt/alle und ein Balken bleiben stehen. Gemerkt nur auf diesem Gerät. */
       h += `<section class="ek-laden ${zu ? 'zu' : ''}" data-l="${esc(laden)}"><div class="ek-laden-kopf"><button class="ek-laden-auf" data-a="ek-laden-auf" data-l="${esc(laden)}" aria-expanded="${!zu}"><h3>${ic('markt')}<span>${esc(ladenName(laden))}</span></h3>${alle.length ? `<small aria-label="${esc(fuelle(L('{0} von {1} erledigt', '{0} of {1} done'), hab, alle.length))}">${hab}/${alle.length}</small>` : ''}<i class="ek-pfeil" aria-hidden="true"></i></button>${prospektHtml(laden)}<button class="chip nur-symbol" data-a="ek-laden-menue" data-l="${esc(laden)}" aria-label="${esc(fuelle(L('Laden „{0}“ umbenennen oder löschen', 'Rename or delete shop “{0}”'), ladenName(laden)))}">${ic('stift')}</button></div>${alle.length ? `<div class="ek-balken" aria-hidden="true"><i style="width:${Math.round(hab / alle.length * 100)}%"></i></div>` : ''}`
-        + (zu ? '' : (gruppen.length ? gruppen.map(({ gid, zeilen }) => { const gz = !!E().ekZu?.[laden + '\n' + gid], n = zeilen.filter((x) => !E_.haken[x.schluessel]).length; return `<div class="ek-gruppe ${gz ? 'zu' : ''}" data-g="${gid}"><h3 role="button" tabindex="0" data-a="ek-laden-auf" data-l="${esc(laden + '\n' + gid)}" aria-expanded="${!gz}" title="${L('Tippen klappt ein und aus, lange drücken oder ziehen verschiebt', 'Tap to fold, long-press or drag to move')}">${ic('griff')}<span>${esc(jeSprache(WARENGRUPPEN.find((x) => x.id === gid)))}</span>${gz ? `<small>${n || '✓'}</small>` : ''}${app.sprechenGeht() ? `<button class="mik" data-a="ek-sprich" data-feld="#${i ? 'ek-feld-' + i : 'ek-feld'}" data-l="${esc(laden)}" data-g="${gid}" aria-pressed="false" aria-label="${esc(fuelle(L('Für „{0}“ sprechen', 'Speak for “{0}”'), jeSprache(WARENGRUPPEN.find((x) => x.id === gid))))}">${ic('mikro')}</button>` : ''}<i class="ek-pfeil" aria-hidden="true"></i></h3>${gz ? '' : zeilen.map((x) => ekZeileHtml(x, E_)).join('')}</div>`; }).join('')
+        + (zu ? '' : (gruppen.length ? gruppen.map(({ gid, zeilen: zl }) => { const gz = !!E().ekZu?.[laden + '\n' + gid], n = zl.filter((x) => !E_.haken[x.schluessel]).length, name = esc(abtName(gid)), da = aktivIn(laden) === gid, d = `data-l="${esc(laden)}" data-g="${esc(gid)}"`;
+          return `<div class="ek-gruppe ${gz ? 'zu' : ''} ${da ? 'aktiv' : ''}" data-g="${esc(gid)}"><h3 role="button" tabindex="0" data-a="ek-abt-tipp" ${d} aria-pressed="${da}">${ic('griff')}<span>${name}</span>${gz ? `<small>${n || '✓'}</small>` : ''}${da ? `<button class="mik" data-a="ek-abt-menue" ${d} aria-label="${esc(fuelle(L('Abteilung „{0}“ umbenennen', 'Rename department “{0}”'), abtName(gid)))}">${ic('stift')}</button>` : ''}${app.sprechenGeht() ? `<button class="mik" data-a="ek-sprich" data-feld="#${i ? 'ek-feld-' + i : 'ek-feld'}" ${d} aria-pressed="false" aria-label="${esc(fuelle(L('Für „{0}“ sprechen', 'Speak for “{0}”'), abtName(gid)))}">${ic('mikro')}</button>` : ''}<button class="mik" data-a="ek-laden-auf" data-l="${esc(laden + '\n' + gid)}" aria-expanded="${!gz}" aria-label="${esc(fuelle(gz ? L('{0} aufklappen', 'Expand {0}') : L('{0} einklappen', 'Collapse {0}'), abtName(gid)))}"><i class="ek-pfeil" aria-hidden="true"></i></button></h3>${gz ? '' : zl.map((x) => ekZeileHtml(x, E_)).join('')}</div>`; }).join('')
           : `<div class="ek-laden-leer">${L('Zutaten hierher ziehen oder unten notieren', 'Drag ingredients here or add them below')}</div>`)
         + ekEigenForm(laden, i)) + `</section>`;
     });
@@ -86,7 +105,7 @@ export function einkaufZiehen(app) {
   }
   /* Jeder Laden hat sein eigenes Feld (Klaus: „was dort notiert wird, landet in genau diesem Laden“). */
   const ekEigenForm = (laden, i) => { const id = i ? 'ek-feld-' + i : 'ek-feld';
-    return `<form class="suche ek-eigen" data-form="ek-eigen" data-l="${esc(laden)}">${ic('plus')}<input name="t" id="${id}" placeholder="${L('Noch etwas, z. B. Küchenrolle', 'Something else, e.g. kitchen roll')}" aria-label="${esc(fuelle(L('Eigenen Posten notieren: {0}', 'Add an item of your own: {0}'), ladenName(laden)))}" autocomplete="off" enterkeyhint="done">${app.sprechenGeht() ? `<button type="button" class="mik" data-a="ek-sprich" data-feld="#${id}" data-l="${esc(laden)}" aria-label="${esc(fuelle(L('Für „{0}“ sprechen', 'Speak for “{0}”'), ladenName(laden)))}" aria-pressed="false">${ic('mikro')}</button>` : ''}</form>`; };
+    return `<form class="suche ek-eigen" data-form="ek-eigen" data-l="${esc(laden)}">${ic('plus')}<input name="t" id="${id}" placeholder="${esc(aktivIn(laden) ? fuelle(L('Für „{0}“ …', 'For “{0}” …'), abtName(aktivIn(laden))) : L('Noch etwas, z. B. Küchenrolle', 'Something else, e.g. kitchen roll'))}" aria-label="${esc(fuelle(L('Eigenen Posten notieren: {0}', 'Add an item of your own: {0}'), ladenName(laden)))}" autocomplete="off" enterkeyhint="done">${app.sprechenGeht() ? `<button type="button" class="mik" data-a="ek-sprich" data-feld="#${id}" data-l="${esc(laden)}" aria-label="${esc(fuelle(L('Für „{0}“ sprechen', 'Speak for “{0}”'), ladenName(laden)))}" aria-pressed="false">${ic('mikro')}</button>` : ''}</form>`; };
 
   /* Einkaufsliste per Sprache (Klaus 29.12.2026): das Mikrofon oben gilt für die ganze Liste, das an einem Laden für diesen Laden. Ein Satz, dann geschieht es gleich, mit
      „Rückgängig“. Was gesagt werden kann, steht im Kern (modell/einkauf-sprache.mjs). Das Gehörte erscheint im Feld; wer hineintippt, behält es dort. */
@@ -100,16 +119,17 @@ export function einkaufZiehen(app) {
   async function gesagt(saetze, laden, gid = null) {
     const { einkaufBefehl, zeileFinden } = await import('../kern/modell/einkauf-sprache.mjs'), vorher = app.Z().einkauf, hol = () => app.Z().einkauf, setz = (x) => app.setzeEinkauf(x), kennung = (n) => ladenListe(hol()).find((l) => ladenName(l) === n || l === n) || null;
     const legeAn = (n) => { const a = ladenNeu(hol(), n); if (a.neu) setz(a.lae); return a; }, inLaden = (k, l) => { if (l && (l !== ladenListe(hol())[0] || ladenVon(hol(), k) !== l)) setz(zeilenInLaden(hol(), [k], l)); }, getan = [], nicht = [];
-    for (const b of saetze.flatMap((t) => einkaufBefehl(t, { laeden: ladenListe(vorher).map(ladenName), laden: laden && ladenName(laden), sprache: spr(), abteilungen: WARENGRUPPEN.map((g) => ({ id: g.id, name: jeSprache(g) })) }))) {
-      if (b.art === 'laden') { const a = legeAn(b.name); if (a.name) getan.push(fuelle(a.neu ? L('Laden „{0}“', 'Shop “{0}”') : L('Den Laden „{0}“ gibt es schon', 'The shop “{0}” already exists'), ladenName(a.name))); continue; }
-      const zeile = b.art === 'dazu' ? null : zeileFinden(ekZeilen(), b.text);
+    if (laden) aktiv = { l: laden, g: gid || (aktiv?.l === laden ? aktiv.g : null) };
+    for (const b of saetze.flatMap((t) => einkaufBefehl(t, { laeden: ladenListe(vorher).map(ladenName), sprache: spr(), abteilungen: abts().map((g) => ({ id: g.id, name: heisst(g) })) }))) {
+      if (b.art === 'laden') { const a = legeAn(b.name); if (a.name) { aktiv = { l: a.name, g: null }; getan.push(fuelle(a.neu ? L('Laden „{0}“', 'Shop “{0}”') : L('Den Laden „{0}“ gibt es schon', 'The shop “{0}” already exists'), ladenName(a.name))); } continue; }
+      if (b.art === 'abteilung') { const l = (b.laden && kennung(b.laden)) || (ladenListe(hol()).includes(aktiv?.l) ? aktiv.l : ladenListe(hol())[0]), id = b.id || abteilungAus(b.name, abts(), heisst); setz(abteilungAuf(hol(), l, id)); aktiv = { l, g: id }; getan.push(fuelle(L('Abteilung „{0}“', 'Department “{0}”'), abtName(id)) + (ladenListe(hol()).length > 1 ? ` · ${ladenName(l)}` : '')); continue; }
+      const zeile = b.art === 'dazu' ? null : zeileFinden(zeilen(), b.text);
       if (b.art === 'ab' || b.art === 'weg') { if (!zeile) { nicht.push(b.text); continue; } if (b.art === 'weg' && zeile.eigen) setz({ ...hol(), eigene: hol().eigene.filter((x) => 'eig:' + x.id !== zeile.schluessel) }); else setz({ ...hol(), haken: { ...hol().haken, [zeile.schluessel]: true } }); getan.push('✓ ' + zeile.name); continue; }   /* eine Zutat aus einem Rezept lässt sich nur abhaken */
-      const inAbt = (k, g, natur) => { const z = { ...hol().zuGruppe }; if (g === natur) delete z[k]; else z[k] = g; setz({ ...hol(), zuGruppe: z }); }, abtName = (g) => jeSprache(WARENGRUPPEN.find((x) => x.id === g));
-      if (zeile && b.gruppe) { inAbt(zeile.schluessel, b.gruppe, zeile.gruppe); getan.push(`${zeile.name} → ${abtName(b.gruppe)}`); continue; }
-      const ziel = b.neu || b.neuerLaden ? legeAn(b.laden).name : b.laden && kennung(b.laden);
-      if (zeile) { inLaden(zeile.schluessel, ziel); getan.push(`${zeile.name} → ${ladenName(ziel)}`); continue; }
+      if (zeile && b.gruppe) { setz(zuordnen(hol(), zeile, b.gruppe)); getan.push(`${zeile.name} → ${abtName(b.gruppe)}`); continue; }
+      const genannt = b.neu || b.neuerLaden ? legeAn(b.laden).name : b.laden && kennung(b.laden), hier = ladenListe(hol()).includes(aktiv?.l) ? aktiv.l : null, ziel = genannt || hier;
+      if (zeile) { inLaden(zeile.schluessel, genannt); getan.push(`${zeile.name} → ${ladenName(genannt)}`); continue; }
       const da = hol().eigene.find((x) => x.text.toLowerCase() === b.text.toLowerCase() && !hol().haken['eig:' + x.id]); let k = da && 'eig:' + da.id; if (!da) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); k = 'eig:' + id; setz({ ...hol(), eigene: [...hol().eigene, { id, text: b.text }] }); }
-      const g = b.gruppe || gid; inLaden(k, ziel); if (g) inAbt(k, g, warengruppe(b.text)); getan.push('+ ' + b.text + (g ? ` · ${abtName(g)}` : '') + (ziel && ladenListe(hol()).length > 1 ? ` · ${ladenName(ziel)}` : ''));
+      const g = b.gruppe || (!genannt || genannt === hier ? aktivIn(hier) : null); inLaden(k, ziel); if (g) setz(zuordnen(hol(), { schluessel: k, name: b.text, eigen: true }, g)); const steht = zeilen().find((x) => x.schluessel === k); getan.push(`+ ${b.text} · ${abtName(hol().zuGruppe?.[k] || steht.gruppe)}` + (ziel && ladenListe(hol()).length > 1 ? ` · ${ladenName(ziel)}` : ''));
     }
     if (getan.length) { sichern(); zeichne(); }
     const fehlt = getan.length && nicht.length ? ' · ' + fuelle(L('„{0}“ steht nicht auf der Liste', '“{0}” is not on the list'), nicht[0]) : '';
@@ -155,17 +175,16 @@ export function einkaufZiehen(app) {
     ez.geist = g; ez.dx = ez.x - r.left; ez.dy = ez.y - r.top; ez.el.classList.add('zieht'); navigator.vibrate?.(15); if (ez.art === 'zeile') abtZiele(ez.el);
     const lauf = () => { if (!ez?.weit) return; if (randScroll(ez.x, ez.y, ez.el)) ezZiel(); ez.raf = requestAnimationFrame(lauf); }; ez.raf = requestAnimationFrame(lauf);
   }
-  /* Beim Ziehen stehen unter jedem offenen Laden auch die Abteilungen, die gerade leer sind (Klaus 30.12.2026: „falls ich ein Produkt in eine andere Abteilung verschieben möchte“). Die Zeile unter dem Finger bleibt dabei, wo sie ist. */
+  /* Beim Ziehen steht unter jedem offenen Laden EIN weiteres Ziel: „Neue Abteilung“ (Klaus 30.12.2026: „keine vorgefertigten Abteilungen“). Die Zeile unter dem Finger bleibt dabei, wo sie ist. */
   function abtZiele(el) {
-    const vorher = el.getBoundingClientRect().top; for (const l of document.querySelectorAll('.ek-laden:not(.zu)')) { const da = new Set([...l.querySelectorAll('.ek-gruppe')].map((g) => g.dataset.g)), d = document.createElement('div'); d.className = 'ek-abt-ziele';
-      d.innerHTML = WARENGRUPPEN.filter((g) => !da.has(g.id)).map((g) => `<span class="ek-abt-ziel" data-g="${g.id}">${esc(jeSprache(g))}</span>`).join(''); l.insertBefore(d, l.querySelector('.ek-eigen')); }
+    const vorher = el.getBoundingClientRect().top; for (const l of document.querySelectorAll('.ek-laden:not(.zu)')) { const d = document.createElement('div'); d.className = 'ek-abt-ziel'; d.textContent = '+ ' + L('Neue Abteilung', 'New department'); l.insertBefore(d, l.querySelector('.ek-eigen')); }
     const weg = el.getBoundingClientRect().top - vorher; if (weg) scrollBy(0, weg);
   }
   function ezZiel() {
     ez.geist.style.left = ez.x - ez.dx + 'px'; ez.geist.style.top = ez.y - ez.dy + 'px'; ezMarkenWeg(); ez.ziel = null;
     const unter = document.elementFromPoint(ez.x, ez.y), laden = unter?.closest('.ek-laden'); if (!laden) return;
     if (ez.art === 'rezept') { laden.classList.add('ek-ziel-in'); ez.ziel = { laden: laden.dataset.l }; return; }
-    const frei = unter.closest('.ek-abt-ziel'); if (frei) { frei.classList.add('ek-ziel-in'); ez.ziel = { laden: laden.dataset.l, gruppe: frei.dataset.g, vor: null, reihe: [] }; return; }
+    const frei = unter.closest('.ek-abt-ziel'); if (frei) { frei.classList.add('ek-ziel-in'); ez.ziel = { laden: laden.dataset.l, neu: true }; return; }
     const zeile = unter.closest('.ek-zeile'), gr = unter.closest('.ek-gruppe');
     if (zeile && zeile !== ez.el && gr) { const r = zeile.getBoundingClientRect(), vorher = ez.y < r.top + r.height / 2, folg = [...gr.querySelectorAll('.ek-zeile')].filter((x) => x !== ez.el), i = folg.indexOf(zeile);
       zeile.classList.add(vorher ? 'ek-ziel-vor' : 'ek-ziel-nach'); ez.ziel = { laden: laden.dataset.l, gruppe: gr.dataset.g, vor: vorher ? zeile.dataset.k : folg[i + 1]?.dataset.k ?? null, reihe: folg.map((x) => x.dataset.k) }; return; }
@@ -178,9 +197,10 @@ export function einkaufZiehen(app) {
     if (!fallen || !e.ziel) { zeichne(); return; }
     if (e.art === 'rezept') { const r = rezept(e.uid), ks = einkaufsliste(ekPosten()).filter((x) => r && x.aus.includes(r.name)).map((x) => x.schluessel); app.setzeEinkauf(zeilenInLaden(app.Z().einkauf, ks, e.ziel.laden)); sichern(); zeichne();
       melde(fuelle(L('{0} Zutaten von „{1}“ stehen jetzt in „{2}“', '{0} ingredients of “{1}” are now in “{2}”'), ks.length, r?.name || '', ladenName(e.ziel.laden))); return; }
+    if (e.ziel.neu) { app.setzeEinkauf(zeilenInLaden(app.Z().einkauf, [e.el.dataset.k], e.ziel.laden)); sichern(); zeichne(); neueAbt(e.ziel.laden, e.el.dataset.k); return; }
     const k = e.el.dataset.k, natur = e.el.dataset.n, jetzt = e.el.closest('.ek-gruppe')?.dataset.g || natur;
     if (e.ziel.gruppe == null) { const zielGr = [...document.querySelectorAll('.ek-laden')].find((x) => x.dataset.l === e.ziel.laden)?.querySelector(`.ek-gruppe[data-g="${jetzt}"]`); e.ziel = { ...e.ziel, gruppe: jetzt, vor: null, reihe: zielGr ? [...zielGr.querySelectorAll('.ek-zeile')].map((x) => x.dataset.k).filter((x) => x !== k) : [] }; }
-    app.setzeEinkauf(zeileVerschieben(app.Z().einkauf, k, { ...e.ziel, natur })); sichern(); zeichne();
+    const x = zeilen().find((y) => y.schluessel === k), neu = zeileVerschieben(app.Z().einkauf, k, { ...e.ziel, natur }, abts()); app.setzeEinkauf(x && e.ziel.gruppe !== jetzt ? zuordnen(neu, x, e.ziel.gruppe) : neu); sichern(); zeichne();
   }
   document.addEventListener('pointerdown', (ev) => {
     if (ev.button > 0 || ez) return; const el = ev.target.closest?.('.ek-laden .ek-zeile, .quellen .quelle-chip'); if (!el || ev.target.closest('.quelle-chip button, .ek-form')) return;
@@ -197,7 +217,7 @@ export function einkaufZiehen(app) {
 
   /* Laden umbenennen oder löschen; seine Zutaten gehen beim Löschen in den ersten Laden zurück – nach einer Rückfrage. */
   const menue = (e) => { const l = e.dataset.l, n = ladenListe(app.Z().einkauf).length;
-    fenster(`<h2>${esc(ladenName(l))}</h2><form class="felder" data-form="laden-um" data-l="${esc(l)}"><label>${L('Name', 'Name')}<input class="feld" name="n" value="${esc(ladenName(l))}" required autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Umbenennen', 'Rename')}</button>${n > 1 ? `<button class="knopf rot" type="button" data-a="ek-laden-weg" data-l="${esc(l)}">${ic('muell')}${L('Laden löschen', 'Delete shop')}</button>` : ''}<button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`); };
+    fenster(`<h2>${esc(ladenName(l))}</h2><form class="felder" data-form="laden-um" data-l="${esc(l)}"><label>${L('Name', 'Name')}<input class="feld" name="n" value="${esc(ladenName(l))}" required autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Umbenennen', 'Rename')}</button><button class="knopf" type="button" data-a="ek-abt-neu" data-l="${esc(l)}">${ic('plus')}${L('Abteilung', 'Department')}</button>${n > 1 ? `<button class="knopf rot" type="button" data-a="ek-laden-weg" data-l="${esc(l)}">${ic('muell')}${L('Laden löschen', 'Delete shop')}</button>` : ''}<button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`); };
   A['ek-laden-weg'] = (e) => { const l = e.dataset.l, z = ekZeilen().filter((x) => ladenVon(app.Z().einkauf, x.schluessel) === l).length, rest = ladenListe(app.Z().einkauf).filter((x) => x !== l)[0];
     frage(fuelle(L('Laden „{0}“ löschen?', 'Delete shop “{0}”?'), ladenName(l)), z ? fuelle(L('Seine {0} Posten gehen zurück in „{1}“.', 'Its {0} items go back to “{1}”.'), z, ladenName(rest)) : L('Er ist leer.', 'It is empty.'), L('Löschen', 'Delete'), () => {
       const vorher = app.Z().einkauf, a = ladenLoeschen(app.Z().einkauf, l); if (a.art !== 'ok') return; app.setzeEinkauf(a.lae); sichern(); zeichne(); melde(fuelle(L('Laden „{0}“ gelöscht', 'Shop “{0}” deleted'), ladenName(l)), L('Rückgängig', 'Undo'), () => { app.setzeEinkauf(vorher); sichern(); zeichne(); }); }); };
@@ -207,17 +227,18 @@ export function einkaufZiehen(app) {
      der Laden als eigene Überschrift darüber (druckListe, abschnitt). */
   function einkaufDruckZeilen() {
     const E_ = app.Z().einkauf, mehr = ladenListe(E_).length > 1, aus = [];
-    for (const { laden, gruppen } of aufteilen(E_, ekZeilen())) for (const { gid, zeilen } of gruppen) { const g = jeSprache(WARENGRUPPEN.find((x) => x.id === gid));
-      for (const x of zeilen.filter((y) => !E_.haken[y.schluessel])) aus.push({ ...(x.eigen ? { text: zeigen(x.name).name, menge: zeigen(x.name).menge } : { text: x.name, menge: x.menge }), gruppe: g, ...(mehr ? { abschnitt: ladenName(laden) } : {}) }); }
+    for (const { laden, gruppen } of aufteilen(E_, zeilen(), abts())) for (const { gid, zeilen: zl } of gruppen) { const g = abtName(gid);
+      for (const x of zl.filter((y) => !E_.haken[y.schluessel])) aus.push({ ...(x.eigen ? { text: zeigen(x.name).name, menge: zeigen(x.name).menge } : { text: x.name, menge: x.menge }), gruppe: g, ...(mehr ? { abschnitt: ladenName(laden) } : {}) }); }
     return aus;
   }
   /* Notieren je Laden und „＋ Laden“: die Formulare stehen nur in der Einkaufsliste, also erst, wenn dieser Baustein geladen ist. */
   document.addEventListener('submit', (ev) => { const f = ev.target.dataset?.form; if (f !== 'ek-eigen' && f !== 'laden') return; ev.preventDefault();
-      if (f === 'ek-eigen') { const t = String(new FormData(ev.target).get('t') || '').trim(), l = ev.target.dataset.l; if (!t) return; const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      if (f === 'ek-eigen') { const t = String(new FormData(ev.target).get('t') || '').trim(), l = ev.target.dataset.l; if (!t) return; if (/^(?:neue\s+)?abteilung\s+\S/i.test(t)) { void gesagt([t], l); return; }   /* Getipptes bleibt sonst wörtlich */ const g = aktivIn(l), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
       app.setzeEinkauf({ ...app.Z().einkauf, eigene: [...app.Z().einkauf.eigene, { id, text: t }] }); if (l && l !== ladenListe(app.Z().einkauf)[0]) app.setzeEinkauf(zeilenInLaden(app.Z().einkauf, ['eig:' + id], l));   /* notiert in diesem Laden → steht in diesem Laden */
+      if (g) app.setzeEinkauf(zuordnen(app.Z().einkauf, { schluessel: 'eig:' + id, name: t, eigen: true }, g));
       sichern(); zeichne(); [...document.querySelectorAll('[data-form="ek-eigen"]')].find((x) => x.dataset.l === l)?.querySelector('input')?.focus(); }
       else if (f === 'laden') { const a = ladenNeu(app.Z().einkauf, new FormData(ev.target).get('n')); if (!a.name) return; app.setzeEinkauf(a.lae); sichern(); fensterZu(); zeichne();
       [...document.querySelectorAll('.ek-laden')].find((x) => x.dataset.l === a.name)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); melde(a.neu ? fuelle(L('Laden „{0}“ angelegt – zieh Zutaten hinein', 'Shop “{0}” created – drag ingredients into it'), a.name) : fuelle(L('Den Laden „{0}“ gibt es schon', 'The shop “{0}” already exists'), ladenName(a.name))); }
   });
-  return { randScroll, menue, html, druckZeilen: einkaufDruckZeilen };
+  return { randScroll, menue, html, druckZeilen: einkaufDruckZeilen, abteilungen: abts };
 }

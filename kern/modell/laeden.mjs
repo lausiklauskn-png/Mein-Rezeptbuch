@@ -17,13 +17,13 @@ export function gruppeVon(lae, k, natur, gruppen = WARENGRUPPEN) { const g = obj
  *  [{ laden, gruppen: [{ gid, zeilen: [{ …zeile, gruppe (gilt jetzt), natur (eigene) }] }] }] für JEDEN Laden, auch einen leeren;
  *  je Laden nur Gruppen mit Zeilen, in der Gruppenfolge des Ladens. */
 export function aufteilen(lae, zeilen, gruppen = WARENGRUPPEN) {
-  const reihen = obj(lae?.reihen);
+  const reihen = obj(lae?.reihen), auf = obj(lae?.abtDa);   /* ausdrücklich eröffnete Abteilungen stehen auch leer da */
   return ladenListe(lae).map((laden) => {
     const r = Array.isArray(reihen[laden]) ? reihen[laden] : [], platz = (k) => { const i = r.indexOf(k); return i < 0 ? Infinity : i; };
     /* eine Gruppe, die die Ausgabe nicht kennt, ginge sonst verloren: sie steht unter „sonstiges“ (oder der letzten Gruppe) */
     const da = (g) => (gruppen.some((x) => x.id === g) ? g : gruppen.some((x) => x.id === 'sonstiges') ? 'sonstiges' : gruppen[gruppen.length - 1]?.id);
     const meine = zeilen.filter((z) => ladenVon(lae, z.schluessel) === laden).map((z) => { const n = da(z.gruppe); return { ...z, natur: n, gruppe: gruppeVon(lae, z.schluessel, n, gruppen) }; });
-    const gs = gruppenFolge(obj(lae?.laeden)[laden] || [], gruppen).map((gid) => ({ gid, zeilen: meine.filter((z) => z.gruppe === gid).map((z, i) => [z, i]).sort((a, b) => platz(a[0].schluessel) - platz(b[0].schluessel) || a[1] - b[1]).map(([z]) => z) })).filter((g) => g.zeilen.length);
+    const gs = gruppenFolge(obj(lae?.laeden)[laden] || [], gruppen).map((gid) => ({ gid, zeilen: meine.filter((z) => z.gruppe === gid).map((z, i) => [z, i]).sort((a, b) => platz(a[0].schluessel) - platz(b[0].schluessel) || a[1] - b[1]).map(([z]) => z) })).filter((g) => g.zeilen.length || (auf[laden] || []).includes(g.gid));
     return { laden, gruppen: gs };
   });
 }
@@ -58,14 +58,14 @@ export function ladenUmbenennen(lae, alt, neu) {
   const n = String(neu ?? '').trim(); if (!n) return { art: 'leer', lae }; if (!Object.prototype.hasOwnProperty.call(obj(lae?.laeden), alt)) return { art: 'fehlt', lae };
   if (n === alt) return { art: 'gleich', lae }; if (!nameFrei(lae, n, alt)) return { art: 'da', lae };
   const um = (o) => Object.fromEntries(Object.entries(obj(o)).map(([x, v]) => [x === alt ? n : x, v]));
-  return { art: 'ok', lae: { ...lae, laeden: um(lae.laeden), reihen: um(lae.reihen), zuLaden: Object.fromEntries(Object.entries(obj(lae.zuLaden)).map(([k, v]) => [k, v === alt ? n : v])), ...(lae.laden === alt ? { laden: n } : {}) } };
+  return { art: 'ok', lae: { ...lae, laeden: um(lae.laeden), reihen: um(lae.reihen), ...(lae.abtDa ? { abtDa: um(lae.abtDa) } : {}), zuLaden: Object.fromEntries(Object.entries(obj(lae.zuLaden)).map(([k, v]) => [k, v === alt ? n : v])), ...(lae.laden === alt ? { laden: n } : {}) } };
 }
 /** Löschen: seine Zutaten gehen in den (neuen) ersten Laden, ihre Warengruppe bleibt. Der letzte Laden bleibt stehen ({ art: 'letzter' }). */
 export function ladenLoeschen(lae, name) {
   if (!Object.prototype.hasOwnProperty.call(obj(lae?.laeden), name)) return { art: 'fehlt', lae }; if (ladenListe(lae).length < 2) return { art: 'letzter', lae };
-  const laeden = { ...lae.laeden }; delete laeden[name]; const reihen = { ...obj(lae.reihen) }; delete reihen[name];
+  const laeden = { ...lae.laeden }; delete laeden[name]; const reihen = { ...obj(lae.reihen) }; delete reihen[name]; const abtDa = { ...obj(lae.abtDa) }; delete abtDa[name];
   const zuLaden = Object.fromEntries(Object.entries(obj(lae.zuLaden)).filter(([, v]) => v !== name)), zurueck = Object.entries(obj(lae.zuLaden)).filter(([, v]) => v === name).map(([k]) => k);
-  return { art: 'ok', zurueck, lae: { ...lae, laeden, reihen, zuLaden, ...(lae.laden === name ? { laden: Object.keys(laeden)[0] } : {}) } };
+  return { art: 'ok', zurueck, lae: { ...lae, laeden, reihen, zuLaden, ...(lae.abtDa ? { abtDa } : {}), ...(lae.laden === name ? { laden: Object.keys(laeden)[0] } : {}) } };
 }
 
 /** Die Laden-Funktionen mit den Warengruppen einer anderen Ausgabe (Mixarium), wie einkaufMit. */

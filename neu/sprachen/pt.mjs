@@ -1697,5 +1697,11 @@ export default {
   "Zahl ändern: {0}": "Alterar número: {0}",
   "Zahl zu {0}": "Número para {0}",
   "{0} von {1} erledigt": "{0} de {1} feitos",
-  "Tippen klappt ein und aus, lange drücken oder ziehen verschiebt": "Tocar fecha e abre, premir longamente ou arrastar move",
+  "Neue Abteilung": "Nova secção",
+  "Die Abteilung „{0}“ gibt es schon": "A secção «{0}» já existe",
+  "Abteilung „{0}“ umbenennen": "Mudar o nome da secção «{0}»",
+  "{0} aufklappen": "Abrir {0}",
+  "{0} einklappen": "Fechar {0}",
+  "Für „{0}“ …": "Para «{0}» …",
+  "Abteilung „{0}“": "Secção «{0}»",
 };

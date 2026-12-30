@@ -15,10 +15,19 @@ export function zahlAus(menge) {
   const bereich = s.split(/\s*(?:–|-|bis)\s*/).map(teil).filter((x) => x != null);
   return bereich.length ? Math.max(...bereich) : null;
 }
+/* Die Abteilung eines Produkts (Klaus 30.12.2026: „automatisch sortiert, je nach Produkt“). Im Deutschen sagt der hintere Teil, was es ist („Butterkekse“ sind Kekse, „Glühbirnen“ kein Obst): es gilt das Wort, das am weitesten
+   hinten endet, bei Gleichstand das längere. Was nach „für“, „mit“, „in“ … kommt, zählt nicht („Milch für den Kaffee“, „Thunfisch in Öl“). Umlaute zählen wie ihr Grundlaut („Äpfel“, „Würste“); Wörter bis drei Buchstaben nur
+   als ganzes Wort, „öl“ auch am Wortende. */
+const grund = (t) => t.replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u'), REST = /\s(?:für|mit|in|im|aus|ohne|zum|zur|vom|von|ohne|nach|am|auf|for|with|from)\s.*$/u;
 export function warengruppe(name, gruppen = WARENGRUPPEN) {
-  const n = ' ' + falten(name) + ' ';
-  for (const g of gruppen) if (g.worte.some((w) => n.includes(w))) return g.id;
-  return 'sonstiges';
+  const ganz = falten(name).replace(/\([^)]*\)/g, ' '), kopf = ` ${ganz.replace(REST, '')} `, k = grund(kopf); let best = null;
+  for (const g of gruppen) for (const roh of g.worte) {
+    const w = roh.trim(); if (!w) continue; let ende = -1;
+    if (w.length <= 3) { const i = kopf.replace(/[^\p{L}\p{N}]/gu, ' ').lastIndexOf(` ${w} `); ende = i >= 0 ? i + 1 + w.length : w === 'öl' && /öle?[\s,]*$/u.test(kopf) ? kopf.trimEnd().length : -1; }
+    else { const x = grund(w), i = k.lastIndexOf(x); if (i >= 0) ende = i + x.length; }
+    if (ende >= 0 && (!best || ende > best.ende || (ende === best.ende && w.length > best.lang))) best = { ende, lang: w.length, id: g.id };
+  }
+  return best ? best.id : 'sonstiges';
 }
 function schoen(basis, v) {
   if (basis === 'tl') return v >= 3 ? [Math.round(v / 3 * 10) / 10, 'EL'] : [Math.round(v * 10) / 10, 'TL'];

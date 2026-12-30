@@ -53,7 +53,21 @@ export const WARENGRUPPEN = [
    "rucola",
    "feldsalat",
    "pak choi",
-   "ingwer"
+   "ingwer",
+   "kartoffel",
+   "süßkartoffel",
+   "petersilie",
+   "suppengrün",
+   "bohne",
+   "erbse",
+   "kresse",
+   "chicorée",
+   "wirsing",
+   "chinakohl",
+   "kräuter",
+   "basilikum im topf",
+   "zuckerschote",
+   "oliven"
   ]
  },
  {
@@ -94,8 +108,15 @@ export const WARENGRUPPEN = [
    "granatapfel",
    "zitronensaft",
    "limettensaft",
-   "orangensaft",
-   "apfelsaft"
+   "beere",
+   "obst",
+   "johannisbeere",
+   "brombeere",
+   "rhabarber",
+   "papaya",
+   "dattel",
+   "clementine",
+   "quitte"
   ]
  },
  {
@@ -145,7 +166,33 @@ export const WARENGRUPPEN = [
    "muschel",
    "sardine",
    "hering",
-   "fisch"
+   "fisch",
+   "fleisch",
+   "würstchen",
+   "wiener",
+   "bockwurst",
+   "leberkäse",
+   "fleischkäse",
+   "aufschnitt",
+   "roulade",
+   "kotelett",
+   "kassler",
+   "kasseler",
+   "mett",
+   "frikadelle",
+   "bulette",
+   "ente",
+   "gans",
+   "braten",
+   "rippchen",
+   "cevapcici",
+   "leber",
+   "krabben",
+   "matjes",
+   "makrele",
+   "seelachs",
+   "fischstäbchen",
+   "schinkenwürfel"
   ]
  },
  {
@@ -191,7 +238,16 @@ export const WARENGRUPPEN = [
    "pflanzenmilch",
    "hafermilch",
    "mandelmilch",
-   "sojamilch"
+   "sojamilch",
+   "margarine",
+   "pudding",
+   "skyr",
+   "kefir",
+   "ayran",
+   "grießbrei",
+   "milchreis",
+   "schlagcreme",
+   "tofu"
   ]
  },
  {
@@ -205,10 +261,8 @@ export const WARENGRUPPEN = [
   "it": "Uova",
   "pt": "Ovos",
   "worte": [
-   "ei ",
    "eier",
    "hühnerei",
-   " ei,",
    "mehl",
    "weizenmehl",
    "vollkornmehl",
@@ -222,11 +276,8 @@ export const WARENGRUPPEN = [
    "hefe",
    "trockenhefe",
    "vanille",
-   "vanillepudding",
-   "pudding",
    "kakao",
    "kakaopulver",
-   "schokolade",
    "zimt",
    "speisestärke",
    "gelatine",
@@ -240,7 +291,22 @@ export const WARENGRUPPEN = [
    "leinsamen",
    "chiasamen",
    "paniermehl",
-   "semmelbrösel"
+   "semmelbrösel",
+   "nuss",
+   "rosine",
+   "kuvertüre",
+   "backmischung",
+   "tortenguss",
+   "streusel",
+   "sirup",
+   "kokosraspel",
+   "mohn",
+   "pinienkern",
+   "pistazie",
+   "sahnesteif",
+   "ei",
+   "backschokolade",
+   "kochschokolade"
   ]
  },
  {
@@ -289,7 +355,23 @@ export const WARENGRUPPEN = [
    "kidneybohne",
    "weiße bohne",
    "schwarze bohne",
-   "erbsen"
+   "cornflakes",
+   "kuchen",
+   "baguette",
+   "zwieback",
+   "croissant",
+   "marmelade",
+   "konfitüre",
+   "honig",
+   "nutella",
+   "nussnugat",
+   "knäckebrot",
+   "laugenbrezel",
+   "brezel",
+   "aufbackbrötchen",
+   "torte",
+   "sandwich",
+   "toastbrot"
   ]
  },
  {
@@ -331,7 +413,22 @@ export const WARENGRUPPEN = [
    "austernsoße",
    "fischsoße",
    "brühe in",
-   "fond in"
+   "fond in",
+   "gewürzgurke",
+   "sauerkraut",
+   "remoulade",
+   "soße",
+   "sosse",
+   "sauce",
+   "eintopf",
+   "konserve",
+   "dressing",
+   "meerrettich",
+   "ravioli",
+   "suppe",
+   "ajvar",
+   "dosenmais",
+   "kapern"
   ]
  },
  {
@@ -379,7 +476,11 @@ export const WARENGRUPPEN = [
    "kokosöl",
    "sesamöl",
    "walnussöl",
-   "öl"
+   "öl",
+   "gewürz",
+   "chili",
+   "zimtstange",
+   "maggi"
   ]
  },
  {
@@ -396,9 +497,16 @@ export const WARENGRUPPEN = [
    "tiefkühl",
    "tiefgekühlte",
    "gefroren",
-   "tk ",
-   "tk-",
-   "gefrorene"
+   "gefrorene",
+   "pizza",
+   "pommes",
+   "eis",
+   "speiseeis",
+   "eiswürfel",
+   "rahmspinat",
+   "kroketten",
+   "tiefkühlpizza",
+   "tk"
   ]
  },
  {
@@ -418,7 +526,6 @@ export const WARENGRUPPEN = [
    "nektar",
    "rotwein",
    "weißwein",
-   " wein",
    "bier",
    "sekt",
    "prosecco",
@@ -426,7 +533,6 @@ export const WARENGRUPPEN = [
    "wodka",
    "rum",
    "whisky",
-   " gin",
    "likoer",
    "brühe",
    "gemüsebrühe",
@@ -437,12 +543,29 @@ export const WARENGRUPPEN = [
    "bouillon",
    "kaffee",
    "espresso",
-   " tee",
    "grüner tee",
    "schwarzer tee",
    "limonade",
    "cola",
-   "smoothie"
+   "smoothie",
+   "apfelsaft",
+   "orangensaft",
+   "limo",
+   "sprudel",
+   "fanta",
+   "sprite",
+   "malzbier",
+   "eistee",
+   "kaffeepads",
+   "kaffeefilter",
+   "tee",
+   "wein",
+   "gin",
+   "radler",
+   "schorle",
+   "energy",
+   "likör",
+   "selters"
   ]
  },
  {
@@ -471,7 +594,17 @@ export const WARENGRUPPEN = [
    "müsliriegel",
    "kaugummi",
    "waffeln",
-   "snack"
+   "snack",
+   "schokolade",
+   "butterkeks",
+   "lebkuchen",
+   "süßigkeit",
+   "dominostein",
+   "plätzchen",
+   "stollen",
+   "nüsschen",
+   "riegel",
+   "nougat"
   ]
  },
  {
@@ -517,7 +650,22 @@ export const WARENGRUPPEN = [
    "nagellack",
    "toilettenpapier",
    "klopapier",
-   "make-up"
+   "make-up",
+   "creme",
+   "kontaktlinsen",
+   "haarfarbe",
+   "tempos",
+   "badeschaum",
+   "badezusatz",
+   "lotion",
+   "parfüm",
+   "verband",
+   "mundwasser",
+   "nagelfeile",
+   "binden",
+   "babynahrung",
+   "vitamin",
+   "tabletten"
   ]
  },
  {
@@ -557,7 +705,25 @@ export const WARENGRUPPEN = [
    "batterie",
    "glühbirne",
    "streichhölzer",
-   "staubsaugerbeutel"
+   "staubsaugerbeutel",
+   "reiniger",
+   "essigreiniger",
+   "feuerzeug",
+   "grillkohle",
+   "grillanzünder",
+   "glühlampe",
+   "lappen",
+   "geschirrtuch",
+   "klebeband",
+   "tesafilm",
+   "kerze",
+   "tabs",
+   "wc-stein",
+   "fleckentferner",
+   "blumenerde",
+   "zahnstocher",
+   "strohhalm",
+   "pappteller"
   ]
  },
  {

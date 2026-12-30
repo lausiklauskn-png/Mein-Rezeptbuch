@@ -1700,5 +1700,11 @@ export default {
   "Zahl ändern: {0}": "Changer le nombre : {0}",
   "Zahl zu {0}": "Nombre pour {0}",
   "{0} von {1} erledigt": "{0} sur {1} faits",
-  "Tippen klappt ein und aus, lange drücken oder ziehen verschiebt": "Toucher replie et déplie, appuyer longtemps ou glisser déplace",
+  "Neue Abteilung": "Nouveau rayon",
+  "Die Abteilung „{0}“ gibt es schon": "Le rayon « {0} » existe déjà",
+  "Abteilung „{0}“ umbenennen": "Renommer le rayon « {0} »",
+  "{0} aufklappen": "Déplier {0}",
+  "{0} einklappen": "Replier {0}",
+  "Für „{0}“ …": "Pour « {0} » …",
+  "Abteilung „{0}“": "Rayon « {0} »",
 };
