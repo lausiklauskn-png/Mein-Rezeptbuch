@@ -2955,7 +2955,7 @@ Klaus: *„Es geht Peer-to-Peer, da so und so alles auf dem Handy ist“* · *�
   Aufruf. Bekommt die Private Akte je eine neue Signatur, `ZEUGNIS` hier ändern, umgekehrt `ZEUGNIS` in deren `ListeAnnehmen.java`.
 - Proben: `test/kern-abgleich.test.js` 51, `test/paket-android-portemonnaie.test.js`, `tests/smoke_neu_abgleich.mjs` Teil F. ⚠ Beide Apps zusammen auf einem echten Handy sind ungeprüft.
 
-## 🔢 Vier Ziffern, dann ein Code (Klaus 30.12.2026, PWA 0.60.0, Kern 0.67.0, Zweig `claude/vier-ziffern`)
+## 🔢 Vier Ziffern, dann ein Code (Klaus 30.12.2026, PWA 0.60.0, Kern 0.67.0, PR #625, **veröffentlicht 30.12.2026** Android, Windows, Web, Lauf 52850357839, nicht erneut ausgeben)
 
 Klaus: *„länger drauf, dann kommt ein Code, ein 4-stelliger … und dann komme ich auf die vorausgefüllte Seite … mein Rezeptbuch, da soll das genauso funktionieren“* · *„Mach das Rezeptbuch mit den vier Ziffern auch fertig“*. Gebaut von HS-GELD, wie im Portemonnaie der beiden Akten.
 - **Bedienung:** drei Sekunden auf die Überschrift des Fensters drücken (`neu/ziffern.mjs`, `[data-ziffern]`). **Eigene Geräte** (Einstellungen › Sichern › „Mit anderen Geräten abgleichen“): vier Ziffern, dann Gerätename und Code; leer = erstes Gerät, die App gibt den Code. „Weiteres Gerät“ zeigt ihn. **Freunde** (Bibliothek › „Vom Server“): vier Ziffern, dann der Code der gemeinsamen Bibliothek („Freund einladen“ › „Code statt Link“). Der Link gilt weiter.

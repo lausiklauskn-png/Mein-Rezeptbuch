@@ -137,7 +137,7 @@ try {
   await p.setInputFiles('#datei-sicherung', { name: 'kaputt.json', mimeType: 'application/json', buffer: Buffer.from('kein json') }); await toast(p, /backup|Sicherung/); await merke(p, 'Meldung: Datei ist keine Sicherung');
   ok(glatt(await p.locator('#toast').innerText()) === 'The file is not a valid backup (no JSON).', 'eine Meldung, die der Kern nur deutsch kennt, steht englisch da', glatt(await p.locator('#toast').innerText()));
   await geh(p, 'start', '.fotokat'); await zumRezept(p, 'Apfelkuchen'); if (!(await p.locator('.rwerk').count())) await p.click('[data-a=rleiste]'); await p.click('.rwerk [data-a=bild-blatt]'); await p.waitForSelector('.bb-bild'); await merke(p, 'Bild-Blatt mit Bild'); await zu(p);
-  await p.click('.rezept-held img'); await p.waitForSelector('.bildvoll #zs-rahmen'); await merke(p, 'Bild anpassen (Vollbild)'); await p.click('.bildvoll [data-a=bv-zu]'); await p.waitForTimeout(200);
+  { const g = await p.locator('.rezept-held>img').boundingBox(); await p.locator('.rezept-held>img').click({ position: { x: Math.round(g.width / 2), y: Math.round(g.height / 3) } }); }   /* unten steht der Name über dem Bild */ await p.waitForSelector('.bildvoll #zs-rahmen'); await merke(p, 'Bild anpassen (Vollbild)'); await p.click('.bildvoll [data-a=bv-zu]'); await p.waitForTimeout(200);
   await menue(p); await p.click('#rmenue [data-a=qr]'); await p.waitForSelector('#qr-bild svg'); await merke(p, 'QR-Code'); await zu(p);
   await k.close();
   ({ p, k } = await seite({ ort: 'en-GB', breite: 1280 })); await merke(p, 'Monitor mit Seitenleiste');
