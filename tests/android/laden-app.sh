@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sprechleiste über einer fremden App, gemessen im Emulator (Klaus 30.12.2026). Aufruf aus paket-bauen.yml (probe = ja). Die „Laden-App“ sind die Einstellungen von Android. Kein echtes Gerät, keine echte Laden-App.
+# Sprechleiste über einer fremden App, gemessen im Emulator (Klaus 30.12.2026). Aufruf aus paket-bauen.yml (probe = ja). Die „Laden-App“ ist die Uhr von Android, die „Bezahlseite“ sind die Einstellungen (sie verbieten fremde Leisten). Kein echtes Gerät, keine echte Laden-App.
 set -uo pipefail
 raus=probe-bilder; mkdir -p "$raus"; apk=$(ls paket/aus/*-android/android/app/build/outputs/apk/debug/*.apk | head -1)
 for i in 1 2 3; do timeout 300 adb install -r -t -g "$apk" && break; sleep 10; done
