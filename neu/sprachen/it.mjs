@@ -151,6 +151,7 @@ export default {
   'Zu den Rezepten': 'Vai alle ricette',
   'Zum Wochenplan': 'Vai al piano',
   '{0} von der Liste nehmen': 'Togli {0} dalla lista',
+  '„{0}“ entfernt': '«{0}» tolto',
   'Laden': 'Negozio',
   'Auf einen Laden ziehen: alle Zutaten dorthin': 'Trascina su un negozio: tutti i suoi ingredienti vanno lì',
   'Jeder Laden ist eine eigene Liste. Eine Zutat mit der Maus festhalten oder mit dem Finger lange drücken und in einen anderen Laden, eine andere Gruppe oder an eine andere Stelle ziehen. Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten gehen dorthin. Eine Gruppe an der Überschrift ziehen: jeder Laden merkt sich seine Reihenfolge.': 'Ogni negozio è una lista a sé. Tieni un ingrediente con il mouse o premi a lungo con il dito e trascinalo in un altro negozio, in un altro gruppo o in un altro punto. Trascina un piatto in alto su un negozio: tutti i suoi ingredienti vanno lì. Trascina un gruppo per il titolo: ogni negozio ricorda il suo ordine.',

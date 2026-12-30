@@ -150,6 +150,7 @@ export default {
   'Zu den Rezepten': '前往食谱',
   'Zum Wochenplan': '前往周计划',
   '{0} von der Liste nehmen': '从清单中移除 {0}',
+  '„{0}“ entfernt': '已移除“{0}”',
   'Laden': '商店',
   'Auf einen Laden ziehen: alle Zutaten dorthin': '拖到一家商店：它的所有食材都会去那里',
   'Jeder Laden ist eine eigene Liste. Eine Zutat mit der Maus festhalten oder mit dem Finger lange drücken und in einen anderen Laden, eine andere Gruppe oder an eine andere Stelle ziehen. Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten gehen dorthin. Eine Gruppe an der Überschrift ziehen: jeder Laden merkt sich seine Reihenfolge.': '每家商店都是一份单独的清单。用鼠标按住一项食材，或用手指长按，然后拖到另一家商店、另一组或另一个位置。把上方的菜拖到一家商店：它的所有食材都会去那里。按住组标题拖动：每家商店记住自己的顺序。',

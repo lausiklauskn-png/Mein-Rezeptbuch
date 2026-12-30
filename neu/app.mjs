@@ -18,7 +18,7 @@ import { schriftSetzen, schriftRegler, schriftWert } from '../kern/oberflaeche/s
 import { bildAusDatei, platzSparen, datenGroesse, aufloesung, ausschnittRechteck } from '../kern/oberflaeche/bild.mjs';
 import { zutatenFuerSchritt, zeitImSchritt } from '../kern/modell/kochen.mjs';
 import { GERAETE, erkenne, geraetSvg } from '../kern/oberflaeche/geraete.mjs';
-import { einkaufsliste, mengenVonHand, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
+import { einkaufsliste, mengenVonHand, ohneRaus, gruppeVerschieben, zuordnungAufraeumen, ladenListe, listeLoesen, listeBinden } from '../kern/modell/einkauf.mjs';
 import { rezeptAusText, zutatAusZeile, zutatZeile } from '../kern/import/text.mjs';
 import { diktat, diktatAus, diktatMoeglich, diktatLaeuft } from '../kern/oberflaeche/diktat.mjs';
 import { kiBild, gratisBild, KOSTEN } from '../kern/ki/bild.mjs';
@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.50.0';
+const FASSUNG = '0.51.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -865,7 +865,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- Einkaufsliste ---------- */
 const ekRezept = (p) => rezept(p.uid) || (p.kurz ? { uid: p.uid, img: '', ings: [], ...p.kurz } : null);   /* kurz: jemand anders hat das Gericht auf die gemeinsame Liste gesetzt, das Rezept gibt es hier nicht */
 const ekPosten = () => (Z.einkauf?.posten || []).map((p) => ({ rezept: ekRezept(p), portionen: p.portionen })).filter((p) => p.rezept);
-const ekOffen = () => { if (!Z.einkauf) return 0; const l = einkaufsliste(ekPosten()); return l.filter((x) => !Z.einkauf.haken[x.schluessel]).length + Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]).length; };
+const ekOffen = () => { if (!Z.einkauf) return 0; const l = ohneRaus(Z.einkauf, einkaufsliste(ekPosten())); return l.filter((x) => !Z.einkauf.haken[x.schluessel]).length + Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]).length; };
 /* Zahlen in der Navi wie im alten Rezeptbuch (Klaus 08.12.2026): Rezepte wie „Alle“ auf der Startseite, Ordner = die Event-Ordner selbst
    (nicht die Rezepte darin, nicht die Kategorien), Notizbuch = alle Notizen. 0 → keine Pille. Eine Quelle je Zahl. */
 const rezeptZahl = () => Z.rezepte.filter(istInhalt).length;
@@ -875,8 +875,8 @@ const mitZahl = (knopf, n) => (n ? knopf.replace(/<\/button>$/, `<span class="za
 /* Läden als eigene Listen (Klaus 21.12.2026, Paket K): jede Zutat gehört einem Laden (Vorgabe: der erste), kann in eine andere
    Warengruppe und an eine eigene Stelle gezogen werden. Die Zuordnung führt der Kern (modell/einkauf: aufteilen, zeileVerschieben …);
    eine Zeile nennt er nur bei ihrem Schlüssel – selbst notierte Posten heißen „eig:<id>“ wie beim Abhaken. */
-const ekZeilen = () => [...mengenVonHand(Z.einkauf, einkaufsliste(ekPosten())), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, ...(x.preis ? { preis: x.preis } : {}), menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
-function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einkauf, new Set(ekZeilen().map((x) => x.schluessel))); }
+const ekZeilen = () => [...mengenVonHand(Z.einkauf, ohneRaus(Z.einkauf, einkaufsliste(ekPosten()))), ...(Z.einkauf?.eigene || []).map((x) => ({ schluessel: 'eig:' + x.id, name: x.text, ...(x.preis ? { preis: x.preis } : {}), menge: '', aus: [], gruppe: 'sonstiges', eigen: true }))];
+function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einkauf, new Set(ekZeilen().map((x) => x.schluessel)), einkaufsliste(ekPosten()).map((x) => x.schluessel)); }
 /* Die Einkaufsliste selbst (Läden als Spalten), Ziehen, Mitscrollen und das Laden-Fenster laden erst mit der Einkaufsliste (oder beim ersten
    Gruppen-Ziehen): neu/einkauf-ziehen.mjs.
    Auf dem Startweg liegt davon nichts (Lighthouse 21.12.2026: mit allem in app.mjs FCP 3,05 → 3,20 s, mit dem Ziehen allein draußen noch 3,15 s). */
@@ -884,7 +884,7 @@ function ekAufraeumen() { if (Z.einkauf) Z.einkauf = zuordnungAufraeumen(Z.einka
 const ekNeuZahl = () => { const n = E.ekNeu; if (!n || !Object.keys(n).length) return 0; const da = new Set(ekZeilen().map((x) => x.schluessel)); return Object.keys(n).filter((k) => da.has(k) && !Z.einkauf.haken[k]).length; };
 const ekNeuZeigen = () => { document.body.classList.toggle('ek-neu-da', ekNeuZahl() > 0); };
 const EKZ = { m: null, laedt: null };
-const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, E: () => E, spr, neuZahl: ekNeuZahl, sprechenGeht: () => SR.moeglich(), hoeren: (feld, stand, ziel) => (async () => { if (!(await SR.mikro('diktat'))) { (EKZ.m?.sagen || melde)(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(feld, spr(), stand, { beiFehler: (satz) => (EKZ.m?.sagen || melde)(satz), ...SR.diktatWahl(spr(), ziel) }); })(), hoertZu: diktatLaeuft, hoerenAus: diktatAus, abgleich: () => (E.abgleich ? ABG.ui?.lage() || {} : null), druckKnopf: (a) => ZU.druckKnopf(a) })))));
+const ekZiehen = () => (EKZ.laedt ||= import('./einkauf-ziehen.mjs').then((m) => m.stilLaden(FASSUNG).then(() => (EKZ.m = m.einkaufZiehen({ L, esc, ic, A, wischFrei: (el, x, y) => !rolltQuer(el) && !amRand(x, y) && !flInZone(x, y), aufraeumen: ekAufraeumen, Z: () => Z, setzeEinkauf: (e) => { Z.einkauf = e; }, fenster, fensterZu, frage, melde, sichern, zeichne, rezept, ekPosten, ekZeilen, ladenName, ekOffen, frag, mik, jeSprache, E: () => E, spr, neuZahl: ekNeuZahl, sprechenGeht: () => SR.moeglich(), hoeren: (feld, stand, ziel) => (async () => { if (!(await SR.mikro('diktat'))) { (EKZ.m?.sagen || melde)(L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.')); return; } diktat(feld, spr(), stand, { beiFehler: (satz) => (EKZ.m?.sagen || melde)(satz), ...SR.diktatWahl(spr(), ziel) }); })(), hoertZu: diktatLaeuft, hoerenAus: diktatAus, abgleich: () => (E.abgleich ? ABG.ui?.lage() || {} : null), druckKnopf: (a) => ZU.druckKnopf(a) })))));
 function einkaufHtml() {
   if (EKZ.m) return EKZ.m.html();
   ekZiehen().then(() => { if (s.ansicht === 'einkauf') zeichne(); });
@@ -1206,7 +1206,7 @@ let sw = null;
 const rolltQuer = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(e).overflowX)) return true; } return false; };
 document.addEventListener('touchstart', (ev) => {
   const t = ev.target; sw = null;
-  if (breit() || ev.touches.length > 1 || $('fensterort').innerHTML || document.querySelector('.vollbild, .bildvoll') || t.closest?.('input, textarea, select, #leiste, #zs-rahmen, .koch, .bz-rgriff, .bz-ggriff, .griff') || rolltQuer(t) || amRand(ev.touches[0].clientX, ev.touches[0].clientY) || flInZone(ev.touches[0].clientX, ev.touches[0].clientY)) return;   /* im Randstreifen öffnet ein Wisch die Leiste */
+  if (breit() || ev.touches.length > 1 || $('fensterort').innerHTML || document.querySelector('.vollbild, .bildvoll') || t.closest?.('input, textarea, select, #leiste, #zs-rahmen, .koch, .bz-rgriff, .bz-ggriff, .griff, .ek-laden .ek-zeile') || rolltQuer(t) || amRand(ev.touches[0].clientX, ev.touches[0].clientY) || flInZone(ev.touches[0].clientX, ev.touches[0].clientY)) return;   /* im Randstreifen öffnet ein Wisch die Leiste; auf einem Produkt der Einkaufsliste bewegt er nur das Produkt (neu/einkauf-ziehen.mjs) */
   sw = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
 }, { passive: true });
 document.addEventListener('touchend', (ev) => {
@@ -2246,7 +2246,7 @@ const A = {
   'abg-jetzt': () => abgUi().then((u) => u.jetzt(true)).catch(() => {}),
   'ek-laden': (e) => { Z.einkauf = { ...Z.einkauf, laden: e.dataset.l }; sichern(); zeichne(); },
   'ek-laden-neu': () => fenster(`<h2>${L('Neuer Laden', 'New shop')}</h2><form class="felder" data-form="laden"><label>${L('Name', 'Name')}<input class="feld" name="n" placeholder="${L('z. B. Wochenmarkt', 'e.g. weekly market')}" required autocomplete="off"></label><div class="reihe"><button class="knopf akz" type="submit">${L('Anlegen', 'Create')}</button><button class="knopf" type="button" data-a="fenster-zu">${L('Abbrechen', 'Cancel')}</button></div></form>`),
-  'ek-abgehakt-weg': () => { const vorher = Z.einkauf, l = einkaufsliste(ekPosten()); const offenJe = (p) => l.some((x) => !Z.einkauf.haken[x.schluessel] && x.aus.includes(ekRezept(p)?.name));
+  'ek-abgehakt-weg': () => { const vorher = Z.einkauf, l = ohneRaus(Z.einkauf, einkaufsliste(ekPosten())); const offenJe = (p) => l.some((x) => !Z.einkauf.haken[x.schluessel] && x.aus.includes(ekRezept(p)?.name));
     Z.einkauf = { ...Z.einkauf, posten: Z.einkauf.posten.filter((p) => offenJe(p)), eigene: Z.einkauf.eigene.filter((x) => !Z.einkauf.haken['eig:' + x.id]) }; ekAufraeumen(); sichern(); zeichne(); melde(L('Erledigtes entfernt', 'Done items removed'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
   'ek-leeren': () => { const vorher = Z.einkauf; Z.einkauf = { ...Z.einkauf, posten: [], haken: {}, eigene: [] }; ekAufraeumen(); sichern(); zeichne(); melde(L('Liste geleert', 'List cleared'), L('Rückgängig', 'Undo'), () => { Z.einkauf = vorher; sichern(); zeichne(); }); },
   planen: () => planWahlFenster(null, s.uid),
