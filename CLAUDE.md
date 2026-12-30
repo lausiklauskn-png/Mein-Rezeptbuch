@@ -2964,6 +2964,7 @@ Klaus: *„länger drauf, dann kommt ein Code, ein 4-stelliger … und dann komm
 - **⛔ Gäste vergeben keine Ziffern:** Wer nur die Einkaufsliste hat oder als Freund in der Bibliothek ist, hängt auf dem Server am Zugang des Besitzers. Die App sperrt es (`besitzer`); der Server muss es selbst können.
 - Braucht Datei-Post mit `freischalten.mjs` und einem Schein, der für beide Fächer (`liste`, `buch`) gilt. Die alte Verbindung mit kurzer Zahl und Prüfzahl heißt jetzt „Geräte nebeneinander“ und gilt weiter, auch für „Nur die Einkaufsliste“.
 - Proben: `test/kern-tuer.test.js` 7, `tests/smoke_neu_vierziffern.mjs` (vier Browser; GEGEN=1…3 → rot). ⚠ Kein echtes Gerät, nicht der echte Server. Mein Mixarium hat es noch nicht (Kern per Pin).
+- Datenschutz, Abschnitt 3b: „den Einladungslink oder den Code der Bibliothek“, von Klaus freigegeben 30.12.2026, in allen acht Sprachen.
 
 ## 👥 Gemeinsame Bücher auf dem Server (Klaus 29.12.2026, PWA 0.47.0, Kern 0.59.0, Zweig `claude/gemeinsame-buecher`)
 
