@@ -1712,6 +1712,8 @@ export default {
   "Abteilung „{0}“": "分区“{0}”",
   "App von {0} öffnen": "打开 {0} 的应用",
   "Andere App wählen": "选择其他应用",
+  "App suchen …": "搜索应用 …",
+  "Keine passende App auf diesem Handy.": "此手机上没有匹配的应用。",
   "Im Play Store suchen": "在 Play 商店搜索",
   "Prospekt {0}": "{0} 促销单",
   "Prospekt": "促销单",

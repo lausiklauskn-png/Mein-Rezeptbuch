@@ -4,7 +4,7 @@
 import { einkaufsliste, ladenListe, zahlAus, postenWeg } from '../kern/modell/einkauf.mjs';
 import { mengeTeilen, mengeSetzen, einheitTeilen, einheitWort, kurz, teilen, zeigen, zahlLesen, aendern, unterschied } from '../kern/modell/einkauf-teile.mjs';
 import { mitAbteilung, abteilungen, zuordnen, abteilungAus, abteilungAuf, abteilungZu, abteilungNennen, abteilungInLaden } from '../kern/modell/abteilungen.mjs';
-import { filialen, prospekte, ladenApps, ladenWort } from '../kern/modell/prospekt.mjs';
+import { filialen, prospekte, ladenApps, ladenWort, appAuswahl } from '../kern/modell/prospekt.mjs';
 import { preisTeilen, preisLesen } from '../kern/modell/angebot.mjs';
 import { aufteilen, zeileVerschieben, zeilenInLaden, ladenNeu, ladenUmbenennen, ladenLoeschen, ladenVon } from '../kern/modell/laeden.mjs';
 import { fuelle } from '../kern/oberflaeche/sprache.mjs';
@@ -114,9 +114,14 @@ export function einkaufZiehen(app) {
   A['ek-app'] = async (e) => { const l = e.dataset.l; await appsHolen(); const w = E().ekApp?.[l] === 'prospekt' && prospektBruecke() && prospektVon(l); if (w) { void prospektAuf(l, w.adresse); return; } const a = appVon(l); if (a) void appAuf(l, a.paket); else appWahl(l); };
   /* Oben gleich breite Felder für das, was man wählt, darunter klein und in einer Reihe der Rest (Klaus 30.12.2026: „die Auswahl … etwas besser positionieren“) */
   const nebenbei = (d, andere) => `<div class="ek-wahl ek-neben">${andere ? `<button class="knopf" data-a="ek-app-alle" ${d}>${L('Andere App wählen', 'Choose another app')}</button>` : ''}<button class="knopf" data-a="ek-app-store" ${d}>${L('Im Play Store suchen', 'Search the Play Store')}</button></div>`;
+  /* „Andere App wählen“: nur Apps zum Einkaufen, oben ein Suchfeld (Klaus 30.12.2026: „nur Apps, die wirklich was mit Supermärkten zu tun haben … oben eine Suchleiste“). Getippt wird nur die Liste neu geschrieben. */
+  const appKnoepfe = (l, liste) => liste.map((a) => `<button class="knopf" data-a="ek-app-nimm" data-l="${esc(l)}" data-p="${esc(a.paket)}"><span>${esc(a.name)}</span></button>`).join('');
+  const appListe = (l, wort) => appKnoepfe(l, appAuswahl(ladenName(l), appsDa, wort, E().ekApp?.[l])) || `<p class="klein" role="status">${L('Keine passende App auf diesem Handy.', 'No matching app on this phone.')}</p>`;
+  document.addEventListener('input', (ev) => { const f = ev.target; if (f.id !== 'ek-app-such') return; document.getElementById('ek-app-liste').innerHTML = appListe(f.dataset.l, f.value); });
   function appWahl(l, alle = false) {
-    const m = ladenApps(ladenName(l), appsDa).moeglich, liste = alle ? [...appsDa].sort((x, y) => x.name.localeCompare(y.name, 'de')) : m, p = prospekte(ladenName(l)), d = `data-l="${esc(l)}"`;
-    fenster(`<h2>${esc(ladenName(l))}</h2><div class="ek-wahl">${liste.map((a) => `<button class="knopf" data-a="ek-app-nimm" ${d} data-p="${esc(a.paket)}"><span>${esc(a.name)}</span></button>`).join('')}${prospektBruecke() ? p.map((x) => `<button class="knopf" data-a="ek-app-prospekt" ${d} data-u="${esc(x.adresse)}" aria-label="${esc(p.length > 1 ? fuelle(L('Prospekt {0}', '{0} leaflet'), x.name) : L('Prospekt', 'Leaflet'))}">${ic('prospekt')}<span>${esc(x.name || L('Prospekt', 'Leaflet'))}</span></button>`).join('') : ''}</div>${nebenbei(d, !alle && appsDa.length)}`);
+    if (alle) { fenster(`<h2>${esc(ladenName(l))}</h2><input id="ek-app-such" class="ek-app-such" type="search" data-l="${esc(l)}" autocomplete="off" enterkeyhint="search" placeholder="${esc(L('App suchen …', 'Search for an app …'))}" aria-label="${esc(L('App suchen …', 'Search for an app …'))}"><div class="ek-wahl" id="ek-app-liste">${appListe(l, '')}</div>${nebenbei(`data-l="${esc(l)}"`, false)}`); return; }
+    const liste = ladenApps(ladenName(l), appsDa).moeglich, p = prospekte(ladenName(l)), d = `data-l="${esc(l)}"`;
+    fenster(`<h2>${esc(ladenName(l))}</h2><div class="ek-wahl">${appKnoepfe(l, liste)}${prospektBruecke() ? p.map((x) => `<button class="knopf" data-a="ek-app-prospekt" ${d} data-u="${esc(x.adresse)}" aria-label="${esc(p.length > 1 ? fuelle(L('Prospekt {0}', '{0} leaflet'), x.name) : L('Prospekt', 'Leaflet'))}">${ic('prospekt')}<span>${esc(x.name || L('Prospekt', 'Leaflet'))}</span></button>`).join('') : ''}</div>${nebenbei(d, appsDa.length)}`);
   }
   /* Langer Druck auf das Zeichen (am Rechner rechte Maustaste; Klaus 30.12.2026: „nochmal die Einstellungen für die verschiedenen Filialen“): App oder Prospekt noch einmal wählen, gemerkt je Laden auf diesem Gerät. Der kurze Tipp
      öffnet danach das Gewählte. Den Markt am Ort kann nur die App des Ladens oder die Prospekt-Seite selbst umstellen; das steht hinter dem Fragezeichen. */
