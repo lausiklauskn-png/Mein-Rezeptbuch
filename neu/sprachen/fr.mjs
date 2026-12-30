@@ -1743,4 +1743,6 @@ export default {
   "Beutel|Beutel": "sachet|sachets",
   "Bund|Bund": "botte|bottes",
   "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "Touchez la quantité → changer nombre et unité : g, pièce, paquet …",
+  "Was du hier wählst, öffnet danach der kurze Tipp. Deinen Markt am Ort stellst du in der App des Ladens oder im Prospekt selbst ein.": "Ce que vous choisissez ici s’ouvrira ensuite d’un simple toucher. Votre magasin local se règle dans l’app du magasin ou dans le prospectus lui-même.",
+  "Prospekt-Zeichen lange drücken → andere App oder Filiale, z. B. Aldi Süd": "Appui long sur le signe prospectus → autre app ou filiale, p. ex. Aldi Süd",
 };

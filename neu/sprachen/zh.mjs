@@ -1740,4 +1740,6 @@ export default {
   "Beutel|Beutel": "袋",
   "Bund|Bund": "把",
   "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "点按数量 → 更改数字和单位：g、个、包……",
+  "Was du hier wählst, öffnet danach der kurze Tipp. Deinen Markt am Ort stellst du in der App des Ladens oder im Prospekt selbst ein.": "在此选择的内容，之后轻点即可打开。您所在地的门店请在商店自己的应用或传单页面中设置。",
+  "Prospekt-Zeichen lange drücken → andere App oder Filiale, z. B. Aldi Süd": "长按传单标志 → 其他应用或分店，例如 Aldi Süd",
 };
