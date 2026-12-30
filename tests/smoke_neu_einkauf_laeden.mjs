@@ -94,13 +94,13 @@ try {
   e = await standWenn(p, (x) => x.eigene?.length === 2); const dor = e.eigene.find((x) => x.text === 'Dorade');
   ok(dor && e.zuLaden['eig:' + dor.id] === 'Fischladen', 'die Zuordnung des selbst notierten Postens ist gespeichert', JSON.stringify(e.zuLaden));
 
-  console.log('4 · Vier Läden nebeneinander, nichts gequetscht');
+  console.log('4 · Vier Läden, nichts gequetscht: was nicht daneben passt, steht darunter (Klaus 30.12.2026)');
   for (const n of ['Wochenmarkt', 'Bäcker']) { await p.click('[data-a=ek-laden-neu]'); await p.fill('[data-form=laden] input', n); await p.click('[data-form=laden] button[type=submit]'); await warte(200); }
-  const sp = await p.locator('.ek-laden').evaluateAll((l) => l.map((x) => { const r = x.getBoundingClientRect(); return { t: Math.round(r.top), w: Math.round(r.width) }; }));
-  ok(sp.length === 4 && sp.every((x) => x.t === sp[0].t), 'vier Läden stehen in einer Reihe', JSON.stringify(sp));
+  const sp = await p.locator('.ek-laden').evaluateAll((l) => l.map((x) => { const r = x.getBoundingClientRect(); return { t: Math.round(r.top), w: Math.round(r.width), l: Math.round(r.left), r: Math.round(r.right), b: Math.round(r.bottom) }; }));
+  ok(sp.length === 4 && sp.every((x, i) => sp.every((y, j) => i === j || x.r <= y.l || y.r <= x.l || x.b <= y.t || y.b <= x.t)) && sp.filter((x) => x.t === sp[0].t).length >= 2, 'vier Läden: nebeneinander, was passt, der Rest darunter, keiner auf einem anderen', JSON.stringify(sp));
   ok(sp.every((x) => x.w >= 280), 'keine Spalte schmaler als 280 px', JSON.stringify(sp.map((x) => x.w)));
-  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'die Seite läuft nicht quer (die Spalten scrollen in ihrem Kasten)');
-  ok(await p.locator('.ek-laeden').evaluate((x) => { const summe = [...x.children].reduce((n, c) => n + c.getBoundingClientRect().width, 0); return summe <= x.clientWidth + 1 || (x.scrollWidth > x.clientWidth && /(auto|scroll)/.test(getComputedStyle(x).overflowX)); }), 'passt die Reihe nicht, scrollt sie waagrecht in ihrem Kasten');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'die Seite läuft nicht quer');
+  ok(sp.every((x) => x.r <= 1280 + 1), 'kein Laden ist am Rand abgeschnitten', JSON.stringify(sp.map((x) => x.r)));
   /* Ein Gericht oben auf einen Laden ziehen: alle seine Zutaten dorthin */
   await p.evaluate(() => scrollTo(0, 0)); const chip = await mitteVon(p, '.quelle-chip:has-text("Ratatouille")');
   await p.locator('.ek-laden[data-l="Wochenmarkt"]').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollTo(0, 0)); nach = await mitteVon(p, '.ek-laden[data-l="Wochenmarkt"] .ek-laden-kopf');

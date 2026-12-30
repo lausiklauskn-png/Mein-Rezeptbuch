@@ -12,7 +12,7 @@
 .ek-laden.zu .ek-pfeil{transform:rotate(-45deg);margin-bottom:0}.ek-laden-auf small{font-variant-numeric:tabular-nums}
 .ek-balken{height:3px;border-radius:2px;background:var(--line);margin:-3px 2px 8px;overflow:hidden}.ek-balken i{display:block;height:100%;background:#2f6a4a}.ek-laden.zu .ek-balken{margin-bottom:0}
 .ek-laden-leer{border:2px dashed var(--line);border-radius:16px;padding:16px 12px;color:var(--mut);font-size:13px;text-align:center;margin-bottom:10px}
-.ek-eigen{margin-top:2px}
+.ek-eigen{margin-top:2px}.ek-eigen input{text-overflow:ellipsis}
 .ek-laden.ek-ziel-in{box-shadow:0 0 0 3px var(--akz)}
 .ek-gruppe.ek-ziel-in{box-shadow:0 0 0 3px var(--akz)}
 .ek-zeile.ek-ziel-vor{box-shadow:inset 0 3px 0 0 var(--akz)}
@@ -22,12 +22,12 @@
 #ek-abg-stand:not(:empty)::before{content:' · '}
 @media (max-width:699px){#ek-abg-stand:not(.abg-fehler){display:none}}   /* am Handy zählt die Höhe; wann zuletzt abgeglichen wurde, steht im Fenster */
 /* Eine Zeile ist eine Tippfläche; beim Ändern zwei Felder in derselben Zeile (Klaus 30.12.2026) */
-.ek-zeile{padding:0;gap:0;align-items:stretch}.ek-hak{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:40px;padding:0 4px 0 12px;text-align:left}.ek-hak .was{padding:6px 0}.ek-menge{flex:none;text-align:right}
+.ek-zeile{padding:0;gap:0;align-items:stretch}.ek-hak{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:40px;padding:0 4px 0 12px;text-align:left}.ek-hak .was{padding:6px 0;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:10 4 4}.ek-mg{flex:none;max-width:42%;display:flex;align-items:center;padding:0 4px;color:inherit}.ek-zeile .ek-menge{white-space:normal;text-align:right}.ek-zeile.ok .ek-mg{opacity:.7}
 .ek-form .was{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ek-form{align-items:center;gap:6px;padding:4px 8px;flex-wrap:wrap}.ek-form2{flex:1 1 100%;min-width:0;display:flex;gap:8px}.ek-abt{flex:1 1 0;min-width:0;max-width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}.ek-abt input{flex:1 1 0;width:0;box-sizing:border-box;padding:0 9px}.ek-gruppe.aktiv{box-shadow:0 0 0 2px var(--akz)}.ek-gruppe.aktiv h3{color:var(--akz)}.ek-gruppe h3>span{margin-right:auto}.ek-gruppe h3 .mik{width:30px;height:26px;margin:-4px 0;display:grid;place-items:center;color:var(--mut);border-radius:9px}.ek-gruppe h3 .mik[aria-pressed=true]{color:#c62828}
 .ek-abt-ziel{border:1.5px dashed var(--mut);border-radius:14px;padding:11px;margin:0 0 10px;font-size:13px;text-align:center;color:var(--mut);background:var(--fl)}.ek-abt-ziel.ek-ziel-in{border-style:solid;border-color:var(--akz);color:var(--ink);box-shadow:0 0 0 2px var(--akz)}
 .ek-gruppe.zu h3{padding-bottom:7px}.ek-gruppe.zu .ek-pfeil{transform:rotate(-45deg);margin-bottom:0}.ek-gruppe .ek-pfeil{width:6px;height:6px}.ek-form input{min-width:0;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--fl);color:var(--ink);font-size:16px;user-select:text;-webkit-user-select:text}
-.ek-form .ek-zahl{flex:0 0 58px;width:58px;padding:0 4px;text-align:center;font-weight:650;font-variant-numeric:tabular-nums}.ek-form .ek-name{flex:1;padding:0 9px}.ek-form .ek-zahl[aria-invalid]{border-color:#c62828;box-shadow:0 0 0 1px #c62828}
+.ek-form .ek-zahl{flex:0 0 58px;width:58px;padding:0 4px;text-align:center;font-weight:650;font-variant-numeric:tabular-nums}.ek-form .ek-name{flex:1;padding:0 9px}.ek-einheit{flex:0 1 auto;width:auto;max-width:92px;min-width:0;height:34px;padding:0 4px;border:1px solid var(--line);border-radius:9px;background:var(--fl);color:var(--ink);font-size:16px}.ek-form .ek-zahl[aria-invalid]{border-color:#c62828;box-shadow:0 0 0 1px #c62828}
 .ek-fertig{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#2f6a4a;color:#fff}.ek-fertig .ic{width:17px;height:17px}.ek-fertig .ic [opacity]{opacity:0}
 /* Neu von einem anderen Gerät (Klaus 29.12.2026: „wird rot markiert“) */
 .ek-zeile.neu{box-shadow:inset 4px 0 0 0 #c62828}
@@ -39,8 +39,10 @@
 .ek-geist{background:var(--fl);border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.28);opacity:.96;display:flex;align-items:center;gap:10px}
 .ek-geist.quelle-chip{width:auto!important}
 @media (min-width:700px){
- .ek-laeden{flex-direction:row;align-items:stretch;max-width:none;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
- .ek-laden{flex:1 0 290px;max-width:440px;scroll-snap-align:start}
+ /* Nebeneinander, solange jeder Name Platz neben seiner Menge hat; sonst rückt ein Laden nach unten, unter die kürzeste Spalte (Klaus 30.12.2026, nach seinen Bildern vom Tablet).
+    Wie viele Spalten und wer wo steht, misst `stapeln` in einkauf-ziehen.mjs; so gilt es auch für große Schrift am Gerät. */
+ .ek-laeden{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),440px));align-items:stretch;gap:0 14px;max-width:none;padding-bottom:6px}
+ .ek-laeden.misst{align-items:start}.ek-laeden.eng .was{overflow-wrap:normal;hyphens:manual;-webkit-hyphens:manual}
 }
 .ek-zeile .was small{display:inline;color:inherit}   /* eine Zeile je Produkt (Klaus 30.12.2026: „Ich will nur wissen, wie das Produkt heißt“); nur „neu dazugekommen“ steht dahinter */
 .ek-preis{font-style:normal;color:var(--mut);white-space:nowrap}.ek-zeile.ok .ek-preis{color:inherit}.ek-preisfeld{flex:0 0 112px}.ek-preisfeld input{padding:0 6px}.ek-form input[aria-invalid]{border-color:#c62828;box-shadow:0 0 0 1px #c62828}

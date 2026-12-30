@@ -58,6 +58,7 @@ export function einkaufsliste(posten, { gruppen = WARENGRUPPEN, einheiten = {} }
       e.basen.set(u[0], (e.basen.get(u[0]) || 0) + n * u[1]);
     }
   }
+  for (const { basen } of map.values()) { const st = [...basen.keys()].find((u) => /^(?:stück|stk\.?|stck\.?|st\.?)$/i.test(u)); if (st && basen.has('')) { basen.set(st, basen.get(st) + basen.get('')); basen.delete(''); } }   // „3“ und „2 Stück“ sind fünf Stück; Gramm und Stück bleiben getrennt
   return [...map.values()].map((e) => ({ schluessel: e.schluessel, name: e.name, gruppe: e.gruppe, aus: e.aus,
     menge: [...e.basen].map(([b, v]) => { const [w, u] = schoen(b, v); return (zahlDe(w) + ' ' + u).trim(); }).join(' + ') })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
