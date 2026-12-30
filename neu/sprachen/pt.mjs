@@ -1739,5 +1739,5 @@ export default {
   "Becher|Becher": "embalagem|embalagens",
   "Beutel|Beutel": "saco|sacos",
   "Bund|Bund": "molho|molhos",
-  "Menge antippen → Zahl und Einheit ändern: g, St., Pck. …": "Toque na quantidade → mude número e unidade: g, peça, pacote …",
+  "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "Toque na quantidade → mude número e unidade: g, peça, pacote …",
 };

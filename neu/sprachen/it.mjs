@@ -1742,5 +1742,5 @@ export default {
   "Becher|Becher": "vaschetta|vaschette",
   "Beutel|Beutel": "sacchetto|sacchetti",
   "Bund|Bund": "mazzo|mazzi",
-  "Menge antippen → Zahl und Einheit ändern: g, St., Pck. …": "Tocca la quantità → cambia numero e unità: g, pezzo, confezione …",
+  "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "Tocca la quantità → cambia numero e unità: g, pezzo, confezione …",
 };

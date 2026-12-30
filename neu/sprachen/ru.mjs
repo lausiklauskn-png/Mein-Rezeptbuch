@@ -1739,5 +1739,5 @@ export default {
   "Becher|Becher": "стаканчик|стаканчики",
   "Beutel|Beutel": "пакет|пакеты",
   "Bund|Bund": "пучок|пучки",
-  "Menge antippen → Zahl und Einheit ändern: g, St., Pck. …": "Нажмите на количество → число и единица: г, шт., пачка …",
+  "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "Нажмите на количество → число и единица: г, шт., пачка …",
 };

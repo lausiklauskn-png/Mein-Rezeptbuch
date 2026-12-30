@@ -1742,5 +1742,5 @@ export default {
   "Becher|Becher": "tarrina|tarrinas",
   "Beutel|Beutel": "bolsa|bolsas",
   "Bund|Bund": "manojo|manojos",
-  "Menge antippen → Zahl und Einheit ändern: g, St., Pck. …": "Toca la cantidad → cambia número y unidad: g, pieza, paquete …",
+  "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "Toca la cantidad → cambia número y unidad: g, pieza, paquete …",
 };

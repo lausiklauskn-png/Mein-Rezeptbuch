@@ -1739,5 +1739,5 @@ export default {
   "Becher|Becher": "杯",
   "Beutel|Beutel": "袋",
   "Bund|Bund": "把",
-  "Menge antippen → Zahl und Einheit ändern: g, St., Pck. …": "点按数量 → 更改数字和单位：g、个、包……",
+  "Menge antippen → Zahl und Einheit ändern, z. B. g in Stück": "点按数量 → 更改数字和单位：g、个、包……",
 };
