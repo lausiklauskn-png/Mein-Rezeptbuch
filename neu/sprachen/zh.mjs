@@ -1867,5 +1867,6 @@ export default {
   "Dieser QR-Code gehört zu einer gemeinsamen Bibliothek: Bibliothek › „Vom Server“.": "此 QR 码属于共享书库：书库 › “来自服务器”。",
   "Dieser QR-Code gehört zu einer anderen App.": "此 QR 码属于另一个应用。",
   "Dort „Mit QR-Code verbinden“ → ein Gerät zeigt, das andere scannt, Zahl abtippen": "在那里点“用 QR 码连接” → 一台显示，另一台扫描，输入数字",
-  "Freund neben dir → „QR-Code“ bei „Vom Server“, statt Link oder Code": "朋友就在身边 → “来自服务器”里的“QR 码”，代替链接或代码"
+  "Freund neben dir → „QR-Code“ bei „Vom Server“, statt Link oder Code": "朋友就在身边 → “来自服务器”里的“QR 码”，代替链接或代码",
+  "Die Zahl hat vier Stellen.": "这个数字有四位。"
 };

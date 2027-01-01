@@ -1867,5 +1867,6 @@ export default {
   "Dieser QR-Code gehört zu einer gemeinsamen Bibliothek: Bibliothek › „Vom Server“.": "Этот QR-код от общей библиотеки: Библиотека › «С сервера».",
   "Dieser QR-Code gehört zu einer anderen App.": "Этот QR-код от другого приложения.",
   "Dort „Mit QR-Code verbinden“ → ein Gerät zeigt, das andere scannt, Zahl abtippen": "Там «Соединить по QR-коду» → одно устройство показывает, другое сканирует, ввести число",
-  "Freund neben dir → „QR-Code“ bei „Vom Server“, statt Link oder Code": "Друг рядом → «QR-код» в разделе «С сервера» вместо ссылки или кода"
+  "Freund neben dir → „QR-Code“ bei „Vom Server“, statt Link oder Code": "Друг рядом → «QR-код» в разделе «С сервера» вместо ссылки или кода",
+  "Die Zahl hat vier Stellen.": "Число состоит из четырёх цифр."
 };
