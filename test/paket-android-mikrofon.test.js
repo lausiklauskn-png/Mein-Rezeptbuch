@@ -42,6 +42,9 @@ test('Kamera-Erlaubnis (QR-Code scannen): genau einmal, und ein Gerät ohne Kame
     const m = manifest(o);
     assert.equal((m.match(/android\.permission\.CAMERA"/g) || []).length, 1);
     assert.match(m, /<uses-feature android:name="android\.hardware\.camera" android:required="false" \/>/);
+    const java = join(o, 'android', 'app', 'src', 'main', 'java', ...ID.split('.'));
+    assert.match(readFileSync(join(java, 'MainActivity.java'), 'utf8'), /super\.onCreate\(savedInstanceState\);\n\s*KameraReste\.raeumen/, 'Fotos der Kamera bleiben nicht liegen');
+    assert.match(readFileSync(join(java, 'KameraReste.java'), 'utf8'), /^package de\.beispiel\.rezepte;/);
   } finally { rmSync(o, { recursive: true, force: true }); }
 });
 

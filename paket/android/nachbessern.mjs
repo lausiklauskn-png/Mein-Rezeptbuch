@@ -127,6 +127,7 @@ for (const d of ['HandyLager', 'HandyFach']) writeFileSync(join(javaOrdner, d + 
 writeFileSync(join(javaOrdner, 'ProspektPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ProspektPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'LadenAppPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'LadenAppPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
+writeFileSync(join(javaOrdner, 'KameraReste.java'), readFileSync(join(HIER, 'KameraReste.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
 
 import android.os.Bundle;
@@ -147,6 +148,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LadenAppPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
+        KameraReste.raeumen(getApplicationContext());
     }
 }
 `);
