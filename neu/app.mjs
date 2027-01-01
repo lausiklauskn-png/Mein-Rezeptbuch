@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.60.0';
+const FASSUNG = '0.61.0';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -102,7 +102,19 @@ const ABG = { ui: null, laedt: null, siegel: {} };
 const abgUi = () => (ABG.laedt ||= import('./abgleich.mjs').then((m) => { ABG.ui = m.abgleichUi({ L, esc, ic, frag, A, s, FASSUNG, Z: () => Z, setzeZ: (z) => { Z = z; }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, zeichne, geh, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, rezept, ekZeilen, ekPosten, diktatLaeuft, geb, kopf: () => { kopfZeichnen(); leisteZeichnen(); }, normal: normalisiere }); return ABG.ui; }).catch((f) => { ABG.laedt = null; throw f; }));
 /* Gemeinsame Bücher auf dem Server (Klaus 29.12.2026): Fenster in neu/regal.mjs, Ablauf in kern/abgleich/regal.mjs. Lädt erst, wenn es jemand öffnet oder schon welche hat (E.regal). */
 const RG = { ui: null, laedt: null, zuletzt: 0 };
-const rgUi = () => (RG.laedt ||= import('./regal.mjs').then(async (m) => { RG.ui = m.regalUi({ L, esc, ic, frag, A, Z: () => Z, setzeZ: (z) => { Z = z; RG.zuletzt = Date.now(); ABG.ui?.geaendert(); bibPlanen(); }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, neuZeichnen: rgZeichnen, teilText: async (t) => { const r = await textTeilenGeben(t, L('Gemeinsame Rezepte', 'Shared recipes')); return !!r; }, bib: { bereit: () => bibUi().then(() => toKlar()), neuesBuch: (n) => bibUi().then((u) => u.leeresBuch(n)), da: (n) => BIB.ui?.da(n) !== false } }); await RG.ui.laden(); await bibUi().catch(() => {}); return RG.ui; }).catch((f) => { RG.laedt = null; throw f; }));
+const rgUi = () => (RG.laedt ||= import('./regal.mjs').then(async (m) => { RG.ui = m.regalUi({ L, esc, ic, frag, A, Z: () => Z, setzeZ: (z) => { Z = z; RG.zuletzt = Date.now(); ABG.ui?.geaendert(); bibPlanen(); }, E: () => E, lager: () => lager, siegel: ABG.siegel, sichern, fenster, fensterZu, beiZu: (f) => { zuTun = f; }, melde, frage, navNeu: () => { kopfZeichnen(); leisteZeichnen(); }, neuZeichnen: rgZeichnen, teilText: async (t) => { const r = await textTeilenGeben(t, L('Gemeinsame Rezepte', 'Shared recipes')); return !!r; }, bib: { bereit: () => bibUi().then(() => toKlar()), neuesBuch: (n) => bibUi().then((u) => u.leeresBuch(n)), da: (n) => BIB.ui?.da(n) !== false }, rezept: () => rezept(s.uid),
+  /* „Für alle ändern“: der Text der eigenen Fassung kommt in das gemeinsame Rezept, die Fassung fällt weg */
+  alleAendern: (war, uid) => { const k = rezept(uid); if (!k || !rezept(war.uid)) return; const { eigen: _e, ...r } = k, name = k.name === `${war.name} (${L('eigene Fassung', 'my version')})` ? war.name : k.name; RG.fuerAlle = war.uid; RG.eigen = null; if (s.uid === uid) { s.uid = war.uid; if (s.ansicht === 'rezept') history.replaceState({ ansicht: 'rezept', uid: war.uid }, ''); } Z.rezepte = Z.rezepte.filter((x) => x.uid !== uid).map((x) => (x.uid === war.uid ? { ...r, uid: war.uid, id: war.id, name, rating: x.rating, modified: new Date().toISOString() } : x)); sichern(); zeichne(); return RG.ui.fuerAlle(war); }, rezeptNeu: (uid, tun) => { Z.rezepte = Z.rezepte.flatMap((r) => (r.uid === uid ? [].concat(tun(r)) : [r])); sichern(); if (s.ansicht === 'rezept' && !rezept(s.uid) && RG.eigen?.neu === s.uid) s.uid = RG.eigen.alt; zeichne(); } }); await RG.ui.laden(); await bibUi().catch(() => {}); return RG.ui; }).catch((f) => { RG.laedt = null; throw f; }));
+/* Ein Rezept des gemeinsamen Buchs geändert (Klaus 01.01.2027: „können es bearbeiten als eigene Version“): nie still für alle. Die Änderung steht gleich in einer eigenen Fassung, das gemeinsame Rezept bleibt; „Für alle ändern“ gibt es mit einem Tipp dazu. */
+const rezeptText = (r) => JSON.stringify([r.name, r.servings, (r.ings || []).map((z) => [z.amt, z.unit, z.name, z.note]), (r.steps || []).map((x) => [x.txt, x.note]), r.img || '']);
+function geteiltesGeaendert(alt) {
+  const neu = alt && rezept(alt.uid); if (!E.regal || !Z.regal || !neu || alt.eigen || alt.bildNach || (RG.ui && !RG.ui.geteilt(alt.uid)) || rezeptText(alt) === rezeptText(neu)) return;
+  if (RG.fuerAlle === alt.uid && s.uid === alt.uid) { rgUi().then((u) => u.fuerAlle(alt)).catch(() => {}); return; }   /* für dieses Rezept schon gesagt, solange es offen ist */
+  RG.fuerAlle = null; const uid = neueUid(), name = neu.name === alt.name ? `${alt.name} (${L('eigene Fassung', 'my version')})` : neu.name;
+  RG.eigen = { alt: alt.uid, neu: uid }; if (s.uid === alt.uid) { s.uid = uid; if (s.ansicht === 'rezept') history.replaceState({ ansicht: 'rezept', uid }, ''); }
+  Z.rezepte = Z.rezepte.flatMap((r) => (r.uid === alt.uid ? [alt, { ...neu, uid, id: Z.rezepte.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1, name, eigen: 1 }] : [r])); sichern(); zeichne();
+  rgUi().then((u) => u.frageAlle(alt, uid)).catch(() => {});
+}
 /** Nach Neuem vom Server neu zeichnen, ohne jemandem das Formular unter den Fingern wegzunehmen: gezeichnet wird sonst beim Speichern oder Abbrechen. */
 function rgZeichnen() { if (['form', 'kochen'].includes(s.ansicht) || document.querySelector('#main .abschnitt') || diktatLaeuft()) { kopfZeichnen(); return; } if (s.ansicht === 'rezept' && !rezept(s.uid)) geh('start', { uid: null }, true); else zeichne(); }
 /* ---------- Speichern ---------- */
@@ -217,7 +229,7 @@ let toastUhr = null;
 function melde(text, knopf, tun) {
   const t = $('toast'); t.innerHTML = `<span>${esc(text)}</span>` + (knopf ? `<button data-a="toast-tun">${esc(knopf)}</button>` : '');   /* der Text kürzt sich mit „…“, der Knopf bleibt immer ganz im Bild */
   t.title = text;
-  toastTun = tun && knopf === L('Rückgängig', 'Undo') ? zurueckMit(tun) : tun || null; clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
+  toastTun = tun && !tun.einzeln && knopf === L('Rückgängig', 'Undo') ? zurueckMit(tun) : tun || null;   /* einzeln: nimmt nur ein Rezept zurück, nicht den ganzen Stand */ clearTimeout(toastUhr); toastUhr = setTimeout(() => { t.innerHTML = ''; toastTun = null; }, knopf ? 7000 : 3500);
 }
 function zurueckMit(tun) {
   const zurueck = E.abgleich || E.regal ? Date.now() : null;   /* Abgleich: „Rückgängig“ setzt einen alten Stand zurück. Was inzwischen von einem anderen Gerät kam, muss darin wieder stehen, sonst gälte es als hier gelöscht. */
@@ -480,10 +492,10 @@ function rezeptHtml() {
   const wk = (akt, i, t, kl = '') => `<button class="chip ${kl}" data-a="${akt}" aria-label="${esc(t)}" title="${esc(t)}">${ic(i)}<span class="wk-t">${esc(t)}</span></button>`;   /* am Handy nur das Symbol (Klaus 23.11.: „kein Button-Kino“), am Monitor neben dem Bild mit Wort */
   const winkel = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   return `<div class="rezept-held" data-a="held" role="button" tabindex="0" aria-label="${r.img ? L('Bild groß ansehen', 'View picture large') : L('Bild einfügen', 'Add picture')}">${r.img ? `<img src="${esc(r.img)}" alt="${esc(r.name)}" ${ausschnitt(r)}>` : ic('karte')}${blaetterPfeile()}
-    ${vollKnopf()}<div class="verlauf"><div class="tzeile">${s.rleiste ? `<div class="rwerk" role="toolbar">${wk('einordnen', 'ordner', L('Einordnen: Kategorie und Event-Ordner', 'Organise: category and event folder'))}${wk('bild-blatt', 'bild', L('Bild', 'Picture'))}${wk('uebersetzen', 'welt', L('Übersetzen', 'Translate'))}${wk('rmenue', 'mehr', L('Mehr: Drucken, Teilen, Nährwerte …', 'More: print, share, nutrition …'))}${wk('bearbeiten', 'stift', L('Bearbeiten', 'Edit'))}${wk('loeschen', 'muell', L('Rezept löschen', 'Delete recipe'), 'rot')}</div>` : ''}<button class="wk-pf zur" data-a="zurueck" aria-label="${L('Zurück', 'Back')}">${winkel('M15 5l-7 7 7 7')}</button><h1>${esc(r.name)}</h1><button class="wk-pf" data-a="rleiste" aria-expanded="${s.rleiste}" aria-label="${L('Werkzeuge für Rezept und Bild', 'Tools for recipe and picture')}">${winkel(s.rleiste ? 'M5 9l7 7 7-7' : 'M5 15l7-7 7 7')}</button></div><div class="meta">${r.prepTime ? `<span class="rz-zeit">${ic('uhr')}${esc(r.zeiten ? zeitenText(r) : minText(r.prepTime))}</span>` : ''}<span>${ic('karte')}${esc(c ? katName(c) : '')}</span>${ordnerVonRezept(r, Z.ordner) ? `<span class="im-ordner">${ic('ordner')}${esc(ordTitel(findeOrdner(Z.ordner, r.folder)))}</span>` : ''}${sterneHtml(roh)}${uebUm}</div></div></div>
+    ${vollKnopf()}<div class="verlauf"><div class="tzeile">${s.rleiste ? `<div class="rwerk" role="toolbar">${wk('einordnen', 'ordner', L('Einordnen: Kategorie und Event-Ordner', 'Organise: category and event folder'))}${wk('bild-blatt', 'bild', L('Bild', 'Picture'))}${wk('uebersetzen', 'welt', L('Übersetzen', 'Translate'))}${E.regal && rgZeigt(roh) ? wk('rg-rezept', 'bibliothek', L('In die gemeinsame Bibliothek', 'Into the shared library')) : ''}${wk('rmenue', 'mehr', L('Mehr: Drucken, Teilen, Nährwerte …', 'More: print, share, nutrition …'))}${wk('bearbeiten', 'stift', L('Bearbeiten', 'Edit'))}${wk('loeschen', 'muell', L('Rezept löschen', 'Delete recipe'), 'rot')}</div>` : ''}<button class="wk-pf zur" data-a="zurueck" aria-label="${L('Zurück', 'Back')}">${winkel('M15 5l-7 7 7 7')}</button><h1>${esc(r.name)}</h1><button class="wk-pf" data-a="rleiste" aria-expanded="${s.rleiste}" aria-label="${L('Werkzeuge für Rezept und Bild', 'Tools for recipe and picture')}">${winkel(s.rleiste ? 'M5 9l7 7 7-7' : 'M5 15l7-7 7 7')}</button></div><div class="meta">${r.prepTime ? `<span class="rz-zeit">${ic('uhr')}${esc(r.zeiten ? zeitenText(r) : minText(r.prepTime))}</span>` : ''}<span>${ic('karte')}${esc(c ? katName(c) : '')}</span>${ordnerVonRezept(r, Z.ordner) ? `<span class="im-ordner">${ic('ordner')}${esc(ordTitel(findeOrdner(Z.ordner, r.folder)))}</span>` : ''}${sterneHtml(roh)}${uebUm}</div></div></div>
    <div class="bogen"><div class="zweispalt"><div>
     <div class="rz-aktion">${r.steps.length ? `<button class="sym akz" data-a="kochen">${ic('koch')}<small>${L('Kochen', 'Cook')}</small></button>` : ''}<button class="sym" data-a="auf-liste">${ic('einkauf')}<small>${L('Einkaufen', 'Shop')}</small></button><button class="sym" data-a="planen" aria-label="${L('In den Wochenplan', 'Into the week plan')}">${ic('plan')}<small>${L('Planen', 'Plan')}</small></button><button class="sym rechner" data-a="kosten" aria-label="Quanto costa?" title="Quanto costa?">${ic('rechner')}</button>
-    <div class="portion kompakt" role="group" aria-label="${L('Portionen', 'Servings')}"><span class="st"><button data-a="portion" data-d="-1" aria-label="${L('Weniger', 'Fewer')}">${ic('minus')}</button><span class="pz" aria-hidden="true">${ic('leute')}</span><button data-a="portion" data-d="1" aria-label="${L('Mehr', 'More')}">${ic('plus')}</button></span><small><b id="portionen">${n}</b> ${L('Pers.', 'ppl')}</small></div>${uhrKnopf('rezept')}</div>${merkLeiste(roh)}${(() => { const t = kostenText(roh, n); return t ? `<p class="kosten-zeile" id="kosten-zeile">${esc(t)}</p>` : ''; })()}
+    <div class="portion kompakt" role="group" aria-label="${L('Portionen', 'Servings')}"><span class="st"><button data-a="portion" data-d="-1" aria-label="${L('Weniger', 'Fewer')}">${ic('minus')}</button><span class="pz" aria-hidden="true">${ic('leute')}</span><button data-a="portion" data-d="1" aria-label="${L('Mehr', 'More')}">${ic('plus')}</button></span><small><b id="portionen">${n}</b> ${L('Pers.', 'ppl')}</small></div>${uhrKnopf('rezept')}</div>${merkLeiste(roh)}${roh.eigen && Z.regal ? `<p class="kosten-zeile" data-eigen>${L('Eigene Fassung, nur bei dir', 'My version, only here')}</p>` : ''}${(() => { const t = kostenText(roh, n); return t ? `<p class="kosten-zeile" id="kosten-zeile">${esc(t)}</p>` : ''; })()}
     ${abschnittKopf('ings', L('Zutaten', 'Ingredients'))}${s.abschnitt?.uid === roh.uid && s.abschnitt.teil === 'ings' ? abschnittForm(roh, 'ings') : `<ul class="zut">${r.ings.map((z) => `<li><b>${esc([skaliere(z.amt, f), z.unit].filter(Boolean).join(' '))}</b><span>${esc(z.name)}${z.note ? `<small>${esc(z.note)}</small>` : ''}</span></li>`).join('')}</ul>`}${naehrHtml(r, n)}${geraeteVon(r).length ? `<h2 class="h">${L('Geräte', 'Equipment')}</h2><div class="gr-liste">${geraeteVon(r).map((g) => `<span class="gr-chip">${geraetSvg(g)}${esc(geraetName(g))}</span>`).join('')}</div>` : ''}</div>
     <div>${abschnittKopf('steps', L('Zubereitung', 'Method'))}${s.abschnitt?.uid === roh.uid && s.abschnitt.teil === 'steps' ? abschnittForm(roh, 'steps') : `<ol class="schritte">${r.steps.map((x) => `<li><span>${esc(x.txt)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span></li>`).join('')}</ol>`}
     ${r.source ? `<p class="quelle">${fuelle(L('Quelle: {0}', 'Source: {0}'), esc(r.source))}${/^https?:/.test(r.source) ? ` · <span class="weitergeben">${L('vor dem Weitergeben: eigene Worte, eigenes Bild', 'before sharing: your own words, your own picture')}</span>` : ''}</p>` : ''}${vermerkHtml(r, spr())}</div></div></div>`;
@@ -590,10 +602,12 @@ function naehrHtml(r) {
    KI-Zeilen sagen in der Zeile selbst, was an wen hinausgeht (Klaus: Auskunft im Knopf); gesendet wird erst beim Tipp. ---------- */
 const kiKurz = (was) => { const a = Lk('Hinaus geht: ', 'Sent: '), z = Lk('an Anthropic (Claude).', 'to Anthropic (Claude).'); let k = String(was); if (k.startsWith(a)) k = k.slice(a.length); if (k.endsWith(z)) k = k.slice(0, -z.length); return 'Anthropic · ' + k.trim(); };   /* aus „Hinaus geht: … an Anthropic (Claude).“ wird „Anthropic · …“ – mit genau den Satzteilen des Kerns, damit es in jeder Sprache stimmt */
 const kiZeile = (a, i, t, was) => `<button class="zeile" data-a="${a}" title="${esc(was)}">${ic(i)}<span>${esc(t)}<small>${esc(kiKurz(was))}</small></span><i class="ki-marke">${L('KI', 'AI')}</i></button>`;
+/** Liegt das Rezept schon im gemeinsamen Buch, gibt es nichts hineinzulegen. */
+const rgZeigt = (r) => r.eigen || !E.regal || !Z.regal || !RG.ui?.geteilt(r.uid);
 function rezeptMenue() {
   const r = rezept(s.uid); if (!r) return;
   fenster(`<h2 class="imp-kopf"><span>${esc(zeig(r).name)}</span></h2><div class="liste menue" id="rmenue">
-   ${zeile('drucken', 'drucken', L('Drucken', 'Print'))}${zeile('qr', 'qr', L('Teilen per QR-Code', 'Share by QR code'))}${zeile('einheiten', 'waage', L('Einheiten', 'Units'), einhName())}${zeile('zine', 'zine', L('Food-Zine', 'Food zine'), ZI.stand())}
+   ${zeile('drucken', 'drucken', L('Drucken', 'Print'))}${zeile('qr', 'qr', L('Teilen per QR-Code', 'Share by QR code'))}${rgZeigt(r) ? zeile('rg-rezept', 'bibliothek', L('In die gemeinsame Bibliothek', 'Into the shared library')) : ''}${zeile('einheiten', 'waage', L('Einheiten', 'Units'), einhName())}${zeile('zine', 'zine', L('Food-Zine', 'Food zine'), ZI.stand())}
    ${kiZeile('naehrwerte', 'flamme', L('Nährwerte schätzen', 'Estimate nutrition'), helferHinaus('naehrwerte', r, spr()))}${kiZeile('rechtschreibung', 'abc', L('Rechtschreibung prüfen', 'Check spelling'), helferHinaus('rechtschreibung', r, spr()))}${kiZeile('uebersetzen', 'welt', L('Übersetzen', 'Translate'), helferHinaus('uebersetzung', r, spr()))}</div>`);
 }
 /* Eine Übersetzung gilt für den Text, aus dem sie entstand: ändern sich Name, Zutaten oder Schritte, fällt sie weg – sonst stünde der alte Text weiter da. */
@@ -602,7 +616,7 @@ const ohneAlteUebersetzung = (alt, neu, textBlieb = false) => { if (textBlieb ||
 /* Klaus 25.11.: ändert sich der Text eines übersetzten Rezepts, fällt die alte Fassung weg (sie stimmt nicht mehr) – und wird neu übersetzt,
    wie bei neuen Rezepten (R23): im Gerät gratis und still, sonst eine Meldung mit „Übersetzen“. */
 const neuUebersetzen = (alt, neu) => { const weg = Object.keys(alt?.translations || {}).filter((c) => sprKennt(c) && !neu?.translations?.[c]); if (weg.length) setTimeout(() => nachEinlesen([neu.uid], weg, true), 3600); };
-const rezeptSetzen = (neu) => { let vorher = null; Z.rezepte = Z.rezepte.map((x) => { if (x.uid !== neu.uid) return x; vorher = x; return { ...ohneAlteUebersetzung(x, neu), modified: new Date().toISOString() }; }); sichern(); neuUebersetzen(vorher, rezept(neu.uid)); };
+const rezeptSetzen = (neu) => { let vorher = null; Z.rezepte = Z.rezepte.map((x) => { if (x.uid !== neu.uid) return x; vorher = x; return { ...ohneAlteUebersetzung(x, neu), modified: new Date().toISOString() }; }); sichern(); const jetzt = rezept(neu.uid); geteiltesGeaendert(vorher); neuUebersetzen(vorher, jetzt); };
 
 /* ---------- Übersetzen (Kern: ki/helfer.mjs). Die Fassung liegt unter r.translations[ziel] (wie in der alten App) und wird gezeigt, wenn die Oberfläche
    diese Sprache spricht. Die eigene Sprache steht vorn. Gesendet wird erst beim Tipp auf eine Sprache; was hinausgeht, steht darüber. ---------- */
@@ -1471,7 +1485,7 @@ async function formSpeichern(form, wahl = '') {
   const neu = ohneAlteUebersetzung(alt, alt && (f.ueb || textBlieb) ? { ...roh, name: alt.name, ings: alt.ings, steps: alt.steps } : roh, textBlieb);   /* Text unverändert: Name, Zutaten und Schritte bleiben, wie sie waren (nichts wird neu zerlegt, etwa „1 kleine Zwiebel“) */
   delete neu.beispiel; if (f.neu && f.flavors?.length) neu.flavors = f.flavors; if (f.neu && f.source) neu.source = f.source; if (f.kiEntfernt?.length) vermerken(neu, f.kiEntfernt, 'scan');   /* was vor der KI herausgenommen wurde, steht am Rezept */
   Z.rezepte = alt ? Z.rezepte.map((r) => (r.uid === alt.uid ? neu : r)) : [...Z.rezepte, neu];
-  sichern(); danach(neu.uid); if (!alt) setTimeout(() => nachEinlesen([neu.uid]), kiAngebot ? 7600 : 3600); else neuUebersetzen(alt, neu);   /* nach der Meldung „Gespeichert“ */
+  sichern(); danach(neu.uid); if (alt) geteiltesGeaendert(alt); if (!alt) setTimeout(() => nachEinlesen([neu.uid]), kiAngebot ? 7600 : 3600); else neuUebersetzen(alt, neu);   /* nach der Meldung „Gespeichert“ */
 
 }
 
@@ -1567,7 +1581,7 @@ async function bildErzeugen(uid, gratis) {
   try {
     const img = await W.mit(gratis ? L('Gratis-Foto wird erzeugt …', 'Creating free photo …') : L('KI-Bild wird erzeugt (etwa 20 s) …', 'Creating AI picture (about 20 s) …'), async (w) => { const roh = gratis ? await gratisBild(frei, { schluessel: SK.pollinations }) : await kiBild(SK.openai, frei); w.text(L('Bild wird gespeichert …', 'Saving the picture …')); return bildAusDatei(await (await fetch(roh)).blob()); }), vorher = Z.rezepte;
     Z.rezepte = Z.rezepte.map((x) => (x.uid === uid ? { ...x, img, imgCrop: { x: 50, y: 50, scale: 1 } } : x)); sichern(); zeichne();
-    melde(r.img ? L('Bild ersetzt', 'Picture replaced') : L('Bild eingefügt', 'Picture added'), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); });
+    melde(r.img ? L('Bild ersetzt', 'Picture replaced') : L('Bild eingefügt', 'Picture added'), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); }); geteiltesGeaendert(r);
   } catch (f) { const t = fehlerText(f, L('Es kam kein Bild zurück.', 'No picture came back.')); if (gratis && f?.schluessel) melde(t, L('Schlüssel', 'Key'), () => schluesselFenster('pollinations', 'gratis:' + uid)); else melde(t); }
 }
 /* ---------- Tresor ---------- */
@@ -2219,9 +2233,9 @@ const A = {
   'blatt-gerade': (e) => { const uid = e.dataset.uid || s.uid, r = rezept(uid); if (!r?.img) return; fensterZu();
     blattFenster({ ort: $('fensterort'), adresse: r.img, ic, t: blattTexte(), zu: () => vollAbgleich(), fertig: (neu) => { const vorher = Z.rezepte;
       Z.rezepte = Z.rezepte.map((x) => { if (x.uid !== uid) return x; const { imgCrop, ...rest } = x; return { ...rest, img: neu, modified: new Date().toISOString() }; }); sichern(); zeichne(); vollAbgleich();
-      melde(L('Bild gerade gezogen und verbessert', 'Picture straightened and enhanced'), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); }); } }); },
+      melde(L('Bild gerade gezogen und verbessert', 'Picture straightened and enhanced'), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); }); geteiltesGeaendert(r); } }); },
   'bild-entfernen': (e) => { const uid = e.dataset.uid || s.uid, r = rezept(uid); if (!r?.img) return; const vorher = Z.rezepte; Z.rezepte = Z.rezepte.map((x) => { if (x.uid !== uid) return x; const { imgCrop, ...rest } = x; return { ...rest, img: '' }; }); sichern(); zeichne();
-    melde(L('Bild entfernt', 'Picture removed'), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); }); },
+    melde(L('Bild entfernt', 'Picture removed'), L('Rückgängig', 'Undo'), () => { Z.rezepte = vorher; sichern(); zeichne(); }); geteiltesGeaendert(r); },
   /* Bild anpassen im Vollbild: Schließen nimmt den Schritt im Verlauf zurück; ein Werkzeug unten rechts schließt erst und tut dann seins */
   'bv-zu': () => { zs = null; if (history.state?.voll) history.back(); else fensterZu(); },
   'bv-werk': (e) => { const w = e.dataset.w, uid = s.uid; zs = null; if (w === 'bild-dazu') { s.bildZiel = uid; $('datei-bild').click(); } const tun = () => { if (w !== 'bild-dazu' && A[w]) A[w]({ dataset: { uid } }); };
@@ -2246,6 +2260,7 @@ const A = {
   /* Laden umbenennen oder löschen (Paket K): das Fenster steht im Baustein einkauf-ziehen.mjs, der mit der Einkaufsliste lädt */
   'ek-laden-menue': (e) => { ekZiehen().then((m) => m.menue(e)); },
   'ek-neu-gesehen': () => { delete E.ekNeu; sichern(true); zeichne(); },
+  'rg-rezept': () => rgUi().then(() => A['rg-rezept']()).catch(() => melde(L('Das ließ sich gerade nicht laden.', 'That could not be loaded right now.'))),   /* regal.mjs setzt die Aktion selbst ein */
   'rg-auf': () => rgUi().then((u) => u.auf()).catch(() => melde(L('Das ließ sich gerade nicht laden.', 'That could not be loaded right now.'))),
   'abg-auf': () => abgUi().then((u) => u.auf()).catch(() => melde(L('Das ließ sich gerade nicht laden.', 'That could not be loaded right now.'))),
   'abg-jetzt': () => abgUi().then((u) => u.jetzt(true)).catch(() => {}),

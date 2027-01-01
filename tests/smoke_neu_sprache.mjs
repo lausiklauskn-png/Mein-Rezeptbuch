@@ -119,9 +119,9 @@ try {
   for (const t of ['scan', 'web', 'text', 'pakete']) { await p.click(`.imp-reihe [data-t=${t}]`); await p.waitForSelector(`.imp-p[data-weg=${t}]`); if (t === 'scan') await p.click('#scan-mehr summary'); await merke(p, 'Neu: ' + t); if (t === 'web') { await p.click('[data-a=web-einfuegen]'); await p.waitForSelector('#web-text'); await merke(p, 'Neu: web einfügen'); } }
   await zu(p);
   await leisteAuf(p); await merke(p, 'Fliegende Leiste');
-  ok((await p.locator('#leiste [role=menuitem]').allInnerTexts()).map(glatt).join(' | ').startsWith('Recipes | Folders | Planner | Shopping') && await p.getAttribute('#leiste', 'aria-label') === 'Sections', 'fliegende Leiste: Bereiche und Werkzeuge auf Englisch', (await p.locator('#leiste [role=menuitem]').allInnerTexts()).map(glatt).join(' | '));
+  ok((await p.locator('#leiste [role=menuitem]').allInnerTexts()).map((t) => glatt(t).replace(/ \d+$/, '')).join(' | ').startsWith('Recipes | Folders | Planner | Shopping') && await p.getAttribute('#leiste', 'aria-label') === 'Sections', 'fliegende Leiste: Bereiche und Werkzeuge auf Englisch', (await p.locator('#leiste [role=menuitem]').allInnerTexts()).map(glatt).join(' | '));
   await geh(p, 'einkauf', '#ek-liste'); await merke(p, 'Einkauf');
-  ok(glatt(await p.locator('.laeden .chip').first().innerText()) === 'Supermarket' && (await p.locator('.ek-gruppe h3').allInnerTexts()).every((t) => !/[äöü]/.test(t)), 'Einkauf: der erste Laden und die Warengruppen auf Englisch', (await p.locator('.ek-gruppe h3').allInnerTexts()).join(' | '));
+  ok(glatt(await p.locator('#ek-liste .ek-laden').first().innerText()).startsWith('Supermarket') && (await p.locator('.ek-gruppe h3').allInnerTexts()).every((t) => !/[äöü]/.test(t)), 'Einkauf: der erste Laden und die Warengruppen auf Englisch', (await p.locator('.ek-gruppe h3').allInnerTexts()).join(' | '));
   await p.click('[data-a=ek-laden-neu]'); await p.waitForSelector('[data-form=laden]'); await merke(p, 'Fenster Neuer Laden'); await zu(p);
   await geh(p, 'plan', '.w-tage'); await merke(p, 'Plan');
   const planKopf = glatt(await p.locator('.w-kopf strong').innerText()), tage = (await p.locator('.w-tag .d small').allTextContents()).join(' ');
@@ -137,7 +137,7 @@ try {
   await p.setInputFiles('#datei-sicherung', { name: 'kaputt.json', mimeType: 'application/json', buffer: Buffer.from('kein json') }); await toast(p, /backup|Sicherung/); await merke(p, 'Meldung: Datei ist keine Sicherung');
   ok(glatt(await p.locator('#toast').innerText()) === 'The file is not a valid backup (no JSON).', 'eine Meldung, die der Kern nur deutsch kennt, steht englisch da', glatt(await p.locator('#toast').innerText()));
   await geh(p, 'start', '.fotokat'); await zumRezept(p, 'Apfelkuchen'); if (!(await p.locator('.rwerk').count())) await p.click('[data-a=rleiste]'); await p.click('.rwerk [data-a=bild-blatt]'); await p.waitForSelector('.bb-bild'); await merke(p, 'Bild-Blatt mit Bild'); await zu(p);
-  await p.click('.rezept-held img'); await p.waitForSelector('.bildvoll #zs-rahmen'); await merke(p, 'Bild anpassen (Vollbild)'); await p.click('.bildvoll [data-a=bv-zu]'); await p.waitForTimeout(200);
+  { const g = await p.locator('.rezept-held>img').boundingBox(); await p.locator('.rezept-held>img').click({ position: { x: Math.round(g.width / 2), y: Math.round(g.height / 3) } }); }   /* unten steht der Name über dem Bild */ await p.waitForSelector('.bildvoll #zs-rahmen'); await merke(p, 'Bild anpassen (Vollbild)'); await p.click('.bildvoll [data-a=bv-zu]'); await p.waitForTimeout(200);
   await menue(p); await p.click('#rmenue [data-a=qr]'); await p.waitForSelector('#qr-bild svg'); await merke(p, 'QR-Code'); await zu(p);
   await k.close();
   ({ p, k } = await seite({ ort: 'en-GB', breite: 1280 })); await merke(p, 'Monitor mit Seitenleiste');
