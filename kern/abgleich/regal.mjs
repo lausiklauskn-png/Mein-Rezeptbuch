@@ -11,6 +11,8 @@
 //  - ⛔ Was hier fehlt oder leer ist, löscht auf dem Server nie etwas, auch kein Bild und keinen Ordner: es wird nur hier nicht gezeigt (`weg`, `leer`). Für alle gelöscht wird nur ausdrücklich
 //    (`fuerAlleWeg`); wer es hatte, auch der Löschende, kann es 30 Tage zurückholen (Korb, unabhängig von der Verbindung).
 //  - Persönliches geht nie hinaus (`app.privat`: Sterne, Kosten, Wochenplan, Notizbuch, Reihenfolge) und wird je Rezept gemerkt: kommt es wieder, sind die Sterne wieder da.
+//  - Ein einzelnes Rezept (Klaus 01.01.2027: „mit einem Klick auf den Server“): `rezeptDazu` legt genau dieses in ein gemeinsames Buch, sonst geht nichts mit, auch nichts Halbfertiges. Steht es dort schon mit anderem Text, ändert sich nichts, bis jemand sagt, was gilt.
+//  - Eine eigene Fassung (`rezept.eigen`) steht im gemeinsamen Buch nur hier: sie geht nie hinaus, und was von dort kommt, nimmt sie nicht weg.
 //  - Zustand und Merker werden in EINEM Schreiben gespeichert, scheitert es, gilt der alte Zustand. Nach jedem Warten wird geprüft, ob noch dasselbe Buch offen ist (`hier`).
 import { fest, mischen, wegNehmen, schlank, lebt, wert, offenAus, merken } from './gleich.mjs';
 import { buch, teilVon, bilderIn, markenIn } from './kueche.mjs';
@@ -35,7 +37,8 @@ export function einladungLesen(t) {
 export function regal(app) {
   const sorte = app.sorte || '', meins = (d) => String(wert(d, 'f') || '') === sorte, B = app.art || buch, netze = {}, netzVon = (s) => (netze[s] ||= netz(s)), privat = { dinge: app.privat?.dinge || /^(?:[tn]:|kat$)/, felder: new Set([...(app.privat?.felder || ['rating', 'kosten'])]) };
   const hashVon = new Map(), bildVon = new Map(), hash = (t) => hashVon.get(t);
-  let R = null, links = {}, korb = [], geladen = null;   /* R: der Kreis; links: { kennung: buchname } der Bücher, die es hier gibt (der Name nur für die Anzeige) */
+  const eigenes = (id, d) => id.startsWith('r:') && !!d?.eigen;
+  let R = null, links = {}, korb = [], geladen = null, dort = {};   /* R: der Kreis; links: { kennung: buchname } der Bücher, die es hier gibt (der Name nur für die Anzeige) */
 
   const bilderVon = (z) => bilderIn([z.rezepte, z.notizen, z.kategorien?.namen]);
   async function bereit() { for (;;) { const neu = [...bilderVon(app.zustand())].filter((t) => !hashVon.has(t)); if (!neu.length) return; for (const t of neu) { const h = (await sha(t)).slice(0, 32); hashVon.set(t, h); bildVon.set(h, t); } } }
@@ -53,7 +56,7 @@ export function regal(app) {
   /* Welche Rezepttexte je im gemeinsamen Buch standen (`_x`, nur Abdrücke). Beim Zusammenführen werden die Listen vereint, auch über Gelöschtes und Gekürztes hinweg. */
   const texteVon = (...hefte) => { const aus = {}; for (const h of hefte) for (const [id, d] of Object.entries(h || {})) if (id.startsWith('r:') && d) { const s = (aus[id] ||= new Set()); for (const x of Array.isArray(d._x?.[0]) ? d._x[0] : []) s.add(String(x)); if (d.i?.[0]) s.add(kurz(d.i[0])); } return aus; };
   const texteDazu = (heft, texte) => { for (const [id, s] of Object.entries(texte)) if (heft[id]) heft[id]._x = [[...s].sort().slice(0, 400), 0, '']; };
-  const teilen = (flach) => { const aus = {}; for (const [id, d] of Object.entries(flach)) if (!privat.dinge.test(id)) aus[id] = Object.fromEntries(Object.entries(d).filter(([f]) => !privat.felder.has(f) && !(f === 'p' && id.startsWith('o:')))); return aus; };
+  const teilen = (flach) => { const aus = {}; for (const [id, d] of Object.entries(flach)) if (!privat.dinge.test(id) && !eigenes(id, d)) aus[id] = Object.fromEntries(Object.entries(d).filter(([f]) => !privat.felder.has(f) && !(f === 'p' && id.startsWith('o:')))); return aus; };
   const flachRoh = (l, z) => B.flach(z, l.heft, l.geraet, { hash, roh: true });
   /** Eine zweite Fassung, die der Abgleich eigener Geräte angelegt hat, mit einem Text, den das gemeinsame Buch längst als älteren kennt: beide Geräte hatten nur verschiedene Stände von dort. Sie geht nicht hinaus, hier wandert sie in den Korb. */
   const altFassung = (id, d, texte) => { const i = id.indexOf('~'), s = i > 0 && texte[id.slice(0, i)]; return !!s && [String(d.i.name || ''), String(d.i.name || '').replace(/ \([^()]*\)$/, '')].some((name) => s.has(kurz({ ...d.i, name }))); };
@@ -61,7 +64,7 @@ export function regal(app) {
   function lokal(l) {
     const z = app.zustand(), jetzt = Date.now(), gilt = !!l.s && z.regal?.s === l.s, roh = flachRoh(l, z), flach = teilen(roh), texte = texteVon(l.heft), kopien = [], neu = {}; l.alt = [];
     for (const [id, d] of Object.entries(roh)) if (id.startsWith('r:')) for (const f of privat.felder) { if (d[f] !== undefined) (l.privat[id] ||= {})[f] = d[f]; else if (gilt && l.privat[id]) delete l.privat[id][f]; }
-    if (gilt) for (const id of l.hier) if (B.loeschbar.test(id) && !flach[id] && !l.weg.includes(id)) l.weg.push(id);
+    if (gilt) for (const id of l.hier) if (B.loeschbar.test(id) && !roh[id] && !l.weg.includes(id)) l.weg.push(id);
     l.weg = l.weg.filter((id) => !flach[id] && lebt(l.heft[id]));
     for (const [id, d] of Object.entries(flach)) {
       const h = l.heft[id], b = l.basis[id] || {}, rez = id.startsWith('r:'); if (!h) { if (rez && altFassung(id, d, texte)) l.alt.push(id); else neu[id] = d; continue; }
@@ -82,7 +85,7 @@ export function regal(app) {
   function anwenden(id, l, kopien) {
     const z = app.zustand(), roh = flachRoh(l, z), weg = new Set(l.weg), h = {}, platz = new Map((z.ordner || []).map((o, i) => [`o:${o.id}`, i]));
     for (const [d, x] of Object.entries(l.heft)) if (!weg.has(d)) { h[d] = Object.fromEntries(Object.entries(x).filter(([f]) => f !== '_x' && !(l.leer[`${d}|${f}`] && l.leer[`${d}|${f}`] === kurz(x[f][0])))); if (d.startsWith('o:')) h[d].p = [platz.get(d) ?? 900, 1, '']; }
-    for (const [d, x] of Object.entries(roh)) if (privat.dinge.test(d)) h[d] = Object.fromEntries(Object.entries(x).map(([f, w]) => [f, [w, 1, '']]));
+    for (const [d, x] of Object.entries(roh)) if (privat.dinge.test(d) || eigenes(d, x)) h[d] = Object.fromEntries(Object.entries(x).map(([f, w]) => [f, [w, 1, '']]));
     for (const [d, p] of Object.entries(l.privat)) if (h[d] && lebt(h[d])) for (const [f, w] of Object.entries(p)) h[d][f] = [w, 1, ''];
     for (const d of l.alt || []) h[d] = { i: [roh[d]?.i, 1, ''], _da: [{ x: 1 }, 0, ''], _weg: [{ x: 1 }, 1, ''] };
     const r = B.anwenden(z, h, { hash, bild: (x) => bildVon.get(x) }), vor = new Map((z.rezepte || []).map((x) => [x.uid, x])), neu = [], anders = [];
@@ -157,8 +160,41 @@ export function regal(app) {
       await app.lager.setz(LINK(id), l);
       if (streit) { if (versuch > 6) nein('streit'); await new Promise((r) => setTimeout(r, 150 + Math.random() * 400)); continue; }
       if (hin || (hinaus && !e)) { const z = Date.now(), a = Object.entries(l.heft).filter(([d, x]) => d.startsWith('r:') && lebt(x)).length; await verzeichnis(() => { const da2 = R.heft[`b:${id}`]; if (da2 && !lebt(da2)) return; merken(R.heft, { [`b:${id}`]: { n: offenAus(da2 || {}).n || l.titel || name, a, v: R.name, z, ...(sorte ? { f: sorte } : {}) } }, R.geraet, () => z); }); }
-      R.gesehen[id] = wert(R.heft[`b:${id}`], 'z'); await app.lager.setz(REGAL, R); aus.offen = l.offen; aus.versteckt = l.weg.filter((x) => x.startsWith('r:')).length; aufraeumen(); return aus;
+      dort = { id, r: new Set(Object.keys(l.heft).filter((d) => d.startsWith('r:') && lebt(l.heft[d]))) }; R.gesehen[id] = wert(R.heft[`b:${id}`], 'z'); await app.lager.setz(REGAL, R); aus.offen = l.offen; aus.versteckt = l.weg.filter((x) => x.startsWith('r:')).length; aufraeumen(); return aus;
     }
+  }
+  // ---------- Ein einzelnes Rezept ----------
+  /** Einen Teil eines Buchs auf dem Server ändern. `tun(heft)` → false: nichts zu tun. War jemand schneller, wird neu gelesen und noch einmal gerechnet. */
+  async function teilAendern(b, teil, tun) {
+    const N = netzVon(R.server), n = await teilName(b, teil);
+    for (let i = 0; i < 8; i++) {
+      const r = (await N.liste(b))[n] === undefined ? null : await N.holen(b, n); let h = {}; if (r) try { h = JSON.parse(await auspacken(b, n, r.bytes)); if (!h || typeof h !== 'object') throw 0; } catch { nein('unlesbar'); }
+      const aus = await tun(h); if (aus === false) return false; if ((await N.legen(b, n, r?.stand || 0, await verpacken(b, n, fest(h)))) !== null) return aus ?? true; await new Promise((x) => setTimeout(x, 100 + Math.random() * 300));
+    }
+    nein('streit');
+  }
+  const zaehlen = async (id, plus) => { const z = Date.now(), vor = wert(R.heft[`b:${id}`], 'z'); await verzeichnis(() => { const d = R.heft[`b:${id}`]; if (d && lebt(d)) merken(R.heft, { [`b:${id}`]: { ...offenAus(d), a: Math.max(0, (Number(wert(d, 'a')) || 0) + plus), v: R.name, z } }, R.geraet, () => z); }); if (links[id] === undefined && R.gesehen[id] === vor) { R.gesehen[id] = wert(R.heft[`b:${id}`], 'z'); await app.lager.setz(REGAL, R); } };
+  const textGleich = (d, neu) => fest(d.i?.[0]) === fest(neu.i) && fest(d.img?.[0] ?? null) === fest(neu.img ?? null);
+  /** `wie`: ohne = nur, wenn dort noch keines steht; 'ersetzen' = für alle ändern (mit `war`: nur, wenn dort noch dieser Text steht); 'zweite' = daneben als zweite Fassung. → { uid, name, buch, vorher, text } | { gleich } | { da } | { streit } */
+  async function rezeptDazu(id, rezept, wie, war) {
+    muss(); const da = await netzVon(R.server).liste(await oben()); await verzeichnisHolen(da); const e = R.heft[`b:${id}`]; if (!e || !lebt(e)) nein('buchweg'); const buchName = String(wert(e, 'n') || ''), b = await je(id), N = netzVon(R.server), kat = app.zustand().kategorien;
+    const bilder = bilderIn([rezept]); for (const t of bilder) if (!hashVon.has(t)) { const h = (await sha(t)).slice(0, 32); hashVon.set(t, h); bildVon.set(h, t); }
+    const { eigen: _e, folder: _f, ...rein } = rezept, flach = (r) => { const d = teilen(B.flach({ rezepte: [{ ...r, folder: '' }] }, {}, '', { hash, roh: true }))[`r:${r.uid}`]; return d && { ...d }; };
+    let uid = /^alt-\d+$/.test(rein.uid) && offenes() !== id ? `${rein.uid}~${R.geraet.slice(0, 6)}` : rein.uid; if (wie === 'zweite') uid = hex(zufall(8)); const name = wie === 'zweite' ? app.kopieName(String(rein.name || ''), R.name) : rein.name, neu = flach({ ...rein, uid, name }); if (!neu) nein('leer');
+    /* eine eigene Kategorie geht mit, sonst stünde das Rezept dort ohne; gibt es eine gleichen Namens, gilt die */
+    const eig = (kat?.eigene || []).find((c) => c.id === neu.cat); if (eig) await teilAendern(b, 'kern', (h) => { const n = (x) => String(x || '').trim().toLowerCase(), gleich = Object.entries(h).find(([x, d]) => x.startsWith('k:') && lebt(d) && (x === `k:${eig.id}` || n(wert(d, 'v')?.de) === n(eig.de))); if (gleich) { neu.cat = gleich[0].slice(2); return false; } const { id: _i, ...v } = eig; merken(h, { [`k:${eig.id}`]: { v } }, R.geraet, () => Date.now()); });
+    const ding = `r:${uid}`, teil = teilVon('buch', ding); let aus = null, hingelegt = false;
+    await teilAendern(b, teil, async (h) => {
+      const d = h[ding], lebend = d && lebt(d); aus = null; if (lebend && textGleich(d, neu)) { aus = { gleich: true }; return false; } if (lebend && !wie) { aus = { da: true }; return false; } if (wie === 'ersetzen' && war && lebend && kurz(d.i?.[0]) !== kurz(flach({ ...war, uid }).i)) { aus = { streit: true }; return false; }
+      if (!hingelegt) { const liegt = await N.liste(b), hin = [...markenIn({ [ding]: { x: [neu, 0, ''] , _da: [{ x: 1 }, 0, ''] } })].filter((x) => bildVon.has(x)); await gleichzeitig(hin, 3, async (x) => { const t = bildVon.get(x), n = await teilName(b, 'b:' + x); if (liegt[n] === undefined && t.length * 0.75 < BILD_MAX) await N.legen(b, n, 0, await bildVerpacken(b, n, t)); }); hingelegt = true; }   /* erst die Bilder */
+      const vorher = lebend ? offenAus(d) : null, texte = texteVon(h); merken(h, { [ding]: lebend ? { ...vorher, ...neu } : neu }, R.geraet, () => Date.now()); texteDazu(h, texteVon(h, { [ding]: { _x: [[...(texte[ding] || [])]] } })); aus = { uid, name: String(name || ''), vorher, text: kurz(neu.i) };
+    });
+    if (aus.uid && !aus.vorher) await zaehlen(id, 1); else if (aus.uid) await zaehlen(id, 0); return { ...aus, id, buch: buchName };
+  }
+  /** Das eben Hinausgelegte wieder zurück. false: inzwischen hat es jemand geändert, dann bleibt es. */
+  async function rezeptZurueck(x) {
+    muss(); const b = await je(x.id), ding = `r:${x.uid}`; const ok = await teilAendern(b, teilVon('buch', ding), (h) => { const d = h[ding]; if (!d || !lebt(d) || kurz(d.i?.[0]) !== x.text) return false; if (x.vorher) merken(h, { [ding]: x.vorher }, R.geraet, () => Date.now()); else wegNehmen(h, [ding], R.geraet, Date.now()); });
+    if (ok) await zaehlen(x.id, x.vorher ? 0 : -1); return ok;
   }
   const linkNeu = (titel) => ({ titel, geraet: hex(zufall(8)), heft: {}, hier: [], basis: {}, privat: {}, leer: {}, fehlt: [], weg: [], bilder: {}, teile: {}, s: '', offen: true });
   async function aufnehmen(geheim, server, titel, name, besitz) { R = { v: 1, server, fach: (await bund(geheim, KREIS)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: String(name || '').trim().slice(0, 40) || '?', titel, heft: {}, gesehen: {}, teil: null, ...(besitz ? { besitz } : {}) }; links = {}; buende = {}; await app.lager.setz(REGAL, R); await app.lager.setz(LISTE, links); }
@@ -190,9 +226,13 @@ export function regal(app) {
     /** Das offene Buch auf den Server legen. Es bekommt seine Marke sofort; wird gleich danach ein anderes geöffnet, geht jenes nicht mit. */
     hinauf(titel) {
       if (!R) return Promise.reject(new AbgleichFehler('keinregal')); const name = app.buchName(), id = hex(zufall(8)); if (!name) return Promise.reject(new AbgleichFehler('keinbuch')); if (passt(offenes())) return Promise.reject(new AbgleichFehler('schonda'));
-      app.setze({ ...app.zustand(), regal: { id, s: '' } }, { kopien: [], weg: [], still: true });
+      const z = app.zustand(); app.setze({ ...z, ...(z.rezepte?.some((r) => r.eigen) ? { rezepte: z.rezepte.map(({ eigen: _e, ...r }) => r) } : {}), regal: { id, s: '' } }, { kopien: [], weg: [], still: true });   /* ein eigenes Buch wird gemeinsam: dann gehört alles darin dazu */
       return allein(async () => { muss(); await app.lager.setz(LINK(id), linkNeu(String(titel || name).slice(0, NAME_MAX))); links[id] = name; await app.lager.setz(LISTE, links); return runde(id, true); });
     },
+    /** Genau ein Rezept in ein gemeinsames Buch, ohne es zu öffnen; und wieder zurück. */
+    rezeptDazu: (id, rezept, wie, war) => allein(() => rezeptDazu(id, rezept, wie, war)), rezeptZurueck: (x) => allein(() => rezeptZurueck(x)),
+    /** Liegt dieses Rezept des offenen Buchs schon im gemeinsamen? Solange noch niemand nachgesehen hat, gilt: ja. */
+    geteilt: (uid) => { const id = offenes(); return passt(id) && (dort.id !== id || dort.r.has(`r:${uid}`)); }, offen: () => (passt(offenes()) ? offenes() : null),
     /** Ein Buch vom Server füllt das offene, leere Buch (die App hat es eben dafür angelegt). */
     herein(id) {
       const name = app.buchName(); if (!R || !name || !eintraege().some((x) => x.id === id)) return Promise.reject(new AbgleichFehler(!R ? 'keinregal' : !name ? 'keinbuch' : 'buchweg'));

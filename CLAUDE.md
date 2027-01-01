@@ -2955,6 +2955,16 @@ Klaus: *„Es geht Peer-to-Peer, da so und so alles auf dem Handy ist“* · *�
   Aufruf. Bekommt die Private Akte je eine neue Signatur, `ZEUGNIS` hier ändern, umgekehrt `ZEUGNIS` in deren `ListeAnnehmen.java`.
 - Proben: `test/kern-abgleich.test.js` 51, `test/paket-android-portemonnaie.test.js`, `tests/smoke_neu_abgleich.mjs` Teil F. ⚠ Beide Apps zusammen auf einem echten Handy sind ungeprüft.
 
+## 📖 Ein Rezept mit einem Tipp in die gemeinsame Bibliothek, eigene Fassung (Klaus 01.01.2027 über HS-NEU, PWA 0.61.0, Kern 0.68.0, Zweig `claude/rezept-in-bibliothek`, noch nicht ausgegeben)
+
+Klaus: *„ich kann ein Rezept in meine Bibliothek legen und es wird dann mit einem Klick auf den Server gelegt. Und da können dann andere das Rezeptbuch abholen oder können es bearbeiten als eigene Version“*. Gebaut von HS-GELD.
+- **Hinauf:** am offenen Rezept das Zeichen „Bibliothek“ in der Werkzeugreihe (oder ⋯ › „In die gemeinsame Bibliothek“). Ein Buch dort: gleich hinauf; mehrere: kurz fragen; keines: es führt zum Einrichten. Meldung mit „Rückgängig“. Genau dieses Rezept geht, nichts Halbfertiges daneben (Kern `rezeptDazu`/`rezeptZurueck`, ohne das gemeinsame Buch zu öffnen). Steht es dort mit anderem Text, wird gefragt: zweite Fassung oder für alle ersetzen.
+- **Ändern eines gemeinsamen Rezepts** (`geteiltesGeaendert` in `neu/app.mjs`): die Änderung steht sofort in einer eigenen Fassung (`rezept.eigen`), das gemeinsame bleibt, wie es war; das Fenster bietet „Für alle ändern“ an. Wer nichts sagt, behält die eigene Fassung. Sterne, Kategorie, Event-Ordner und Übersetzungen fragen nicht.
+- **⛔ Regeln:** Ein gemeinsames Rezept ändert sich nie still für alle; **wer einen neuen Weg baut, der Text oder Bild eines Rezepts ändert, ruft danach `geteiltesGeaendert(alt)`** (`rezeptSetzen` tut es selbst). `eigen` geht nie hinaus und wird von dort nie weggenommen. „Für alle ändern“ gilt nur, solange dort noch der Text steht, den man geändert hat. Ein „Rückgängig“, das nur ein Rezept zurücknimmt, trägt `einzeln`, sonst gilt danach jeder Text als fremd und es entsteht eine zweite Fassung.
+- **Grenze:** „Bilder platzsparend neu speichern“ und „alle Bilder löschen“ fragen nicht, das geht wie bisher erst mit „Aktualisieren“ hinaus. Der Event-Ordner geht nicht mit.
+- Proben: `test/kern-regal.test.js` 38 (6 neu), `tests/smoke_neu_rezept_server.mjs` 24 (zwei Browser, echter Briefkasten; GEGEN=1…3 → rot). ⚠ Kein echtes Gerät, nicht der echte Server. Mein Mixarium zieht HS-NEU nach.
+- Datenschutz 3b spricht nur von Büchern; der Zusatz „oder ein einzelnes Rezept“ wartet auf Klaus' Ja.
+
 ## 🔢 Vier Ziffern, dann ein Code (Klaus 30.12.2026, PWA 0.60.0, Kern 0.67.0, PR #625, **veröffentlicht 30.12.2026** Android, Windows, Web, Lauf 52850357839, nicht erneut ausgeben)
 
 Klaus: *„länger drauf, dann kommt ein Code, ein 4-stelliger … und dann komme ich auf die vorausgefüllte Seite … mein Rezeptbuch, da soll das genauso funktionieren“* · *„Mach das Rezeptbuch mit den vier Ziffern auch fertig“*. Gebaut von HS-GELD, wie im Portemonnaie der beiden Akten.
