@@ -2955,7 +2955,7 @@ Klaus: *„Es geht Peer-to-Peer, da so und so alles auf dem Handy ist“* · *�
   Aufruf. Bekommt die Private Akte je eine neue Signatur, `ZEUGNIS` hier ändern, umgekehrt `ZEUGNIS` in deren `ListeAnnehmen.java`.
 - Proben: `test/kern-abgleich.test.js` 51, `test/paket-android-portemonnaie.test.js`, `tests/smoke_neu_abgleich.mjs` Teil F. ⚠ Beide Apps zusammen auf einem echten Handy sind ungeprüft.
 
-## 📖 „Für alle ändern“ gilt nur, solange das Rezept offen ist (Fund HS-NEU, 01.01.2027, PWA 0.61.1)
+## 📖 „Für alle ändern“ gilt nur, solange das Rezept offen ist (Fund HS-NEU, 01.01.2027, PWA 0.61.1, PR #628, **veröffentlicht 01.01.2027** Android, Windows, Web, Lauf 53133988385, nicht erneut ausgeben)
 
 - **Fehler in 0.61.0:** wer einmal „Für alle ändern“ getippt hatte, wurde bei diesem Rezept nie wieder gefragt, jede spätere Änderung ging still für alle hinaus. Jetzt vergisst `zeichne()` die Antwort, sobald das Rezept nicht mehr zu sehen ist.
 - Probe `tests/smoke_neu_rezept_server.mjs` 26 (GEGEN=4 → rot). Kern unverändert 0.68.0, im Mixarium schon behoben.
