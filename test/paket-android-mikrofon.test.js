@@ -35,6 +35,16 @@ test('Mikrofon-Erlaubnis: RECORD_AUDIO und MODIFY_AUDIO_SETTINGS stehen genau ei
   } finally { rmSync(o, { recursive: true, force: true }); }
 });
 
+test('Kamera-Erlaubnis (QR-Code scannen): genau einmal, und ein Gerät ohne Kamera darf die App trotzdem haben', () => {
+  const o = vorlage();
+  try {
+    assert.equal(lauf(o).status, 0);
+    const m = manifest(o);
+    assert.equal((m.match(/android\.permission\.CAMERA"/g) || []).length, 1);
+    assert.match(m, /<uses-feature android:name="android\.hardware\.camera" android:required="false" \/>/);
+  } finally { rmSync(o, { recursive: true, force: true }); }
+});
+
 test('ohne INTERNET-Zeile (Vorlage geändert): Abbruch ohne Änderung', () => {
   const o = vorlage(false);
   try { const vorher = manifest(o), r = lauf(o); assert.notEqual(r.status, 0); assert.match(r.stderr, /Mikrofon-Erlaubnis/); assert.equal(manifest(o), vorher); }

@@ -255,6 +255,21 @@ export function abgleich(app) {
       await allein(() => annehmen({ liste: g }, name, server, true)); return jetzt();
     },
     abbrechen() { if (verbindung) verbindung.ende = true; },
+    // ---------- Verbinden mit QR-Code (Klaus 01.01.2027; Treffpunkt und Schlüssel: verbinden-qr.mjs) ----------
+    /** Womit ist dieses Gerät verbunden? Nur zum Vergleichen zweier Geräte, daraus ist nichts zurückzurechnen. Leer = nicht über einen Server verbunden. */
+    async kennzeichen() { await laden(); const l = abl.liste; return l && !istHandy(l.server) ? (await sha(`kueche|geraete|${l.fach}`)).slice(0, 24) : ''; },
+    server: async () => { await laden(); const l = abl.liste; return l && !istHandy(l.server) && l.server !== VORGABE ? l.server : ''; },
+    /** Gebendes Gerät, erst nach dem Ja des Menschen. nur: 'liste' gibt nur die Einkaufsliste. ⛔ Alles bekommen nur eigene Geräte. */
+    async zugangGeben(nur) {
+      await laeuft?.catch(() => {}); alles.liste = alles.buch = true; await jetzt(); const l = abl.liste; if (!l || istHandy(l.server)) nein(abl.buch ? 'listeaus' : 'aus'); if (l.fehler) nein(l.fehler); if (nur !== 'liste' && !abl.buch) nein('aus');
+      return { ...(nur === 'liste' ? { v: 1, liste: hex(await aufschliessen(l)) } : await paketAlles()), ...(l.server === VORGABE ? {} : { server: l.server }) };
+    },
+    /** Nehmendes Gerät: Rezepte und Liste kommen dazu, hier geht nichts verloren. */
+    async zugangNehmen(d, name) {
+      if (d?.v !== 1 || !/^[0-9a-f]{64}$/.test(d.liste) || (d.buch && !/^[0-9a-f]{64}$/.test(d.buch))) nein('fassung'); const server = d.server ? serverForm(d.server) : VORGABE; if (!server) nein('unsicher'); await laden(); if (abl.buch || (abl.liste && !istHandy(abl.liste.server))) nein('schonda');
+      const g = { liste: unhex(d.liste), ...(d.buch ? { buch: unhex(d.buch), besitz: d.besitz } : {}) }; await netzVon(server).liste(await bund(g.liste));   /* erst nachsehen, ob es das Fach gibt: sonst ändert sich hier nichts */
+      const alt = await hierAlt(); await allein(() => annehmen(g, name, server, true)); await alt(); return jetzt();
+    },
     /** Antwort auf „viele gelöscht“ oder „Buch ersetzt“: 'hier' = so gilt es überall, 'dort' = zurückholen. */
     entscheiden: (was) => jetzt({ buch: was }),
     /** Das gerade offene Buch abgleichen statt des bisherigen: seine Rezepte kommen dazu, gelöscht wird nichts. */

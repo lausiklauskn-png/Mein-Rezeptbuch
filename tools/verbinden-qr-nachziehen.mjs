@@ -1,0 +1,11 @@
+#!/usr/bin/env node
+// Zieht den Treffpunkt für „Verbinden mit QR-Code“ aus der Familienakte nach: lib/verbinden-qr.ts → kern/abgleich/verbinden-qr.mjs (nur die Typangaben fallen weg) und den Leser jsQR. Nie von Hand ändern.
+//   node tools/verbinden-qr-nachziehen.mjs --quelle <Familienakte> --stand <ref>     nachziehen
+//   node tools/verbinden-qr-nachziehen.mjs --pruefen                                 stimmt die Datei mit dem Pin überein?
+import { execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { stripTypeScriptTypes } from 'node:module';
+const arg = (n) => { const i = process.argv.indexOf('--' + n); return i < 0 ? '' : process.argv[i + 1]; }, sha = (b) => createHash('sha256').update(b).digest('hex'), PIN = 'kern/abgleich/verbinden-qr.herkunft.json';
+const TEILE = [['lib/verbinden-qr.ts', 'kern/abgleich/verbinden-qr.mjs'], ['public/vendor/jsqr/jsQR.js', 'kern/teilen/jsqr/jsQR.js'], ['public/vendor/jsqr/LICENSE', 'kern/teilen/jsqr/LICENSE']];
+if (process.argv.includes('--pruefen')) { const p = JSON.parse(readFileSync(PIN, 'utf8')), falsch = Object.entries(p.dateien).filter(([d, h]) => sha(readFileSync(d)) !== h).map(([d]) => d); console.log(falsch.length ? `✗ weicht vom Pin ab: ${falsch.join(', ')}` : `✓ wie ${p.quelle} @ ${p.stand.slice(0, 8)}`); process.exit(falsch.length ? 1 : 0); }
+const quelle = arg('quelle'), stand = execFileSync('git', ['-C', quelle, 'rev-parse', arg('stand')], { encoding: 'utf8' }).trim(), dateien = {}; mkdirSync('kern/teilen/jsqr', { recursive: true });
+for (const [von, nach] of TEILE) { let b = execFileSync('git', ['-C', quelle, 'show', `${stand}:${von}`], { maxBuffer: 1e8 }); if (von.endsWith('.ts')) b = Buffer.from(`// Aus lausiklauskn-png/Meine-Familienakte ${von}, nur die Typangaben fehlen. Nie von Hand ändern, nur über tools/verbinden-qr-nachziehen.mjs.\n${stripTypeScriptTypes(b.toString('utf8')).split('\n').map((z) => z.replace(/ {2,}/g, (l, i, s) => (/^ *$/.test(s.slice(0, i)) ? l : ' ')).trimEnd()).join('\n')}`); writeFileSync(nach, b); dateien[nach] = sha(b); }
+writeFileSync(PIN, JSON.stringify({ quelle: 'lausiklauskn-png/Meine-Familienakte', stand, dateien }, null, 1) + '\n'); console.log('nachgezogen @', stand.slice(0, 8));

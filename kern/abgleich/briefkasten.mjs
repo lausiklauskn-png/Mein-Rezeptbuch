@@ -50,6 +50,8 @@ export async function bildVerpacken(b, name, daten) { const i = daten.indexOf(';
 export async function bildAuspacken(b, name, roh) { const a = await auf(b, name, roh), i = a.indexOf(10); return `data:${dec.decode(a.slice(0, i))};base64,${b64(a.slice(i + 1))}`; }
 
 // ---------- Netz ----------
+/** Der Treffpunkt zweier Geräte (QR-Code, verbinden-qr.mjs): derselbe Server, ohne Fach. */
+export const treffpunktRuf = (server) => (pfad, { method = 'GET', json, ausweis } = {}) => fetch(`${server || SERVER}/api/briefkasten${pfad}`, { method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(30000), headers: { ...(ausweis ? { 'x-gast': ausweis } : {}), ...(json ? { 'content-type': 'application/json' } : {}) }, body: json ? JSON.stringify(json) : undefined });
 /** `bereich`: wofür das Fach ist; ein Zugangscode kann auf einen Bereich begrenzt sein (Datei-Post: Rezepte und Akten sind getrennt). */
 export function netz(server = SERVER, bereich = 'kueche') {
   async function ruf(pfad, { method = 'GET', json, bytes, kopf = {}, frist = 30000 } = {}) {

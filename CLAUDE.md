@@ -2955,6 +2955,14 @@ Klaus: *„Es geht Peer-to-Peer, da so und so alles auf dem Handy ist“* · *�
   Aufruf. Bekommt die Private Akte je eine neue Signatur, `ZEUGNIS` hier ändern, umgekehrt `ZEUGNIS` in deren `ListeAnnehmen.java`.
 - Proben: `test/kern-abgleich.test.js` 51, `test/paket-android-portemonnaie.test.js`, `tests/smoke_neu_abgleich.mjs` Teil F. ⚠ Beide Apps zusammen auf einem echten Handy sind ungeprüft.
 
+## 📷 Verbinden mit QR-Code (Klaus 01.01.2027 über HS-NEU, PWA 0.62.0, Kern 0.69.0, noch nicht ausgegeben)
+
+Gebaut von HS-GELD, derselbe Weg wie in den beiden Akten.
+- **Bedienung:** Einstellungen › Sichern › „Mit anderen Geräten abgleichen“ › „Mit QR-Code verbinden“ an beiden Geräten. Eines zeigt, das andere scannt, egal welches. Zahl abtippen, wählen, was das andere bekommt, dort bestätigen. Freunde: Bibliothek › „Vom Server“ › „QR-Code“. Ohne Kamera: Foto wählen oder die bisherigen Wege.
+- **Teile:** Treffpunkt, Schlüssel und Prüfzahl `kern/abgleich/verbinden-qr.mjs`, Leser `kern/teilen/jsqr/` (beide mit Pin aus der Familienakte, **nur über `tools/verbinden-qr-nachziehen.mjs`**), Fenster `neu/verbinden-qr.mjs`, Anschluss in `neu/abgleich.mjs` (`abg-qr`) und `neu/regal.mjs` (`rg-qr`). Im Paket neu: Kamera-Erlaubnis, ein Gerät ohne Kamera darf die App trotzdem haben.
+- **⛔ Regeln:** Im Bild steht nur ein gewürfelter Schlüssel, nie ein Code. Übergeben wird erst nach der abgetippten Zahl (ein Versuch) und der Wahl am gebenden Gerät; vorgewählt ist nichts. **Zwei Sorten, streng getrennt:** `kueche` (eigene Geräte) und `buecher` (Freunde); ein Bild der einen öffnet nie die andere. Wer nur die Einkaufsliste hat, kann nie mehr weitergeben. Gleichen beide schon ab, aber nicht miteinander, wird nichts ersetzt. `besitz` geht nie an Freunde.
+- Proben `tests/smoke_neu_qr_verbinden.mjs` 29 (mehrere Browser, echter Briefkasten; GEGEN=1…4 → rot), `test/verbinden-qr.test.js`. ⚠ Kamera gestellt, kein echtes Gerät, nicht der echte Server.
+
 ## 📖 „Für alle ändern“ gilt nur, solange das Rezept offen ist (Fund HS-NEU, 01.01.2027, PWA 0.61.1, PR #628, **veröffentlicht 01.01.2027** Android, Windows, Web, Lauf 53133988385, nicht erneut ausgeben)
 
 - **Fehler in 0.61.0:** wer einmal „Für alle ändern“ getippt hatte, wurde bei diesem Rezept nie wieder gefragt, jede spätere Änderung ging still für alle hinaus. Jetzt vergisst `zeichne()` die Antwort, sobald das Rezept nicht mehr zu sehen ist.
