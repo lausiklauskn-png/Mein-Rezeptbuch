@@ -3,6 +3,8 @@
  "inhalt": [
   { "ordner": "neu", "ohne": ["README.md"] },
   { "ordner": "kern", "nur": [".mjs"] },
+  { "datei": "kern/teilen/jsqr/jsQR.js" },
+  { "datei": "kern/teilen/jsqr/LICENSE" },
   { "ordner": "assets", "nur": [".js"] },
   { "datei": "sbkim/03_embedding.js" },
   { "datei": "sbkim/04_match.js" },
