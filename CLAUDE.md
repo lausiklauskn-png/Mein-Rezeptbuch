@@ -2963,7 +2963,7 @@ Klaus: *„ich kann ein Rezept in meine Bibliothek legen und es wird dann mit ei
 - **⛔ Regeln:** Ein gemeinsames Rezept ändert sich nie still für alle; **wer einen neuen Weg baut, der Text oder Bild eines Rezepts ändert, ruft danach `geteiltesGeaendert(alt)`** (`rezeptSetzen` tut es selbst). `eigen` geht nie hinaus und wird von dort nie weggenommen. „Für alle ändern“ gilt nur, solange dort noch der Text steht, den man geändert hat. Ein „Rückgängig“, das nur ein Rezept zurücknimmt, trägt `einzeln`, sonst gilt danach jeder Text als fremd und es entsteht eine zweite Fassung.
 - **Grenze:** „Bilder platzsparend neu speichern“ und „alle Bilder löschen“ fragen nicht, das geht wie bisher erst mit „Aktualisieren“ hinaus. Der Event-Ordner geht nicht mit.
 - Proben: `test/kern-regal.test.js` 38 (6 neu), `tests/smoke_neu_rezept_server.mjs` 24 (zwei Browser, echter Briefkasten; GEGEN=1…3 → rot). ⚠ Kein echtes Gerät, nicht der echte Server. Mein Mixarium zieht HS-NEU nach.
-- Datenschutz 3b spricht nur von Büchern; der Zusatz „oder ein einzelnes Rezept“ wartet auf Klaus' Ja.
+- Datenschutz, Abschnitt 3b: „oder ein einzelnes Rezept“, von Klaus freigegeben 01.01.2027, in allen acht Sprachen.
 
 ## 🔢 Vier Ziffern, dann ein Code (Klaus 30.12.2026, PWA 0.60.0, Kern 0.67.0, PR #625, **veröffentlicht 30.12.2026** Android, Windows, Web, Lauf 52850357839, nicht erneut ausgeben)
 
