@@ -14,14 +14,14 @@ Klaus 23.11.2026: „Brief lesen, bevor gebaut wird. Und dann Brief ergänzen, s
 
 ---
 
-## Runde BB · 01.01.2027 · Kern 0.68.0 → 0.69.0, PWA 0.62.0 (noch nicht ausgegeben): verbinden mit QR-Code
+## Runde BB · 01.01.2027 · Kern 0.68.0 → 0.69.0, PWA 0.62.0 (ausgegeben 01.01.2027): verbinden mit QR-Code
 
 - **Klaus 01.01.2027 (über HS-NEU):** der leichte Weg mit dem Scan, auch in Mein Rezeptbuch und Mixarium; egal, welches zeigt und welches scannt.
 - **Kern, für euch:** `kern/abgleich/verbinden-qr.mjs` und `kern/teilen/jsqr/` (Pin aus der Familienakte), `treffpunktRuf` in `briefkasten.mjs`, `kennzeichen`, `zugangGeben(nur)`, `zugangNehmen(d, name)` in `abgleich.mjs`, `kennzeichen` in `regal.mjs`.
 - ⛔ Zwei Sorten, `kueche` (eigene Geräte) und `buecher` (Freunde), nie gemischt. Nichts vorgewählt, ein Versuch für die Zahl, ein Gast mit „Nur die Einkaufsliste“ gibt nie mehr weiter.
-- **App-seitig hier:** `neu/verbinden-qr.mjs`, Einbau in `neu/abgleich.mjs` und `neu/regal.mjs`, 61 neue Texte in sechs Sprachen, Kamera-Erlaubnis in `paket/android/nachbessern.mjs`.
+- **App-seitig hier:** `neu/verbinden-qr.mjs`, Einbau in `neu/abgleich.mjs` und `neu/regal.mjs`, 61 neue Texte in sechs Sprachen, Kamera-Erlaubnis in `paket/android/nachbessern.mjs`, `KameraReste.java` (Fotos der Kamera nach einem Tag weg). ⚠ `kern/teilen/jsqr/jsQR.js` und `LICENSE` in `paket/ausgaben.json` unter „inhalt“ eintragen, sonst fehlt der Leser im Paket.
 
-## Runde BA · 01.01.2027 · Kern 0.67.0 → 0.68.0, PWA 0.61.0 (noch nicht ausgegeben): ein Rezept mit einem Tipp in die gemeinsame Bibliothek
+## Runde BA · 01.01.2027 · Kern 0.67.0 → 0.68.0, PWA 0.61.0 (ausgegeben 01.01.2027): ein Rezept mit einem Tipp in die gemeinsame Bibliothek
 
 - **Klaus 01.01.2027:** „mit einem Klick auf den Server gelegt … oder können es bearbeiten als eigene Version“.
 - **Kern, für euch (`kern/abgleich/regal.mjs`):** `rezeptDazu(id, rezept, wie?, war?)` → `{uid, name, buch, vorher, text}` oder `{gleich}` / `{da}` / `{streit}`; `rezeptZurueck(ergebnis)`; `geteilt(uid)`, `offen()`. `wie`: `'zweite'` oder `'ersetzen'`; `war`: nur ersetzen, wenn dort noch dieser Text steht. Ein Rezept mit `eigen: 1` bleibt im gemeinsamen Buch nur hier; beim `hinauf` eines ganzen Buchs fällt die Marke weg.
