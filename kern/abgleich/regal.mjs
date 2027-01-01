@@ -204,6 +204,8 @@ export function regal(app) {
   const amBuch = (tun) => { const id = offenes(); return allein(async () => { if (!R || !hier(id) || !passt(id)) return null; const l = await app.lager.hol(LINK(id)); if (!l) return null; await bereit(); return hier(id) && passt(id) ? tun(l, id) : null; }); };
   return {
     laden: async () => { await laden(); return !!R; }, an: () => !!R, lage: () => (R ? { titel: R.titel, name: R.name, server: R.server, eigen: R.server !== (app.server || SERVER), mein: !!R.besitz, buecher: eintraege() } : null),
+    /** Welche Bibliothek? Nur zum Vergleichen zweier Geräte (QR-Code). Leer = keine. */
+    async kennzeichen() { await laden(); return R ? (await sha(`kueche|buecher|${R.fach}`)).slice(0, 24) : ''; },
     /** Gehört dieses Buch der Bibliothek zu einem auf dem Server? */
     verbunden: (name) => (String(name).toLowerCase() === String(app.buchName() || '').toLowerCase() ? passt(offenes()) : Object.values(links).some((n) => n.toLowerCase() === String(name).toLowerCase())),
     /** Ein Regal anlegen: mit dem Zugangscode (oder der Einladung) von der Datei-Post. */

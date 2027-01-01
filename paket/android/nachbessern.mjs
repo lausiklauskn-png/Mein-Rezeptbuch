@@ -90,6 +90,8 @@ const leer = `package ${cap.appId};\n\nimport com.getcapacitor.BridgeActivity;\n
 if (readFileSync(aktivitaet, 'utf8').replace(/\r\n/g, '\n') !== leer) halt('MainActivity.java ist nicht die leere Vorlage von Capacitor – nachbessern.mjs anpassen.');
 const HIER = dirname(fileURLToPath(import.meta.url)), ziel = JSON.parse(readFileSync(join(HIER, 'update-ziel.json'), 'utf8'));
 if (!/^https:\/\/family-projekt\.de\/updates\/[a-z0-9-]{1,40}\/$/.test(ziel.basis || '') || !/^[a-z0-9-]{1,40}$/.test(ziel.app || '') || !/^[A-Za-z0-9-]{1,60}$/.test(ziel.datei || '') || !/^[A-Za-z0-9+/=]*$/.test(ziel.schluessel ?? '-')) halt('paket/android/update-ziel.json ist nicht brauchbar');
+/* Kamera: QR-Code des anderen Geräts scannen (neu/verbinden-qr.mjs). Gefragt wird erst, wenn man scannt; ein Gerät ohne Kamera darf die App trotzdem haben. */
+if (!m.includes('android.permission.CAMERA')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.CAMERA" />\n$1<uses-feature android:name="android.hardware.camera" android:required="false" />', 'Kamera-Erlaubnis');
 if (!m.includes('android.permission.REQUEST_INSTALL_PACKAGES')) m = einmal(m, /^([ \t]*)<uses-permission android:name="android\.permission\.INTERNET" \/>[ \t]*$/m, '$&\n$1<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />', 'Update-Erlaubnis');
 if (!m.includes('de.familyprojekt.update.basis')) m = einmal(m, /([ \t]*)<\/application>/, ['basis', 'schluessel', 'app', 'datei'].map((k) => `$1    <meta-data android:name="de.familyprojekt.update.${k}" android:value="${ziel[k]}" />`).join('\n') + '\n$&', 'Update-Ziel');
 if (!g.includes('net.i2p.crypto:eddsa')) g = einmal(g, /^dependencies \{[ \t]*$/m, '$&\n    implementation "net.i2p.crypto:eddsa:0.3.0"', 'Ed25519');
@@ -125,6 +127,7 @@ for (const d of ['HandyLager', 'HandyFach']) writeFileSync(join(javaOrdner, d + 
 writeFileSync(join(javaOrdner, 'ProspektPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ProspektPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'LadenAppPlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'LadenAppPlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(join(javaOrdner, 'ModellAblagePlugin.java'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ModellAblagePlugin.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
+writeFileSync(join(javaOrdner, 'KameraReste.java'), readFileSync(join(HIER, 'KameraReste.java.vorlage'), 'utf8').replaceAll('{appId}', cap.appId));
 writeFileSync(aktivitaet, `package ${cap.appId};
 
 import android.os.Bundle;
@@ -145,6 +148,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LadenAppPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
+        KameraReste.raeumen(getApplicationContext());
     }
 }
 `);

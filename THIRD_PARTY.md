@@ -8,6 +8,7 @@ Lizenz-Hinweis beim Weitergeben erhalten bleibt.
 |---|---|---|---|
 | PDF einlesen (KI-Scan, Import) | PDF.js 3.11.174, Mozilla Foundation | Apache License 2.0 | beim Gebrauch von cdnjs (Cloudflare) geladen, nicht im Depot |
 | QR-Codes in der App | qrcode-generator, Kazuhiko Arase | MIT | eingebettet in `index.html`, Lizenz-Kopf erhalten |
+| QR-Code lesen (Geräte verbinden) | jsQR, Cosmo Wolfe | Apache License 2.0 | im Depot unter `kern/teilen/jsqr/`, mit Lizenz, erst beim Scannen geladen |
 | Fehlersuche (nur auf Wunsch) | Eruda 3, liriliri | MIT | beim Gebrauch von jsDelivr geladen |
 
 **PDF erzeugen und drucken** (Rezeptkarten, Menüplan, Einkaufsliste) läuft über
