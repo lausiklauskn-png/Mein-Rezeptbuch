@@ -51,7 +51,7 @@ import { teilLink, ausTeilLink, qrSvg, passtInQr, teilBasis, teilLinkIn, appLink
 import { rezeptIn } from '../kern/modell/einheiten.mjs';
 import { findeDoppel, findeDoppelImBuch, wendeAn, dHash, MERKMALE, merkmaleVon, merkmalUmschalten } from '../kern/modell/doppel.mjs';
 
-const FASSUNG = '0.61.0';
+const FASSUNG = '0.61.1';
 /* Modul 04 (Sage 77bce5d3) verdeckt vor dem KI-Richter Namen; Rezepte sind keine persönlichen Inhalte. Gesetzt, bevor die Sinn-Suche 04 lädt.
    „KI prüft“ dieser App läuft ohnehin über kern/suche/richter.mjs, nur auf Knopfdruck. */
 window.SAGE_KI_MASKE_AUS = true;
@@ -2109,6 +2109,7 @@ function aufloesungPruefen(img) {
 }
 document.addEventListener('load', (ev) => { if (ev.target?.tagName === 'IMG') aufloesungPruefen(ev.target); }, true);
 function zeichne(einzug = false) {
+  if (RG.fuerAlle && (s.uid !== RG.fuerAlle || !(['rezept', 'kochen', 'form'].includes(s.ansicht) || (s.ansicht === 'start' && breit())))) RG.fuerAlle = null;   /* „Für alle ändern“ gilt nur, solange das Rezept offen ist: danach wird wieder gefragt (0.61.1, Fund HS-NEU) */
   kopfZeichnen(); leisteZeichnen(); ekNeuZeigen();
   const m = $('main'), lesen = ['start', 'rezept', 'kochen'].includes(s.ansicht), formRechts = breit() && s.ansicht === 'form';
   document.body.dataset.rail = railSeite(); railBreiteSetzen(railBreite());
