@@ -2955,6 +2955,10 @@ Klaus: *„Es geht Peer-to-Peer, da so und so alles auf dem Handy ist“* · *�
   Aufruf. Bekommt die Private Akte je eine neue Signatur, `ZEUGNIS` hier ändern, umgekehrt `ZEUGNIS` in deren `ListeAnnehmen.java`.
 - Proben: `test/kern-abgleich.test.js` 51, `test/paket-android-portemonnaie.test.js`, `tests/smoke_neu_abgleich.mjs` Teil F. ⚠ Beide Apps zusammen auf einem echten Handy sind ungeprüft.
 
+## QR-Code: „Weiter“ sagt, was fehlt (02.01.2027, PWA 0.62.1, Kern 0.69.0 unverändert)
+
+- Der Knopf war stumm gesperrt, bis die Zahl vier Stellen hatte und etwas gewählt war. Jetzt geht er immer und nennt, was fehlt („Die Zahl hat vier Stellen.“), in allen Sprachen; eine unvollständige Zahl kostet den einen Versuch nicht. Wie in der Privaten Akte ab 0.9.88. Probe `smoke_neu_qr_verbinden` 30. Kein Gerät.
+
 ## 📷 Verbinden mit QR-Code (Klaus 01.01.2027 über HS-NEU, PWA 0.62.0, Kern 0.69.0, PR #630, **veröffentlicht 01.01.2027** Android, Windows, Web, Lauf 53150815948, nicht erneut ausgeben)
 
 Gebaut von HS-GELD, derselbe Weg wie in den beiden Akten.
