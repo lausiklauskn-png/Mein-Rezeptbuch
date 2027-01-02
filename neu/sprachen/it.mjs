@@ -1870,5 +1870,6 @@ export default {
   "Dieser QR-Code gehört zu einer gemeinsamen Bibliothek: Bibliothek › „Vom Server“.": "Questo codice QR appartiene a una biblioteca condivisa: Biblioteca › «Dal server».",
   "Dieser QR-Code gehört zu einer anderen App.": "Questo codice QR appartiene a un’altra app.",
   "Dort „Mit QR-Code verbinden“ → ein Gerät zeigt, das andere scannt, Zahl abtippen": "Lì «Collegare con codice QR» → un dispositivo mostra, l’altro scansiona, inserire il numero",
-  "Freund neben dir → „QR-Code“ bei „Vom Server“, statt Link oder Code": "Amico accanto a te → «Codice QR» in «Dal server», al posto di link o codice"
+  "Freund neben dir → „QR-Code“ bei „Vom Server“, statt Link oder Code": "Amico accanto a te → «Codice QR» in «Dal server», al posto di link o codice",
+  "Die Zahl hat vier Stellen.": "Il numero ha quattro cifre."
 };
